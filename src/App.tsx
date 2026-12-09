@@ -8,6 +8,7 @@ import { Inicio } from './screens/Inicio'
 import { Agenda } from './screens/Agenda'
 import { Missoes } from './screens/Missoes'
 import { Perfil } from './screens/Perfil'
+import { Alquimia } from './screens/Alquimia'
 import { Nav, type Aba } from './components/Nav'
 
 export function App() {
@@ -49,6 +50,7 @@ function Jogo() {
         {aba === 'inicio' && <Inicio irPara={setAba} />}
         {aba === 'agenda' && <Agenda />}
         {aba === 'missoes' && <Missoes />}
+        {aba === 'alquimia' && <Alquimia />}
         {aba === 'perfil' && <Perfil />}
       </main>
       {aviso && <div className="aviso" role="status">{aviso}</div>}

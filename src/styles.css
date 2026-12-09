@@ -257,3 +257,29 @@ body::before {
 @keyframes pula { 50% { transform: translateY(-4px); } }
 @keyframes sobe { from { transform: translateY(12px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ===== Água e remédios ===== */
+.barra-agua .barra-cheia { background: #4fc3f7; }
+.barra-agua .barra-rotulo { color: #4fc3f7; }
+.agua-topo { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.agua-ml { font-family: var(--pixel); font-size: 16px; }
+.agua-ml small { font-family: var(--texto); font-size: 13px; color: #555; font-weight: 700; }
+.agua-extra { font-weight: 800; color: #0277bd; font-size: 13px; }
+.agua-botoes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+.btn-agua {
+  border: 3px solid var(--tinta); border-radius: 8px; background: #e1f5fe; color: var(--tinta);
+  padding: 10px 4px; font-weight: 800; box-shadow: 0 3px 0 var(--tinta);
+}
+.btn-agua:active { transform: translateY(3px); box-shadow: none; }
+.copos { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; }
+.copo { width: 14px; height: 18px; border: 2px solid var(--tinta); border-top: 0; border-radius: 0 0 3px 3px; background: #fff; }
+.copo.cheio { background: #4fc3f7; }
+.copo.extra { background: #0277bd; }
+.linha-acoes { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.dose-hora { font-family: var(--pixel); font-size: 10px; width: 44px; flex: none; }
+.alerta-estoque { color: var(--perigo); font-weight: 800; }
+.horarios { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.horario-chip { display: inline-flex; align-items: center; gap: 4px; border: 2px solid var(--tinta); border-radius: 6px; padding: 4px 6px; background: #fff3b0; font-weight: 800; }
+.horario-chip button { border: 0; background: none; padding: 0 2px; font-weight: 900; }
+.nav-item { max-width: 112px; }
+.nav-nome { font-size: 7px; }

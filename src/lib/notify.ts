@@ -1,11 +1,14 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
-import type { Compromisso, Missao } from './types'
+import type { Agua, Compromisso, Heroi, Missao, Remedio } from './types'
+import { isoDia, somaDias } from './dates'
 
 // Lembretes locais (funcionam sem internet, no próprio celular).
 // Toda vez que os dados mudam, apagamos tudo e agendamos de novo — simples e sem duplicatas.
 
 const nativo = () => Capacitor.isNativePlatform()
+const CANAL = 'lembretes'
+const TIPO_REMEDIO = 'REMEDIO'
 
 /** ID numérico estável a partir de um texto (o Android exige int32). */
 function idDe(texto: string): number {
@@ -28,56 +31,151 @@ export async function permissaoAtual(): Promise<'granted' | 'denied' | 'prompt' 
   return p.display === 'granted' ? 'granted' : p.display === 'denied' ? 'denied' : 'prompt'
 }
 
-let canalCriado = false
+let preparado = false
+async function preparar() {
+  if (preparado) return
+  await LocalNotifications.createChannel({
+    id: CANAL, name: 'Lembretes', description: 'Compromissos, missões, remédios e água',
+    importance: 5, visibility: 1, vibration: true,
+  })
+  await LocalNotifications.registerActionTypes({
+    types: [{
+      id: TIPO_REMEDIO,
+      actions: [
+        { id: 'tomei', title: '💊 Tomei' },
+        { id: 'adiar', title: '⏳ Adiar 30 min' },
+      ],
+    }],
+  })
+  preparado = true
+}
 
-export async function reagendarLembretes(missoes: Missao[], compromissos: Compromisso[]) {
+function notifRemedio(r: Remedio, horario: string, schedule: LocalNotificationSchema['schedule'], id: number): LocalNotificationSchema {
+  return {
+    id,
+    channelId: CANAL,
+    actionTypeId: TIPO_REMEDIO,
+    title: `💊 Hora do remédio: ${r.nome}`,
+    body: `${r.dose ?? 'Tomar agora'} · ${horario.slice(0, 5)}`,
+    extra: { remedioId: r.id, horario },
+    schedule,
+  }
+}
+
+interface DadosLembrete {
+  heroi: Heroi | null
+  missoes: Missao[]
+  compromissos: Compromisso[]
+  remedios: Remedio[]
+  agua: Agua[]
+}
+
+export async function reagendarLembretes(d: DadosLembrete) {
   if (!nativo()) return
   if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
-
-  if (!canalCriado) {
-    await LocalNotifications.createChannel({
-      id: 'lembretes', name: 'Lembretes', description: 'Compromissos e missões com horário',
-      importance: 5, visibility: 1, vibration: true,
-    })
-    canalCriado = true
-  }
+  await preparar()
 
   const pend = await LocalNotifications.getPending()
-  if (pend.notifications.length) {
-    await LocalNotifications.cancel({ notifications: pend.notifications.map((n) => ({ id: n.id })) })
-  }
+  // Mantém os "adiados" (um remédio adiado 30 min não pode sumir).
+  const apagar = pend.notifications.filter((n) => !(n.extra && (n.extra as { adiado?: boolean }).adiado))
+  if (apagar.length) await LocalNotifications.cancel({ notifications: apagar.map((n) => ({ id: n.id })) })
 
-  const agora = Date.now()
+  const agora = new Date()
   const lista: LocalNotificationSchema[] = []
 
-  for (const c of compromissos) {
+  // Compromissos
+  for (const c of d.compromissos) {
     const quando = new Date(c.inicio).getTime() - c.lembrete_min * 60_000
-    if (quando <= agora) continue
+    if (quando <= agora.getTime()) continue
     const hora = new Date(c.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
     lista.push({
-      id: idDe('c' + c.id),
-      channelId: 'lembretes',
+      id: idDe('c' + c.id), channelId: CANAL,
       title: `📅 ${c.titulo}`,
       body: c.lembrete_min ? `Começa às ${hora} (em ${c.lembrete_min} min)${c.local ? ' · ' + c.local : ''}` : `Agora! ${c.local ?? ''}`,
       schedule: { at: new Date(quando), allowWhileIdle: true },
     })
   }
 
-  for (const m of missoes) {
+  // Missões de rotina com horário (repete toda semana nos dias escolhidos)
+  for (const m of d.missoes) {
     if (m.tipo !== 'rotina' || !m.horario || m.arquivada) continue
     const [hh, mm] = m.horario.split(':').map(Number)
-    const dias = m.dias.length ? m.dias : [0, 1, 2, 3, 4, 5, 6]
-    for (const d of dias) {
+    for (const dia of m.dias.length ? m.dias : [0, 1, 2, 3, 4, 5, 6]) {
       lista.push({
-        id: idDe('m' + m.id + d),
-        channelId: 'lembretes',
+        id: idDe('m' + m.id + dia), channelId: CANAL,
         title: `⚔ Missão: ${m.titulo}`,
         body: 'Hora da missão de rotina. Bora ganhar XP!',
         // weekday do plugin: 1 = domingo … 7 = sábado
-        schedule: { on: { weekday: d + 1, hour: hh, minute: mm }, allowWhileIdle: true },
+        schedule: { on: { weekday: dia + 1, hour: hh, minute: mm }, allowWhileIdle: true },
       })
     }
   }
 
+  // Remédios: todo dia, em cada horário, com botões Tomei / Adiar
+  for (const r of d.remedios) {
+    for (const h of r.horarios) {
+      const [hh, mm] = h.split(':').map(Number)
+      lista.push(notifRemedio(r, h, { on: { hour: hh, minute: mm }, allowWhileIdle: true }, idDe('r' + r.id + h)))
+    }
+    if (r.estoque !== null && r.estoque <= r.estoque_alerta && r.horarios.length) {
+      const amanha9 = somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 9), agora.getHours() >= 9 ? 1 : 0)
+      lista.push({
+        id: idDe('e' + r.id), channelId: CANAL,
+        title: `⚠ ${r.nome} está acabando`,
+        body: `Restam ${r.estoque}. Hora de comprar mais.`,
+        schedule: { at: amanha9, allowWhileIdle: true },
+      })
+    }
+  }
+
+  // Água: a cada N horas entre início e fim, nos próximos 3 dias.
+  // Hoje: só se a meta ainda não foi batida.
+  const h = d.heroi
+  if (h && h.agua_lembrete_h > 0) {
+    const bebidoHoje = d.agua.filter((a) => a.dia === isoDia()).reduce((s, a) => s + a.ml, 0)
+    const [ih, im] = h.agua_inicio.split(':').map(Number)
+    const [fh, fm] = h.agua_fim.split(':').map(Number)
+    for (let k = 0; k < 3; k++) {
+      if (k === 0 && bebidoHoje >= h.meta_agua_ml) continue
+      const base = somaDias(agora, k)
+      const fim = new Date(base.getFullYear(), base.getMonth(), base.getDate(), fh, fm)
+      for (let t = new Date(base.getFullYear(), base.getMonth(), base.getDate(), ih, im); t <= fim; t = new Date(t.getTime() + h.agua_lembrete_h * 3600_000)) {
+        if (t <= agora) continue
+        lista.push({
+          id: idDe('a' + t.toISOString()), channelId: CANAL,
+          title: '💧 Hora de beber água',
+          body: k === 0 ? `Hoje: ${bebidoHoje} de ${h.meta_agua_ml} ml.` : 'Um copo agora = +HP.',
+          schedule: { at: t, allowWhileIdle: true },
+        })
+      }
+    }
+  }
+
   if (lista.length) await LocalNotifications.schedule({ notifications: lista.slice(0, 400) })
+}
+
+/** Escuta os botões da notificação de remédio. "Adiar" é resolvido aqui mesmo. */
+export async function ouvirAcoesRemedio(aoTomar: (remedioId: string, horario: string, acao: 'tomei') => void): Promise<() => void> {
+  if (!nativo()) return () => {}
+  const h = await LocalNotifications.addListener('localNotificationActionPerformed', async (a) => {
+    const extra = (a.notification.extra ?? {}) as { remedioId?: string; horario?: string }
+    if (!extra.remedioId || !extra.horario) return
+    if (a.actionId === 'tomei') {
+      aoTomar(extra.remedioId, extra.horario, 'tomei')
+    } else if (a.actionId === 'adiar') {
+      await preparar()
+      await LocalNotifications.schedule({
+        notifications: [{
+          ...a.notification,
+          id: idDe('adiado' + extra.remedioId + Date.now()),
+          channelId: CANAL,
+          actionTypeId: TIPO_REMEDIO,
+          title: a.notification.title?.startsWith('⏳') ? a.notification.title : `⏳ ${a.notification.title ?? 'Remédio'}`,
+          extra: { ...extra, adiado: true },
+          schedule: { at: new Date(Date.now() + 30 * 60_000), allowWhileIdle: true },
+        }],
+      })
+    }
+  })
+  return () => { h.remove() }
 }

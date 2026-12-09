@@ -1,4 +1,4 @@
-import type { Conclusao, Missao } from './types'
+import type { Missao, Ponto } from './types'
 import { isoDia, somaDias, deIsoDia } from './dates'
 
 // ===== Regras do jogo (as mesmas da função alternar_missao no banco) =====
@@ -33,7 +33,7 @@ export function nivelDe(xpTotal: number) {
   return { nivel, xpNoNivel: resto, xpNecessario: xpParaProximo(nivel) }
 }
 
-export function energiaHoje(conclusoes: Conclusao[], hoje = isoDia()) {
+export function energiaHoje(conclusoes: Ponto[], hoje = isoDia()) {
   let hp = ENERGIA_BASE
   let mp = ENERGIA_BASE
   for (const c of conclusoes) {
@@ -53,7 +53,7 @@ export function humor(hp: number, mp: number): { emoji: string; frase: string } 
 }
 
 /** Dias seguidos (até hoje, ou até ontem se hoje ainda não teve nada) com pelo menos 1 conclusão. */
-export function sequencia(conclusoes: Conclusao[], hoje = new Date()): number {
+export function sequencia(conclusoes: Ponto[], hoje = new Date()): number {
   const dias = new Set(conclusoes.map((c) => c.dia))
   let d = dias.has(isoDia(hoje)) ? hoje : somaDias(hoje, -1)
   let n = 0

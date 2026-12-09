@@ -5,16 +5,17 @@ import { px, hora, inicioSemana, isoDia, minutosAte, textoTempo, dataBonita } fr
 import { Barra, Caixa, Check, Vazio } from '../components/ui'
 import { Sprite } from '../components/Sprite'
 import type { Aba } from '../components/Nav'
+import { CartaoAgua, RemediosHoje } from './Alquimia'
 
 export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
-  const { heroi, missoes, compromissos, conclusoes, xpTotal, recompensa, alternarMissao, alternarCompromisso } = useStore()
+  const { heroi, missoes, compromissos, conclusoes, pontos, xpTotal, recompensa, alternarMissao, alternarCompromisso } = useStore()
   if (!heroi) return null
   const hoje = isoDia()
   const agora = new Date()
-  const { hp, mp } = energiaHoje(conclusoes, hoje)
+  const { hp, mp } = energiaHoje(pontos, hoje)
   const lv = nivelDe(xpTotal)
   const h = humor(hp, mp)
-  const streak = sequencia(conclusoes)
+  const streak = sequencia(pontos)
   const buff = buffAtivo(missoes)
 
   const itens = itensDoDia(hoje, missoes, compromissos, conclusoes)
@@ -25,7 +26,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const pendentes = rotinas.filter((m) => !feitas.has(m.id))
 
   const semana = isoDia(inicioSemana())
-  const xpSemana = conclusoes.filter((c) => c.dia >= semana).reduce((s, c) => s + c.xp, 0)
+  const xpSemana = pontos.filter((c) => c.dia >= semana).reduce((s, c) => s + c.xp, 0)
 
   return (
     <div className="tela">
@@ -94,6 +95,9 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
           </ul>
         )}
       </Caixa>
+
+      <RemediosHoje semVazio />
+      <CartaoAgua compacto />
 
       {recompensa && !recompensa.resgatada_em && (
         <Caixa titulo="RECOMPENSA DA SEMANA">

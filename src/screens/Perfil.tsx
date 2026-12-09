@@ -8,7 +8,7 @@ import { Barra, Caixa, Modal } from '../components/ui'
 import { Sprite } from '../components/Sprite'
 
 export function Perfil() {
-  const { heroi, conclusoes, xpTotal, recompensa, salvarRecompensa, resgatarRecompensa, recarregar, avisar } = useStore()
+  const { heroi, pontos: conclusoes, xpTotal, recompensa, salvarRecompensa, resgatarRecompensa, recarregar, avisar } = useStore()
   const [perm, setPerm] = useState<string>('…')
   const [editRec, setEditRec] = useState(false)
   const [recTitulo, setRecTitulo] = useState('')

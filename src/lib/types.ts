@@ -5,6 +5,11 @@ export interface Heroi {
   user_id: string
   nome: string
   classe: string
+  meta_agua_ml: number
+  /** 0 = sem lembrete; senão, a cada N horas */
+  agua_lembrete_h: number
+  agua_inicio: string
+  agua_fim: string
   created_at: string
 }
 
@@ -58,4 +63,46 @@ export interface Recompensa {
   titulo: string
   meta_xp: number
   resgatada_em: string | null
+}
+
+export interface Remedio {
+  id: string
+  user_id: string
+  nome: string
+  dose: string | null
+  energia: Energia
+  /** "HH:MM:SS" */
+  horarios: string[]
+  estoque: number | null
+  estoque_alerta: number
+  ativo: boolean
+  created_at: string
+}
+
+export interface Dose {
+  id: string
+  remedio_id: string
+  dia: string
+  horario: string
+  tomado_em: string
+  xp: number
+  hp: number
+  mp: number
+}
+
+export interface Agua {
+  id: string
+  dia: string
+  ml: number
+  xp: number
+  hp: number
+  created_at: string
+}
+
+/** Qualquer coisa que dá pontos (missão, compromisso, dose, água). */
+export interface Ponto {
+  dia: string
+  xp: number
+  hp: number
+  mp: number
 }

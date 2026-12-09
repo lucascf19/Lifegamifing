@@ -11,7 +11,7 @@ export function Caixa({ children, titulo, className = '', escura = false }: { ch
   )
 }
 
-export function Barra({ rotulo, valor, max, tipo }: { rotulo: string; valor: number; max: number; tipo: 'hp' | 'mp' | 'xp' }) {
+export function Barra({ rotulo, valor, max, tipo }: { rotulo: string; valor: number; max: number; tipo: 'hp' | 'mp' | 'xp' | 'agua' }) {
   const pct = Math.max(0, Math.min(100, (valor / max) * 100))
   const nivelCor = tipo === 'hp' ? (pct > 50 ? 'ok' : pct > 25 ? 'meio' : 'baixo') : ''
   return (
