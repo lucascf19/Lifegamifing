@@ -2,12 +2,10 @@
   "appId": "com.lifegaming.app",
   "appName": "LifeGaming",
   "webDir": "dist",
-  "bundledWebRuntime": false,
   "plugins": {
-    "StatusBar": {
-      "style": "DARK",
-      "overlaysWebView": false,
-      "backgroundColor": "#000000"
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon",
+      "iconColor": "#FFD400"
     }
   }
 }

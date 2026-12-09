@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { supabase } from './lib/supabase'
+import { StoreProvider, useStore } from './lib/store'
+import { Login } from './screens/Login'
+import { Criar } from './screens/Criar'
+import { Inicio } from './screens/Inicio'
+import { Agenda } from './screens/Agenda'
+import { Missoes } from './screens/Missoes'
+import { Perfil } from './screens/Perfil'
+import { Nav, type Aba } from './components/Nav'
+
+export function App() {
+  const [sessao, setSessao] = useState<Session | null | undefined>(undefined)
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSessao(data.session))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSessao(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  if (sessao === undefined) return <Carregando />
+  if (!sessao) return <Login />
+  return (
+    <StoreProvider userId={sessao.user.id} key={sessao.user.id}>
+      <Jogo />
+    </StoreProvider>
+  )
+}
+
+function Jogo() {
+  const { carregando, erro, heroi, aviso, recarregar } = useStore()
+  const [aba, setAba] = useState<Aba>('inicio')
+
+  if (carregando) return <Carregando />
+  if (erro && !heroi) {
+    return (
+      <div className="centro">
+        <p className="msg">Não consegui carregar seus dados.<br /><small>{erro}</small></p>
+        <button className="btn btn-principal" onClick={recarregar}>Tentar de novo</button>
+      </div>
+    )
+  }
+  if (!heroi) return <Criar />
+
+  return (
+    <div className="app">
+      <main className="conteudo">
+        {aba === 'inicio' && <Inicio irPara={setAba} />}
+        {aba === 'agenda' && <Agenda />}
+        {aba === 'missoes' && <Missoes />}
+        {aba === 'perfil' && <Perfil />}
+      </main>
+      {aviso && <div className="aviso" role="status">{aviso}</div>}
+      <Nav aba={aba} mudar={(a) => { setAba(a); window.scrollTo(0, 0) }} />
+    </div>
+  )
+}
+
+function Carregando() {
+  return <div className="centro"><p className="carregando">CARREGANDO<span className="pisca">…</span></p></div>
+}
