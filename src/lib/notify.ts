@@ -142,12 +142,12 @@ export async function reagendarLembretes(d: DadosLembrete) {
       const [hh, mm] = h.split(':').map(Number)
       lista.push(notifRemedio(r, h, { on: { hour: hh, minute: mm }, allowWhileIdle: true }, idDe('r' + r.id + h)))
     }
-    if (r.estoque !== null && r.estoque <= r.estoque_alerta && r.horarios.length) {
+    if (r.estoque !== null && r.estoque < r.estoque_alerta && r.horarios.length) {
       const amanha9 = somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 9), agora.getHours() >= 9 ? 1 : 0)
       lista.push({
         id: idDe('e' + r.id), channelId: CANAL,
         title: `⚠ ${r.nome} está acabando`,
-        body: `Restam ${r.estoque}. Hora de comprar mais.`,
+        body: `Restam ${r.estoque}. Abra Herói › Remédios e toque em “Definir compra”.`,
         schedule: { at: amanha9, allowWhileIdle: true },
       })
     }

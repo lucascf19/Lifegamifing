@@ -12,7 +12,7 @@ import { CompromissoForm } from './Formularios'
 
 export function Agenda() {
   const [compartilhar, setCompartilhar] = useState(false)
-  const { missoes, compromissos, conclusoes, tarefas, alternarCompromisso, alternarMissao, alternarTarefa } = useStore()
+  const { missoes, compromissos, conclusoes, tarefas, remedios, doses, alternarCompromisso, alternarMissao, alternarTarefa, alternarDose } = useStore()
   const hoje = isoDia()
   const [dia, setDia] = useState(hoje)
   const [inicioFaixa, setInicioFaixa] = useState(0)
@@ -20,7 +20,7 @@ export function Agenda() {
   const [editTarefa, setEditTarefa] = useState<Tarefa | null>(null)
 
   const faixa = useMemo(() => Array.from({ length: 7 }, (_, i) => somaDias(new Date(), inicioFaixa + i)), [inicioFaixa])
-  const itens = itensDoDia(dia, missoes, compromissos, conclusoes, tarefas)
+  const itens = itensDoDia(dia, missoes, compromissos, conclusoes, tarefas, remedios, doses)
   const semHorario = missoes.filter((m) => !m.horario && rotinaDoDia(m, dia))
   const feitosHoje = new Set(conclusoes.filter((c) => c.dia === dia && c.missao_id).map((c) => c.missao_id))
   const agora = new Date()
@@ -62,10 +62,12 @@ export function Agenda() {
                 <li key={i.tipo + i.id} className={`evento ${i.tipo} ${i.feito ? 'feito' : ''} ${passou && !i.feito ? 'passou' : ''} ${agoraMesmo ? 'agora' : ''}`}>
                   <span className="evento-hora">{hora(i.inicio)}</span>
                   <button className="evento-corpo" onClick={() => i.tipo === 'compromisso' ? setEditando(i.comp) : i.tipo === 'tarefa' ? setEditTarefa(i.tarefa) : undefined}>
-                    <strong>{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : ''}{i.titulo}</strong>
+                    <strong>{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : i.tipo === 'remedio' ? '💊 ' : ''}{i.titulo}</strong>
                     <small>
                       {i.tipo === 'compromisso'
                         ? `${i.fim > i.inicio ? `até ${hora(i.fim)} · ${textoDuracao(i.comp.duracao_min)}` : 'sem duração'}${i.comp.repete ? ' · 🔁 ' + textoRepete(i.comp.repete, i.comp.repete_dias) : ''}${i.comp.local ? ' · ' + i.comp.local : ''}`
+                        : i.tipo === 'remedio'
+                          ? `remédio${i.remedio.dose ? ' · ' + i.remedio.dose : ''}${i.remedio.estoque !== null && i.remedio.estoque < i.remedio.estoque_alerta ? ' · ⚠ estoque baixo' : ''}`
                         : i.tipo === 'tarefa'
                           ? `tarefa${i.fim > i.inicio ? ` · até ${hora(i.fim)}` : ''}${i.tarefa.repete ? ' · 🔁' : ''}`
                           : 'hábito'}
@@ -75,7 +77,7 @@ export function Agenda() {
                   <Check
                     marcado={i.feito}
                     rotulo={`Concluir ${i.titulo}`}
-                    aoClicar={() => (i.tipo === 'compromisso' ? alternarCompromisso(i.id, dia) : i.tipo === 'tarefa' ? alternarTarefa(i.id) : alternarMissao(i.id, dia))}
+                    aoClicar={() => (i.tipo === 'compromisso' ? alternarCompromisso(i.id, dia) : i.tipo === 'tarefa' ? alternarTarefa(i.id) : i.tipo === 'remedio' ? alternarDose(i.remedio.id, dia, i.horario) : alternarMissao(i.id, dia))}
                   />
                 </li>
               )

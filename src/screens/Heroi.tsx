@@ -8,6 +8,7 @@ import type { Config, RotinaFixa } from '../lib/types'
 import { Barra, Caixa, Modal, Vazio } from '../components/ui'
 import { Sprite } from '../components/Sprite'
 import { diaCompleto } from './Rotinas'
+import { ConfigAgua, GerenciarRemedios } from './Alquimia'
 
 export function useCristais() {
   const s = useStore()
@@ -31,6 +32,7 @@ export function Heroi() {
   const [editHeroi, setEditHeroi] = useState(false)
   const [medir, setMedir] = useState(false)
   const [rotinas, setRotinas] = useState(false)
+  const [aguaCfg, setAguaCfg] = useState(false)
   const [periodo, setPeriodo] = useState(30)
   const nCristais = useCristais()
 
@@ -85,6 +87,8 @@ export function Heroi() {
         <div className="numero"><strong>{xpSemana}</strong><small>XP semana</small></div>
       </div>
       <p className="sub nota">💎 1 cristal por dia completo: meta de água + remédios em dia + 4 rotinas cumpridas.</p>
+
+      <GerenciarRemedios titulo="💊 REMÉDIOS" />
 
       <Caixa titulo="HUMOR">
         <div className="segmentos">
@@ -193,6 +197,7 @@ export function Heroi() {
       </Caixa>
 
       <Caixa titulo="AJUSTES">
+        <button className="btn" onClick={() => setAguaCfg(true)}>💧 Água: copo padrão ({cfg(heroi?.config).copo_ml} ml), meta e lembretes</button>
         <button className="btn" onClick={() => setRotinas(true)}>⚙ Rotinas fixas, refeições e sono</button>
         <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
         <small className="sub-claro">Modo Recuperação: um dia sem cobrança. A sequência não quebra.</small>
@@ -209,7 +214,7 @@ export function Heroi() {
       </Caixa>
 
       <button className="btn btn-perigo" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
-      <p className="versao">LifeGaming v4</p>
+      <p className="versao">LifeGaming v4.1</p>
 
       <Modal aberto={editRec} aoFechar={() => setEditRec(false)} titulo="RECOMPENSA DA SEMANA">
         <div className="form">
@@ -226,6 +231,7 @@ export function Heroi() {
       {editHeroi && <EditarHeroi aoFechar={() => setEditHeroi(false)} />}
       {medir && <MedidasForm aoFechar={() => setMedir(false)} />}
       {rotinas && <ConfigRotinas aoFechar={() => setRotinas(false)} />}
+      {aguaCfg && <ConfigAgua aoFechar={() => setAguaCfg(false)} />}
     </div>
   )
 }

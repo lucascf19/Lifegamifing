@@ -2,21 +2,22 @@ import { useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Remedio } from '../lib/types'
 import { isoDia } from '../lib/dates'
+import { cfg } from '../lib/game'
 import { Barra, Caixa, Check, Modal, Vazio } from '../components/ui'
 
 // ======== Água ========
 
 export function CartaoAgua({ compacto = false }: { compacto?: boolean }) {
   const { heroi, agua, beberAgua, desfazerAgua } = useStore()
-  const [config, setConfig] = useState(false)
   const [outro, setOutro] = useState(false)
   if (!heroi) return null
   const hoje = isoDia()
   const copos = agua.filter((a) => a.dia === hoje)
   const total = copos.reduce((s, a) => s + a.ml, 0)
   const meta = heroi.meta_agua_ml
-  const nMeta = Math.ceil(meta / 250)
-  const nCheios = Math.floor(total / 250)
+  const copo = cfg(heroi.config).copo_ml
+  const nMeta = Math.ceil(meta / copo)
+  const nCheios = Math.floor(total / copo)
 
   return (
     <Caixa titulo="ÁGUA DE HOJE">
@@ -33,16 +34,15 @@ export function CartaoAgua({ compacto = false }: { compacto?: boolean }) {
         </div>
       )}
       <div className="agua-botoes">
-        <button className="btn-agua" onClick={() => beberAgua(250)}>+250 ml</button>
-        <button className="btn-agua" onClick={() => beberAgua(500)}>+500 ml</button>
+        <button className="btn-agua" onClick={() => beberAgua(copo)}>+{copo} ml</button>
+        <button className="btn-agua" onClick={() => beberAgua(copo * 2)}>+{copo * 2} ml</button>
         <button className="btn-agua" onClick={() => setOutro(true)}>Outro…</button>
       </div>
       <div className="linha-acoes">
         {copos.length > 0 ? <button className="btn btn-link" onClick={desfazerAgua}>↶ Desfazer último</button> : <span />}
-        {!compacto && <button className="btn btn-link" onClick={() => setConfig(true)}>⚙ Meta e lembretes</button>}
+        {!compacto && <small className="sub-claro">Copo e meta: Herói › Ajustes</small>}
       </div>
       {outro && <OutroValor aoFechar={() => setOutro(false)} />}
-      {config && <ConfigAgua aoFechar={() => setConfig(false)} />}
     </Caixa>
   )
 }
@@ -63,15 +63,23 @@ function OutroValor({ aoFechar }: { aoFechar: () => void }) {
   )
 }
 
-function ConfigAgua({ aoFechar }: { aoFechar: () => void }) {
+export function ConfigAgua({ aoFechar }: { aoFechar: () => void }) {
   const { heroi, salvarConfigAgua } = useStore()
   const [meta, setMeta] = useState(heroi?.meta_agua_ml ?? 2000)
   const [cada, setCada] = useState(heroi?.agua_lembrete_h ?? 0)
   const [ini, setIni] = useState(heroi?.agua_inicio.slice(0, 5) ?? '08:00')
   const [fim, setFim] = useState(heroi?.agua_fim.slice(0, 5) ?? '22:00')
+  const [copo, setCopo] = useState(cfg(heroi?.config).copo_ml)
   return (
-    <Modal aberto aoFechar={aoFechar} titulo="ÁGUA: META E LEMBRETES">
+    <Modal aberto aoFechar={aoFechar} titulo="ÁGUA: COPO, META E LEMBRETES">
       <div className="form">
+        <div className="campo">
+          <span>Copo padrão (botão rápido da tela inicial)</span>
+          <div className="pilulas">
+            {[150, 200, 250, 300, 350, 500].map((v) => <button key={v} type="button" className={`pilula ${copo === v ? 'on' : ''}`} onClick={() => setCopo(v)}>{v} ml</button>)}
+          </div>
+          <label className="linha-inline">Outro valor<input type="number" inputMode="numeric" min={50} max={2000} step={10} value={copo} onChange={(e) => setCopo(Number(e.target.value))} /> ml</label>
+        </div>
         <label>
           Meta diária
           <select value={meta} onChange={(e) => setMeta(Number(e.target.value))}>
@@ -93,7 +101,7 @@ function ConfigAgua({ aoFechar }: { aoFechar: () => void }) {
           </div>
         )}
         {cada > 0 && <small>Quando você bate a meta, os lembretes do dia param.</small>}
-        <button className="btn btn-principal" onClick={async () => { await salvarConfigAgua({ meta_agua_ml: meta, agua_lembrete_h: cada, agua_inicio: ini, agua_fim: fim }); aoFechar() }}>▶ SALVAR</button>
+        <button className="btn btn-principal" disabled={!(copo >= 50 && copo <= 2000)} onClick={async () => { await salvarConfigAgua({ meta_agua_ml: meta, agua_lembrete_h: cada, agua_inicio: ini, agua_fim: fim }, Math.round(copo)); aoFechar() }}>▶ SALVAR</button>
       </div>
     </Modal>
   )
@@ -148,7 +156,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
   const [novoH, setNovoH] = useState('08:00')
   const [controlar, setControlar] = useState(remedio?.estoque != null)
   const [estoque, setEstoque] = useState(remedio?.estoque ?? 30)
-  const [alerta, setAlerta] = useState(remedio?.estoque_alerta ?? 5)
+  const [alerta, setAlerta] = useState(remedio?.estoque_alerta ?? 10)
   const [ocupado, setOcupado] = useState(false)
 
   const addHorario = () => novoH && !horarios.includes(novoH) && setHorarios([...horarios, novoH].sort())
@@ -160,6 +168,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
       await salvarRemedio({
         id: remedio?.id, nome: nome.trim(), dose: dose.trim() || null, energia,
         horarios, estoque: controlar ? estoque : null, estoque_alerta: alerta,
+        estoque_cheio: controlar ? (remedio?.estoque !== estoque || !remedio?.estoque_cheio ? Math.max(estoque, remedio?.estoque_cheio ?? 0) : remedio.estoque_cheio) : null,
       })
       aoFechar()
     } finally { setOcupado(false) }
@@ -179,7 +188,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
           <small>Cada dose tomada: +10 XP e +10 de {energia === 'hp' ? 'HP' : 'MP'}.</small>
         </div>
         <div className="campo">
-          <span>Horários (todo dia)</span>
+          <span>Horários (todo dia · aparecem no calendário e avisam no celular)</span>
           <div className="horarios">
             {horarios.map((h) => (
               <span key={h} className="horario-chip">{h}<button onClick={() => setHorarios(horarios.filter((x) => x !== h))} aria-label={`Tirar ${h}`}>✕</button></span>
@@ -198,7 +207,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
         {controlar && (
           <div className="linha">
             <label>Tenho agora<input type="number" inputMode="numeric" min={0} value={estoque} onChange={(e) => setEstoque(Math.max(0, Number(e.target.value)))} /></label>
-            <label>Avisar com<input type="number" inputMode="numeric" min={0} value={alerta} onChange={(e) => setAlerta(Math.max(0, Number(e.target.value)))} /></label>
+            <label>Avisar abaixo de<input type="number" inputMode="numeric" min={0} value={alerta} onChange={(e) => setAlerta(Math.max(0, Number(e.target.value)))} /></label>
           </div>
         )}
         <button className="btn btn-principal" disabled={!nome.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>
@@ -212,33 +221,88 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
   )
 }
 
-export function GerenciarRemedios() {
-  const { remedios } = useStore()
+export function GerenciarRemedios({ titulo = 'MEUS REMÉDIOS' }: { titulo?: string }) {
+  const { remedios, tarefas, definirCompra } = useStore()
   const [editando, setEditando] = useState<Remedio | null | 'novo'>(null)
+  const [repor, setRepor] = useState<Remedio | null>(null)
 
   return (
-    <Caixa titulo="MEUS REMÉDIOS">
+    <Caixa titulo={titulo}>
       {remedios.length === 0 ? <Vazio>Nenhum remédio cadastrado.</Vazio> : (
-        <ul className="lista">
+        <div className="remedios">
           {remedios.map((r) => {
-            const baixo = r.estoque !== null && r.estoque <= r.estoque_alerta
+            const controla = r.estoque !== null
+            const cheio = Math.max(1, r.estoque_cheio ?? 30, r.estoque ?? 0)
+            const baixo = controla && r.estoque! < r.estoque_alerta
+            const porDia = Math.max(1, r.horarios.length)
+            const dias = controla ? Math.floor(r.estoque! / porDia) : 0
+            const compra = r.tarefa_compra ? tarefas.find((t) => t.id === r.tarefa_compra && !t.concluida_em) : undefined
             return (
-              <li key={r.id} className="item">
-                <span className={`tag ${r.energia}`}>{r.energia === 'hp' ? '♥' : '✦'}</span>
-                <button className="item-corpo" onClick={() => setEditando(r)}>
-                  <span className="item-titulo">{r.nome}</span>
-                  <small>
-                    {r.horarios.length ? r.horarios.map((h) => h.slice(0, 5)).join(', ') : 'sem horário'}
-                    {r.estoque !== null && <> · <span className={baixo ? 'alerta-estoque' : ''}>{baixo ? '⚠ ' : ''}estoque: {r.estoque}</span></>}
-                  </small>
+              <div key={r.id} className={`remedio-card ${baixo ? 'baixo' : ''}`}>
+                <button className="remedio-topo" onClick={() => setEditando(r)}>
+                  <span className={`tag ${r.energia}`}>💊</span>
+                  <span className="remedio-nome">
+                    <strong>{r.nome}</strong>
+                    {r.dose && <small>{r.dose}</small>}
+                  </span>
+                  <span className="remedio-editar">✎</span>
                 </button>
-              </li>
+                <div className="horarios">
+                  {r.horarios.length ? r.horarios.map((h) => <span key={h} className="horario-chip">⏰ {h.slice(0, 5)}</span>) : <small className="sub-claro">sem horário</small>}
+                </div>
+                {controla ? (
+                  <>
+                    <div className={`estoque ${baixo ? 'baixo' : r.estoque! < cheio / 2 ? 'meio' : ''}`}>
+                      <div className="estoque-trilho" role="progressbar" aria-valuenow={r.estoque!} aria-valuemax={cheio} aria-label={`Estoque de ${r.nome}`}>
+                        <div className="estoque-cheio" style={{ width: `${Math.min(100, (r.estoque! / cheio) * 100)}%` }} />
+                      </div>
+                      <span className="estoque-num"><b>{r.estoque}</b>/{cheio}</span>
+                    </div>
+                    <small className={baixo ? 'alerta-estoque' : 'sub-claro'}>
+                      {baixo ? '⚠ Estoque baixo · ' : ''}{r.horarios.length ? `dá para ~${dias} dia${dias === 1 ? '' : 's'}` : 'unidades'}
+                    </small>
+                    <div className="remedio-acoes">
+                      {compra ? (
+                        <span className="chip-compra">🛒 Compra marcada{compra.data_limite ? ` p/ ${compra.data_limite.slice(8, 10)}/${compra.data_limite.slice(5, 7)}` : ''}</span>
+                      ) : (
+                        <button className={`btn btn-compra ${baixo ? '' : 'desligado'}`} disabled={!baixo} onClick={() => definirCompra(r.id)}
+                          title={baixo ? '' : `Habilita quando tiver menos de ${r.estoque_alerta}`}>
+                          🛒 Definir compra
+                        </button>
+                      )}
+                      <button className="btn" onClick={() => setRepor(r)}>📦 Repor</button>
+                    </div>
+                    {!baixo && !compra && <small className="sub-claro">“Definir compra” libera com menos de {r.estoque_alerta} unidades.</small>}
+                  </>
+                ) : (
+                  <button className="btn btn-link" onClick={() => setEditando(r)}>+ Controlar estoque</button>
+                )}
+              </div>
             )
           })}
-        </ul>
+        </div>
       )}
       <button className="btn" onClick={() => setEditando('novo')}>+ Cadastrar remédio</button>
       {editando && <RemedioForm remedio={editando === 'novo' ? null : editando} aoFechar={() => setEditando(null)} />}
+      {repor && <ReporEstoque remedio={repor} aoFechar={() => setRepor(null)} />}
     </Caixa>
+  )
+}
+
+function ReporEstoque({ remedio, aoFechar }: { remedio: Remedio; aoFechar: () => void }) {
+  const { reporEstoque } = useStore()
+  const [qtd, setQtd] = useState(30)
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="REPOR ESTOQUE">
+      <div className="form">
+        <p className="sub-claro">Quantas unidades de <b>{remedio.nome}</b> você comprou? Somam às {remedio.estoque ?? 0} que já tem.</p>
+        <div className="pilulas">
+          {[10, 20, 28, 30, 60, 90].map((v) => <button key={v} type="button" className={`pilula ${qtd === v ? 'on' : ''}`} onClick={() => setQtd(v)}>{v}</button>)}
+        </div>
+        <label>Unidades<input type="number" inputMode="numeric" min={1} max={10000} value={qtd} onChange={(e) => setQtd(Number(e.target.value))} /></label>
+        {remedio.tarefa_compra && <small>A tarefa “Comprar {remedio.nome}” será concluída (com XP).</small>}
+        <button className="btn btn-principal" disabled={!(qtd >= 1 && qtd <= 10000)} onClick={async () => { await reporEstoque(remedio.id, Math.round(qtd)); aoFechar() }}>▶ REPOR</button>
+      </div>
+    </Modal>
   )
 }

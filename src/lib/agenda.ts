@@ -1,4 +1,4 @@
-import type { Compromisso, Conclusao, Missao, Tarefa } from './types'
+import type { Compromisso, Conclusao, Dose, Missao, Remedio, Tarefa } from './types'
 import { deIsoDia, isoDia } from './dates'
 import { rotinaDoDia } from './game'
 import { ocorreEm } from './repete'
@@ -7,6 +7,7 @@ export type ItemAgenda =
   | { tipo: 'compromisso'; id: string; titulo: string; inicio: Date; fim: Date; feito: boolean; comp: Compromisso }
   | { tipo: 'missao'; id: string; titulo: string; inicio: Date; fim: Date; feito: boolean; missao: Missao }
   | { tipo: 'tarefa'; id: string; titulo: string; inicio: Date; fim: Date; feito: boolean; tarefa: Tarefa }
+  | { tipo: 'remedio'; id: string; titulo: string; inicio: Date; fim: Date; feito: boolean; remedio: Remedio; horario: string }
 
 const naHora = (dia: string, hhmm: string) => {
   const b = deIsoDia(dia)
@@ -15,7 +16,8 @@ const naHora = (dia: string, hhmm: string) => {
 }
 
 /** Itens com horário de um dia: compromissos (com repetições), tarefas com hora e hábitos com horário. */
-export function itensDoDia(dia: string, missoes: Missao[], compromissos: Compromisso[], conclusoes: Conclusao[], tarefas: Tarefa[] = []): ItemAgenda[] {
+export function itensDoDia(dia: string, missoes: Missao[], compromissos: Compromisso[], conclusoes: Conclusao[], tarefas: Tarefa[] = [],
+  remedios: Remedio[] = [], doses: Pick<Dose, 'remedio_id' | 'dia' | 'horario'>[] = []): ItemAgenda[] {
   const feitosC = new Set(conclusoes.filter((c) => c.compromisso_id && c.dia === dia).map((c) => c.compromisso_id))
   const feitosM = new Set(conclusoes.filter((c) => c.missao_id && c.dia === dia).map((c) => c.missao_id))
   const itens: ItemAgenda[] = []
@@ -35,6 +37,13 @@ export function itensDoDia(dia: string, missoes: Missao[], compromissos: Comprom
     if (!m.horario || !rotinaDoDia(m, dia)) continue
     const ini = naHora(dia, m.horario)
     itens.push({ tipo: 'missao', id: m.id, titulo: m.titulo, inicio: ini, fim: new Date(ini.getTime() + 30 * 60_000), feito: feitosM.has(m.id), missao: m })
+  }
+  const tomadas = new Set(doses.filter((x) => x.dia === dia).map((x) => x.remedio_id + x.horario))
+  for (const r of remedios) {
+    for (const h of r.horarios) {
+      const ini = naHora(dia, h)
+      itens.push({ tipo: 'remedio', id: r.id + h, titulo: r.nome, inicio: ini, fim: ini, feito: tomadas.has(r.id + h), remedio: r, horario: h })
+    }
   }
   return itens.sort((a, b) => a.inicio.getTime() - b.inicio.getTime())
 }

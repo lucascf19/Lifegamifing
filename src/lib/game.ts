@@ -130,6 +130,7 @@ export function cfg(c: Config | undefined) {
     lembrar_dormir: c?.lembrar_dormir ?? true,
     meta_sono_h: c?.meta_sono_h ?? 8,
     meta_foco_min: c?.meta_foco_min ?? 50,
+    copo_ml: c?.copo_ml ?? 250,
   }
 }
 

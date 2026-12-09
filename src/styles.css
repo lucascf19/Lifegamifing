@@ -435,3 +435,31 @@ details.caixa.historico { padding: 10px 14px; }
 .form input:disabled { opacity: .5; }
 
 .confete { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999; }
+
+/* ===== v4.1: remédios com estoque ===== */
+.remedios { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.remedio-card {
+  border: 3px solid var(--tinta); border-radius: 14px; padding: 10px 12px 12px; background: #fff;
+  color: var(--tinta); display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 0 var(--tinta);
+}
+.remedio-card.baixo { background: #fff4f2; border-color: var(--perigo); box-shadow: 0 4px 0 var(--perigo); }
+.remedio-topo { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; text-align: left; color: var(--tinta); }
+.remedio-nome { flex: 1; display: flex; flex-direction: column; }
+.remedio-nome strong { font-size: 17px; }
+.remedio-nome small { color: #666; font-weight: 700; }
+.remedio-editar { font-size: 18px; opacity: .55; }
+.estoque { display: flex; align-items: center; gap: 10px; }
+.estoque-trilho { flex: 1; height: 16px; border: 2px solid var(--tinta); border-radius: 999px; background: #eee; overflow: hidden; }
+.estoque-cheio { height: 100%; background: repeating-linear-gradient(-45deg, var(--hp) 0 8px, #36994e 8px 16px); border-radius: 999px; transition: width .4s; }
+.estoque.meio .estoque-cheio { background: repeating-linear-gradient(-45deg, var(--hp-meio) 0 8px, #d9a200 8px 16px); }
+.estoque.baixo .estoque-cheio { background: repeating-linear-gradient(-45deg, var(--hp-baixo) 0 8px, #b92f2f 8px 16px); animation: pisca-estoque 1.2s ease-in-out infinite; }
+@keyframes pisca-estoque { 50% { opacity: .55; } }
+.estoque-num { font-weight: 800; font-size: 13px; min-width: 52px; text-align: right; }
+.estoque-num b { font-size: 16px; }
+.remedio-acoes { display: flex; gap: 8px; }
+.remedio-acoes .btn { flex: 1; padding: 10px; }
+.btn-compra { background: var(--amarelo); font-weight: 900; }
+.btn-compra.desligado { background: #e8e8e8; color: #999; border-color: #bbb; box-shadow: none; }
+.chip-compra { flex: 1; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13.5px; background: #e6f6ea; color: #2f8f47; border: 2px solid #2f8f47; border-radius: 10px; padding: 8px; }
+.linha-inline { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.linha-inline input { width: 100px !important; }

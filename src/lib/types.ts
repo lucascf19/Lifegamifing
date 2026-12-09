@@ -26,6 +26,8 @@ export interface Config {
   lembrar_dormir?: boolean
   meta_sono_h?: number
   meta_foco_min?: number
+  /** Copo padrão de água (ml) dos botões rápidos */
+  copo_ml?: number
 }
 
 export type TipoRegistro = 'refeicao' | 'higiene' | 'sono' | 'movimento' | 'casa' | 'foco'
@@ -162,6 +164,9 @@ export interface Remedio {
   horarios: string[]
   estoque: number | null
   estoque_alerta: number
+  /** Quanto tinha na última reposição (100% da barra) */
+  estoque_cheio: number | null
+  tarefa_compra: string | null
   ativo: boolean
   created_at: string
 }

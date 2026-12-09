@@ -67,7 +67,7 @@ export function PainelRotinas() {
   const ativas = ROTINAS.filter((r) => ligada(heroi.config, r.id))
 
   const rapido = (r: RotinaFixa) => {
-    if (r === 'agua') return <button className="btn-rapido" onClick={() => beberAgua(250)}>+250</button>
+    if (r === 'agua') { const copo = cfg(heroi?.config).copo_ml; return <button className="btn-rapido" onClick={() => beberAgua(copo)}>+{copo}</button> }
     if (r === 'movimento' || r === 'casa' || r === 'foco') {
       if (timer?.tipo === r) return <span className="btn-rapido rodando">{mmss(restanteS)}</span>
       return <button className="btn-rapido" disabled={!!timer} onClick={() => iniciar(r, r === 'movimento' ? META_MOVIMENTO : r === 'casa' ? META_CASA : POMODORO)}>▶</button>

@@ -36,7 +36,9 @@ interface Store extends Dados {
   alternarDose: (remedio: string, dia: string, horario: string, forcar?: boolean) => Promise<void>
   beberAgua: (ml: number) => Promise<void>
   desfazerAgua: () => Promise<void>
-  salvarConfigAgua: (c: Pick<Heroi, 'meta_agua_ml' | 'agua_lembrete_h' | 'agua_inicio' | 'agua_fim'>) => Promise<void>
+  salvarConfigAgua: (c: Pick<Heroi, 'meta_agua_ml' | 'agua_lembrete_h' | 'agua_inicio' | 'agua_fim'>, copo?: number) => Promise<void>
+  definirCompra: (remedio: string) => Promise<void>
+  reporEstoque: (remedio: string, qtd: number) => Promise<void>
   recarregar: () => Promise<void>
   criarHeroi: (nome: string, classe: string) => Promise<void>
   salvarMissao: (m: Partial<Missao> & { titulo: string; tipo: Missao['tipo'] }) => Promise<void>
@@ -212,7 +214,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     alternarDose,
     salvarRemedio: (r) =>
       acao(async () => {
-        const { id, user_id: _u, created_at: _c, ...campos } = r
+        const { id, user_id: _u, created_at: _c, tarefa_compra: _t, ...campos } = r
         const res = id
           ? await supabase.from('remedios').update(campos).eq('id', id)
           : await supabase.from('remedios').insert(campos)
@@ -232,8 +234,15 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         const ultimo = hoje[hoje.length - 1]
         if (ultimo) falhou((await supabase.from('agua').delete().eq('id', ultimo.id)).error)
       }, 'Último copo desfeito.'),
-    salvarConfigAgua: (c) =>
-      acao(async () => falhou((await supabase.from('heroi').update(c).eq('user_id', userId)).error), 'Configuração de água salva!'),
+    salvarConfigAgua: (c, copo) =>
+      acao(async () => {
+        const extra = copo ? { config: { ...(d.heroi?.config ?? {}), copo_ml: copo } } : {}
+        falhou((await supabase.from('heroi').update({ ...c, ...extra }).eq('user_id', userId)).error)
+      }, 'Configuração de água salva!'),
+    definirCompra: (remedio) =>
+      acao(async () => falhou((await supabase.rpc('definir_compra', { p_remedio: remedio })).error), '🛒 Tarefa de compra criada em Tarefas!'),
+    reporEstoque: (remedio, qtd) =>
+      acao(async () => falhou((await supabase.rpc('repor_estoque', { p_remedio: remedio, p_qtd: qtd })).error), `📦 +${qtd} no estoque!`),
     aviso,
     avisar,
     recarregar,
