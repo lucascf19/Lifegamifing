@@ -166,7 +166,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
   const addHorario = () => novoH && !horarios.includes(novoH) && setHorarios([...horarios, novoH].sort())
 
   async function salvar() {
-    if (!nome.trim()) return
+    if (!nome.trim() || horarios.length === 0) return
     setOcupado(true)
     try {
       await salvarRemedio({
@@ -192,7 +192,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
           <small>Cada dose tomada: +10 XP e +10 de {energia === 'hp' ? 'HP' : 'MP'}.</small>
         </div>
         <div className="campo">
-          <span>Horários (todo dia · aparecem no calendário e avisam no celular)</span>
+          <span>Horários * (todo dia · aparecem no calendário e avisam no celular)</span>
           <div className="horarios">
             {horarios.map((h) => (
               <span key={h} className="horario-chip">{h}<button onClick={() => setHorarios(horarios.filter((x) => x !== h))} aria-label={`Tirar ${h}`}>✕</button></span>
@@ -202,7 +202,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
             <input type="time" value={novoH} onChange={(e) => setNovoH(e.target.value)} />
             <button className="btn" style={{ padding: 10 }} onClick={addHorario}>+ Horário</button>
           </div>
-          {horarios.length === 0 && <small>Sem horário: não lembra e não aparece no dia.</small>}
+          {horarios.length === 0 && <small className="aviso-obrigatorio">⚠ Escolha a hora e toque em “+ Horário”. Todo remédio precisa de pelo menos um horário.</small>}
         </div>
         <label style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <input type="checkbox" style={{ width: 22, height: 22 }} checked={controlar} onChange={(e) => setControlar(e.target.checked)} />
@@ -218,7 +218,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
             <label>Avisar quando tiver menos de<input type="number" inputMode="numeric" min={0} value={alerta} onChange={(e) => setAlerta(Math.max(0, Number(e.target.value)))} /></label>
           </>
         )}
-        <button className="btn btn-principal" disabled={!nome.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>
+        <button className="btn btn-principal" disabled={!nome.trim() || horarios.length === 0 || ocupado} onClick={salvar}>▶ SALVAR</button>
         {remedio && (
           <button className="btn btn-perigo" onClick={async () => { if (confirm(`Remover ${remedio.nome}? O histórico de doses continua contando.`)) { await apagarRemedio(remedio.id); aoFechar() } }}>
             Remover remédio
@@ -261,7 +261,7 @@ export function GerenciarRemedios({ titulo = 'MEUS REMÉDIOS' }: { titulo?: stri
                   <span className="remedio-editar">✎</span>
                 </button>
                 <div className="horarios">
-                  {r.horarios.length ? r.horarios.map((h) => <span key={h} className="horario-chip">⏰ {h.slice(0, 5)}</span>) : <small className="sub-claro">sem horário</small>}
+                  {r.horarios.length ? r.horarios.map((h) => <span key={h} className="horario-chip">⏰ {h.slice(0, 5)}</span>) : <small className="aviso-obrigatorio">⚠ sem horário: toque no ✎ e defina</small>}
                 </div>
                 {controla ? (
                   <>

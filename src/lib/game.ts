@@ -78,10 +78,31 @@ export function buffAtivo(tarefas: Tarefa[], agora = new Date()): Date | null {
   return fim
 }
 
-export function rotinaDoDia(m: Missao, dia: string): boolean {
+/** A rotina cai nesse dia pela regra (dias da semana), sem olhar exceções. */
+function rotinaPelaRegra(m: Missao, dia: string): boolean {
   if (m.tipo !== 'rotina' || m.arquivada) return false
   if (!m.dias || m.dias.length === 0) return true
   return m.dias.includes(deIsoDia(dia).getDay())
+}
+
+/** A rotina aparece nesse dia? Considera "não vou hoje" e "mudar só esta vez". */
+export function rotinaDoDia(m: Missao, dia: string): boolean {
+  if (m.tipo !== 'rotina' || m.arquivada) return false
+  const ex = m.excecoes ?? []
+  if (ex.some((e) => e.novo_dia === dia && e.dia !== dia)) return true   // movida para cá
+  if (ex.some((e) => e.dia === dia && e.novo_dia !== dia)) return false  // pulada ou movida daqui
+  return rotinaPelaRegra(m, dia)
+}
+
+/** Horário da rotina nesse dia (pode ter sido mudado só desta vez). */
+export function horarioNoDia(m: Missao, dia: string): string | null {
+  const e = (m.excecoes ?? []).find((x) => x.novo_dia === dia)
+  return e?.novo_horario ?? m.horario
+}
+
+/** Exceção que mexe nesse dia (para mostrar "desfazer"). */
+export function excecaoDoDia(m: Missao, dia: string) {
+  return (m.excecoes ?? []).find((x) => x.dia === dia || x.novo_dia === dia) ?? null
 }
 
 export const CLASSES = [

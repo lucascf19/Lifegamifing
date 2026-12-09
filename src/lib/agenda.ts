@@ -1,6 +1,6 @@
 import type { Compromisso, Conclusao, Dose, Missao, Remedio, Tarefa } from './types'
 import { deIsoDia, isoDia } from './dates'
-import { rotinaDoDia } from './game'
+import { horarioNoDia, rotinaDoDia } from './game'
 import { ocorreEm } from './repete'
 
 export type ItemAgenda =
@@ -34,8 +34,9 @@ export function itensDoDia(dia: string, missoes: Missao[], compromissos: Comprom
     itens.push({ tipo: 'tarefa', id: t.id, titulo: t.titulo, inicio: ini, fim: new Date(ini.getTime() + (t.duracao_min ?? 0) * 60_000), feito: !!t.concluida_em, tarefa: t })
   }
   for (const m of missoes) {
-    if (!m.horario || !rotinaDoDia(m, dia)) continue
-    const ini = naHora(dia, m.horario)
+    const h = horarioNoDia(m, dia)
+    if (!h || !rotinaDoDia(m, dia)) continue
+    const ini = naHora(dia, h)
     itens.push({ tipo: 'missao', id: m.id, titulo: m.titulo, inicio: ini, fim: new Date(ini.getTime() + 30 * 60_000), feito: feitosM.has(m.id), missao: m })
   }
   const tomadas = new Set(doses.filter((x) => x.dia === dia).map((x) => x.remedio_id + x.horario))  // tomada ou pulada = resolvida

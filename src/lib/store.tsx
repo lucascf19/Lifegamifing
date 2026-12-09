@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Heroi, Humor, Medida, Missao, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
+import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Heroi, Humor, Medida, Missao, MissaoExcecao, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
 import { inicioSemana, isoDia, somaDias } from './dates'
 import { limparNotifDose, limparNotifTarefa, ouvirAcoesItens, ouvirAcoesRemedio, reagendarLembretes } from './notify'
 import { calcularAdiamento, textoData } from './adiar'
@@ -68,6 +68,12 @@ interface Store extends Dados {
   alternarTarefa: (id: string) => Promise<void>
   /** Adia conforme Herói › Ajustes (ou abre a tarefa se for "perguntar") */
   adiarTarefa: (id: string) => Promise<void>
+  /** Rotina: "não vou fazer" só nesse dia */
+  pularRotina: (missao: string, dia: string) => Promise<void>
+  /** Rotina: mudar dia/hora só desta vez */
+  moverRotina: (missao: string, dia: string, novoDia: string, novoHorario: string | null) => Promise<void>
+  /** Rotina: volta ao normal nesse dia */
+  desfazerExcecao: (excecaoId: string) => Promise<void>
   pedidoHumor: PedidoHumor | null
   pedirHumor: (origem: OrigemHumor, referencia?: string | null) => void
   responderHumor: (s: Sentimento | null) => Promise<void>
@@ -127,20 +133,23 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         supabase.from('doses').select('id,remedio_id,dia,horario,tomado_em,pulada,xp,hp,mp').gte('dia', desde).limit(5000),
         supabase.from('agua').select('id,dia,ml,xp,hp,created_at').gte('dia', desde).order('created_at').limit(5000),
       ])
-      const [rg, tf, hm, md, es, lk] = await Promise.all([
+      const [rg, tf, hm, md, es, lk, ex] = await Promise.all([
         supabase.from('registros').select('id,dia,tipo,item,minutos,inicio,fim,xp,hp,mp,created_at').gte('dia', desde).order('created_at').limit(5000),
         supabase.from('tarefas').select('*').order('created_at'),
         supabase.from('humores').select('id,dia,sentimento,origem,referencia,created_at').gte('dia', desde).order('created_at', { ascending: false }).limit(3000),
         supabase.from('medidas').select('*').order('dia', { ascending: false }).limit(500),
         supabase.from('escudos').select('dia').gte('dia', desde),
         supabase.from('agenda_links').select('token,esconder_titulos').maybeSingle(),
+        supabase.from('missao_excecoes').select('id,missao_id,dia,novo_dia,novo_horario')
+          .or(`dia.gte.${desde},novo_dia.gte.${desde}`).limit(2000),
       ])
-      for (const x of [h, m, c, cc, xp, r, rm, ds, ag, rg, tf, hm, md, es, lk]) falhou(x.error)
+      for (const x of [h, m, c, cc, xp, r, rm, ds, ag, rg, tf, hm, md, es, lk, ex]) falhou(x.error)
+      const excecoes = (ex.data ?? []) as MissaoExcecao[]
 
       const novo: Dados = {
         carregando: false, erro: null,
         heroi: h.data as Heroi | null,
-        missoes: (m.data ?? []) as Missao[],
+        missoes: ((m.data ?? []) as Missao[]).map((mi) => ({ ...mi, excecoes: excecoes.filter((e) => e.missao_id === mi.id) })),
         compromissos: (c.data ?? []) as Compromisso[],
         conclusoes: (cc.data ?? []) as Conclusao[],
         xpTotal: (xp.data as number) ?? 0,
@@ -293,12 +302,22 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       acao(async () => falhou((await supabase.from('heroi').insert({ user_id: userId, nome, classe })).error)),
     salvarMissao: (m) =>
       acao(async () => {
-        const { id, user_id: _u, created_at: _c, ...campos } = m
+        const { id, user_id: _u, created_at: _c, excecoes: _e, ...campos } = m
         const r = id
           ? await supabase.from('missoes').update(campos).eq('id', id)
           : await supabase.from('missoes').insert(campos)
         falhou(r.error)
       }, m.id ? 'Missão atualizada!' : 'Nova missão aceita!'),
+    pularRotina: (missao, dia) =>
+      acao(async () => falhou((await supabase.from('missao_excecoes')
+        .upsert({ missao_id: missao, dia, novo_dia: null, novo_horario: null }, { onConflict: 'missao_id,dia' })).error),
+      'Ok, hoje não. A rotina volta normal na próxima vez.'),
+    moverRotina: (missao, dia, novoDia, novoHorario) =>
+      acao(async () => falhou((await supabase.from('missao_excecoes')
+        .upsert({ missao_id: missao, dia, novo_dia: novoDia, novo_horario: novoHorario }, { onConflict: 'missao_id,dia' })).error),
+      `Mudado só desta vez para ${textoData(novoDia, novoHorario)}.`),
+    desfazerExcecao: (id) =>
+      acao(async () => falhou((await supabase.from('missao_excecoes').delete().eq('id', id)).error), 'Voltou ao normal.'),
     apagarMissao: (id) =>
       acao(async () => falhou((await supabase.from('missoes').delete().eq('id', id)).error), 'Missão removida.'),
     alternarMissao: async (id, dia) => {

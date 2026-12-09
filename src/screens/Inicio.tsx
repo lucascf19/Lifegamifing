@@ -1,19 +1,21 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
-import { agoraEProximo, itensDoDia } from '../lib/agenda'
-import { buffAtivo, energiaHoje, humor, nivelDe, rotinaDoDia, sentimento, sequencia, ENERGIA_MAX } from '../lib/game'
+import { agoraEProximo, itensDoDia, tarefasDoDia, type ItemAgenda } from '../lib/agenda'
+import { buffAtivo, energiaHoje, horarioNoDia, humor, nivelDe, rotinaDoDia, sentimento, sequencia, ENERGIA_MAX } from '../lib/game'
 import { px, hora, inicioSemana, isoDia, minutosAte, textoTempo, dataBonita } from '../lib/dates'
 import { Barra, Caixa, Check, Vazio } from '../components/ui'
 import { Sprite } from '../components/Sprite'
 import type { Aba } from '../components/Nav'
 import { PainelRotinas } from './Rotinas'
 import { useCristais } from './Heroi'
+import { OpcoesItem, type ItemAberto } from './OpcoesItem'
 
 export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
-  const { heroi, missoes, compromissos, conclusoes, tarefas, humores, escudos, pontos, xpTotal, recompensa,
-    alternarMissao, alternarCompromisso, alternarTarefa, alternarEscudo, pedirHumor, pedidoHumor } = useStore()
+  const { heroi, missoes, compromissos, conclusoes, tarefas, humores, escudos, pontos, xpTotal, recompensa, remedios, doses,
+    alternarMissao, alternarCompromisso, alternarTarefa, alternarDose, alternarEscudo, pedirHumor, pedidoHumor } = useStore()
   const hoje = isoDia()
   const cristais = useCristais()
+  const [aberto, setAberto] = useState<ItemAberto | null>(null)
 
   // Pergunta de humor do dia: uma vez por dia, ao abrir o app (pode pular).
   useEffect(() => {
@@ -34,6 +36,22 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
 
   const itens = itensDoDia(hoje, missoes, compromissos, conclusoes, tarefas)
   const { atual, proximo } = agoraEProximo(itens, agora)
+  const principal = atual ?? proximo
+
+  // "Hoje pela frente": tudo do dia que ainda não foi feito (com remédios), menos o que já está em AGORA.
+  const doDia = itensDoDia(hoje, missoes, compromissos, conclusoes, tarefas, remedios, doses)
+  const pendentes = doDia.filter((i) => !i.feito && !(principal && i.tipo === principal.tipo && i.id === principal.id))
+  const feitosDia = doDia.filter((i) => i.feito).length
+  const tarefasHoje = tarefasDoDia(hoje, tarefas).filter((t) => !t.concluida_em)
+  const rotinasSemHora = missoes.filter((m) => !horarioNoDia(m, hoje) && rotinaDoDia(m, hoje) && !conclusoes.some((c) => c.missao_id === m.id && c.dia === hoje))
+  const abrir = (i: ItemAgenda) =>
+    i.tipo === 'missao' ? setAberto({ tipo: 'missao', missao: i.missao, dia: hoje })
+      : i.tipo === 'tarefa' ? setAberto({ tipo: 'tarefa', tarefa: i.tarefa })
+        : i.tipo === 'compromisso' ? setAberto({ tipo: 'compromisso', comp: i.comp, dia: hoje })
+          : undefined
+  const marcar = (i: ItemAgenda) =>
+    i.tipo === 'compromisso' ? alternarCompromisso(i.id, hoje) : i.tipo === 'tarefa' ? alternarTarefa(i.id)
+      : i.tipo === 'remedio' ? alternarDose(i.remedio.id, hoje, i.horario) : alternarMissao(i.id, hoje)
   const habitos = missoes.filter((m) => rotinaDoDia(m, hoje))
   const feitos = new Set(conclusoes.filter((c) => c.dia === hoje && c.missao_id).map((c) => c.missao_id))
   const curtas = tarefas.filter((t) => !t.concluida_em && t.prazo === 'curto')
@@ -92,15 +110,59 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
       <Caixa titulo={atual?.tipo === 'compromisso' ? '🛡 EM COMPROMISSO' : 'AGORA'}>
         {atual ? (
           <ItemAgora titulo={atual.titulo} sub={`até ${hora(atual.fim)}${atual.tipo === 'compromisso' ? ' · Escudo de Compromisso: o resto pode esperar' : ''}`} destaque feito={atual.feito}
-            aoMarcar={() => (atual.tipo === 'compromisso' ? alternarCompromisso(atual.id, hoje) : atual.tipo === 'tarefa' ? alternarTarefa(atual.id) : alternarMissao(atual.id, hoje))} />
+            aoAbrir={() => abrir(atual)} aoMarcar={() => marcar(atual)} />
         ) : proximo ? (
           <ItemAgora titulo={proximo.titulo} sub={`${hora(proximo.inicio)} · ${textoTempo(minutosAte(proximo.inicio, agora))}`} feito={false}
-            aoMarcar={() => (proximo.tipo === 'compromisso' ? alternarCompromisso(proximo.id, hoje) : proximo.tipo === 'tarefa' ? alternarTarefa(proximo.id) : alternarMissao(proximo.id, hoje))} />
+            aoAbrir={() => abrir(proximo)} aoMarcar={() => marcar(proximo)} />
         ) : (
           <Vazio>Nada com horário pelo resto do dia. Respira. 🌿</Vazio>
         )}
         {atual && proximo && <p className="depois">Depois: <b>{proximo.titulo}</b> às {hora(proximo.inicio)}</p>}
         <button className="btn btn-link" onClick={() => irPara('calendario')}>Ver calendário ▶</button>
+      </Caixa>
+
+      <Caixa titulo={`HOJE PELA FRENTE · ${pendentes.length + tarefasHoje.length + rotinasSemHora.length}`} className="pela-frente">
+        {pendentes.length + tarefasHoje.length + rotinasSemHora.length === 0 ? (
+          <Vazio>Mais nada para hoje. 🎉</Vazio>
+        ) : (
+          <ul className="lista">
+            {pendentes.map((i) => {
+              const passou = i.fim < agora && i.inicio < agora
+              return (
+                <li key={i.tipo + i.id} className={`item ${passou ? 'passou' : ''}`}>
+                  <span className="hora-item">{hora(i.inicio)}</span>
+                  <button className="item-corpo" onClick={() => abrir(i)} disabled={i.tipo === 'remedio'}>
+                    <span className="item-titulo">{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : i.tipo === 'remedio' ? '💊 ' : '📅 '}{i.titulo}</span>
+                    <small>{i.tipo === 'missao' ? 'rotina' : i.tipo === 'tarefa' ? 'tarefa' : i.tipo === 'remedio' ? (i.remedio.dose ?? 'remédio') : 'compromisso'}{passou ? ' · ⚠ passou' : ''}</small>
+                  </button>
+                  <Check marcado={false} rotulo={`Concluir ${i.titulo}`} aoClicar={() => marcar(i)} />
+                </li>
+              )
+            })}
+            {tarefasHoje.map((t) => (
+              <li key={'t' + t.id} className="item">
+                <span className="hora-item">hoje</span>
+                <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
+                  <span className="item-titulo">📜 {t.titulo}</span>
+                  <small>tarefa · sem hora</small>
+                </button>
+                <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
+              </li>
+            ))}
+            {rotinasSemHora.map((m) => (
+              <li key={'m' + m.id} className="item">
+                <span className="hora-item">hoje</span>
+                <button className="item-corpo" onClick={() => setAberto({ tipo: 'missao', missao: m, dia: hoje })}>
+                  <span className="item-titulo">⚔ {m.titulo}</span>
+                  <small>rotina · sem hora</small>
+                </button>
+                <Check marcado={false} rotulo={`Concluir ${m.titulo}`} aoClicar={() => alternarMissao(m.id, hoje)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {feitosDia > 0 && <p className="pela-frente-feitos">✔ {feitosDia} já {feitosDia === 1 ? 'feito' : 'feitos'} hoje</p>}
+        <small className="sub-claro">Toque num item para pular, mudar de dia ou editar.</small>
       </Caixa>
 
       {!recuperacao && (
@@ -112,7 +174,9 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
               {curtas.slice(0, 4).map((t) => (
                 <li key={t.id} className="item">
                   <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)}</span>
-                  <span className="item-titulo">{t.titulo}{t.data_limite && <small> · até {t.data_limite.slice(8, 10)}/{t.data_limite.slice(5, 7)}</small>}</span>
+                  <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
+                    <span className="item-titulo">{t.titulo}{t.data_limite && <small> · até {t.data_limite.slice(8, 10)}/{t.data_limite.slice(5, 7)}</small>}</span>
+                  </button>
                   <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
                 </li>
               ))}
@@ -128,7 +192,9 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
             {habitos.map((m) => (
               <li key={m.id} className={`item ${feitos.has(m.id) ? 'feito' : ''}`}>
                 <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : '✦'}</span>
-                <span className="item-titulo">{m.titulo}{m.horario && <small> · {m.horario.slice(0, 5)}</small>}</span>
+                <button className="item-corpo" onClick={() => setAberto({ tipo: 'missao', missao: m, dia: hoje })}>
+                  <span className="item-titulo">{m.titulo}{horarioNoDia(m, hoje) && <small> · {horarioNoDia(m, hoje)!.slice(0, 5)}</small>}</span>
+                </button>
                 <Check marcado={feitos.has(m.id)} rotulo={`Concluir ${m.titulo}`} aoClicar={() => alternarMissao(m.id, hoje)} />
               </li>
             ))}
@@ -142,18 +208,20 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
           <Barra rotulo="XP" valor={Math.min(xpSemana, recompensa.meta_xp)} max={recompensa.meta_xp} tipo="xp" />
         </Caixa>
       )}
+
+      {aberto && <OpcoesItem item={aberto} aoFechar={() => setAberto(null)} />}
     </div>
   )
 }
 
-function ItemAgora({ titulo, sub, destaque = false, feito, aoMarcar }: { titulo: string; sub: string; destaque?: boolean; feito: boolean; aoMarcar: () => void }) {
+function ItemAgora({ titulo, sub, destaque = false, feito, aoMarcar, aoAbrir }: { titulo: string; sub: string; destaque?: boolean; feito: boolean; aoMarcar: () => void; aoAbrir?: () => void }) {
   return (
     <div className={`agora ${destaque ? 'destaque' : ''}`}>
       <span className="cursor">▶</span>
-      <div className="agora-texto">
+      <button className="agora-texto item-tocavel" onClick={aoAbrir} style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }}>
         <strong>{titulo}</strong>
         <small>{sub}</small>
-      </div>
+      </button>
       <Check marcado={feito} rotulo={`Concluir ${titulo}`} aoClicar={aoMarcar} />
     </div>
   )

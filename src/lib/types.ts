@@ -119,6 +119,17 @@ export interface Missao {
   concluida_em: string | null
   arquivada: boolean
   created_at: string
+  /** Exceções "só naquele dia" (carregadas à parte e anexadas pelo store). */
+  excecoes?: MissaoExcecao[]
+}
+
+/** Rotina pulada (novo_dia null) ou movida só uma vez. */
+export interface MissaoExcecao {
+  id: string
+  missao_id: string
+  dia: string
+  novo_dia: string | null
+  novo_horario: string | null
 }
 
 export interface Compromisso {

@@ -478,3 +478,21 @@ button.chip-compra { cursor: pointer; }
 /* v4.2 — ajuste de adiar */
 .opcoes-adiar { display: flex; flex-direction: column; gap: 8px; }
 .opcoes-adiar .pilula { text-align: left; padding: 10px 14px; }
+
+/* Aviso de campo obrigatório (ex.: remédio sem horário) */
+.aviso-obrigatorio { color: #c0392b; font-weight: 700; }
+
+/* v4.3: opções de um item (rotina: pular hoje / mudar só desta vez) */
+.opcoes-titulo { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.opcoes-titulo strong { font-size: 18px; }
+.opcoes-titulo small { color: #666; font-weight: 600; }
+.opcoes-aviso { background: #fff4c2; border: 2px solid #222; border-radius: 10px; padding: 10px; font-weight: 600; }
+.dias-rapidos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.dias-rapidos button { border: 2px solid #222; background: #fff; border-radius: 999px; padding: 6px 12px; font-weight: 800; }
+.dias-rapidos button.on { background: #f5c842; }
+.item-tocavel { cursor: pointer; }
+
+/* v4.3: lista "hoje pela frente" na tela inicial */
+.pela-frente .hora-item { font-family: inherit; font-weight: 800; min-width: 48px; color: #333; }
+.pela-frente .passou .hora-item { color: #c0392b; }
+.pela-frente-feitos { padding-top: 8px; color: #666; font-weight: 700; font-size: 13px; }

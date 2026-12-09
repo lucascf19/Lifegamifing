@@ -1,9 +1,9 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
-import type { Agua, Compromisso, Dose, Heroi, Missao, Remedio, Tarefa } from './types'
+import type { Agua, Compromisso, Conclusao, Dose, Heroi, Missao, Remedio, Tarefa } from './types'
 import { ocorreEm } from './repete'
 import { isoDia, somaDias } from './dates'
-import { cfg, ligada } from './game'
+import { cfg, horarioNoDia, ligada, rotinaDoDia } from './game'
 import { OPCOES_ADIAR } from './adiar'
 
 // Lembretes locais (funcionam sem internet, no próprio celular).
@@ -114,6 +114,7 @@ export async function limparNotifTarefa(tarefaId: string) {
 interface DadosLembrete {
   heroi: Heroi | null
   missoes: Missao[]
+  conclusoes?: Pick<Conclusao, 'missao_id' | 'dia'>[]
   compromissos: Compromisso[]
   remedios: Remedio[]
   doses: Pick<Dose, 'remedio_id' | 'dia' | 'horario'>[]
@@ -181,19 +182,26 @@ export async function reagendarLembretes(d: DadosLembrete) {
     })
   }
 
-  // Missões de rotina com horário (repete toda semana nos dias escolhidos)
+  // Missões de rotina com horário: uma por dia nos próximos 7 dias, respeitando
+  // "não vou hoje" / "mudar só esta vez" e pulando as já feitas.
+  const feitasM = new Set((d.conclusoes ?? []).filter((c) => c.missao_id).map((c) => c.missao_id! + c.dia))
   for (const m of d.missoes) {
-    if (m.tipo !== 'rotina' || !m.horario || m.arquivada) continue
-    const [hh, mm] = m.horario.split(':').map(Number)
-    for (const dia of m.dias.length ? m.dias : [0, 1, 2, 3, 4, 5, 6]) {
+    if (m.tipo !== 'rotina' || m.arquivada) continue
+    for (let k = 0; k < 7; k++) {
+      const dia = somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()), k)
+      const iso = isoDia(dia)
+      const h = horarioNoDia(m, iso)
+      if (!h || !rotinaDoDia(m, iso) || feitasM.has(m.id + iso)) continue
+      const [hh, mm] = h.split(':').map(Number)
+      const at = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), hh, mm)
+      if (at.getTime() <= agora.getTime()) continue
       lista.push({
-        id: idDe('m' + m.id + dia), channelId: CANAL,
+        id: idDe('m' + m.id + iso), channelId: CANAL,
         actionTypeId: TIPO_AGENDA, autoCancel: false,
-        extra: { tipo: 'missao', ref: m.id },
+        extra: { tipo: 'missao', ref: m.id, dia: iso },
         title: `⚔ Missão: ${m.titulo}`,
         body: 'Hora da missão de rotina. Bora ganhar XP!',
-        // weekday do plugin: 1 = domingo … 7 = sábado
-        schedule: { on: { weekday: dia + 1, hour: hh, minute: mm }, allowWhileIdle: true },
+        schedule: { at, allowWhileIdle: true },
       })
     }
   }

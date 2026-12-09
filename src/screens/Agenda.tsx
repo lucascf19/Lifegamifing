@@ -3,7 +3,8 @@ import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
 import { contarDia, itensDoDia, tarefasDoDia } from '../lib/agenda'
 import { DIAS_NOMES, dataBonita, deIsoDia, hora, isoDia, somaDias } from '../lib/dates'
-import { rotinaDoDia } from '../lib/game'
+import { horarioNoDia, rotinaDoDia } from '../lib/game'
+import { OpcoesItem, type ItemAberto } from './OpcoesItem'
 import type { Compromisso, Tarefa } from '../lib/types'
 import { textoDuracao, textoRepete } from '../lib/repete'
 import { TarefaForm } from './Tarefas'
@@ -23,7 +24,8 @@ export function Agenda() {
 
   const faixa = useMemo(() => Array.from({ length: 7 }, (_, i) => somaDias(new Date(), inicioFaixa + i)), [inicioFaixa])
   const itens = itensDoDia(dia, missoes, compromissos, conclusoes, tarefas, remedios, doses)
-  const semHorario = missoes.filter((m) => !m.horario && rotinaDoDia(m, dia))
+  const semHorario = missoes.filter((m) => !horarioNoDia(m, dia) && rotinaDoDia(m, dia))
+  const [rotinaAberta, setRotinaAberta] = useState<ItemAberto | null>(null)
   const doDia = tarefasDoDia(dia, tarefas)
   const feitosHoje = new Set(conclusoes.filter((c) => c.dia === dia && c.missao_id).map((c) => c.missao_id))
   const agora = new Date()
@@ -64,7 +66,7 @@ export function Agenda() {
               return (
                 <li key={i.tipo + i.id} className={`evento ${i.tipo} ${i.feito ? 'feito' : ''} ${passou && !i.feito ? 'passou' : ''} ${agoraMesmo ? 'agora' : ''}`}>
                   <span className="evento-hora">{hora(i.inicio)}</span>
-                  <button className="evento-corpo" onClick={() => i.tipo === 'compromisso' ? setEditando(i.comp) : i.tipo === 'tarefa' ? setEditTarefa(i.tarefa) : undefined}>
+                  <button className="evento-corpo" onClick={() => i.tipo === 'compromisso' ? setEditando(i.comp) : i.tipo === 'tarefa' ? setEditTarefa(i.tarefa) : i.tipo === 'missao' ? setRotinaAberta({ tipo: 'missao', missao: i.missao, dia }) : undefined}>
                     <strong>{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : i.tipo === 'remedio' ? '💊 ' : ''}{i.titulo}</strong>
                     <small>
                       {i.tipo === 'compromisso'
@@ -112,7 +114,7 @@ export function Agenda() {
             {semHorario.map((m) => (
               <li key={m.id} className={`item ${feitosHoje.has(m.id) ? 'feito' : ''}`}>
                 <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : '✦'}</span>
-                <span className="item-titulo">{m.titulo}</span>
+                <button className="item-corpo" onClick={() => setRotinaAberta({ tipo: 'missao', missao: m, dia })}><span className="item-titulo">{m.titulo}</span></button>
                 <Check marcado={feitosHoje.has(m.id)} rotulo={`Concluir ${m.titulo}`} aoClicar={() => alternarMissao(m.id, dia)} />
               </li>
             ))}
@@ -120,6 +122,7 @@ export function Agenda() {
         </Caixa>
       )}
 
+      {rotinaAberta && <OpcoesItem item={rotinaAberta} aoFechar={() => setRotinaAberta(null)} />}
       {compartilhar && <Compartilhar aoFechar={() => setCompartilhar(false)} />}
       <button className="fab" onClick={() => setEditando('novo')} aria-label="Novo compromisso">+</button>
       {editTarefa && <TarefaForm tarefa={editTarefa} prazoInicial={editTarefa.prazo} aoFechar={() => setEditTarefa(null)} />}
