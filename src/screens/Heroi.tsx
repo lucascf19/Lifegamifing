@@ -9,6 +9,7 @@ import { Barra, Caixa, Modal, Vazio } from '../components/ui'
 import { Sprite } from '../components/Sprite'
 import { diaCompleto } from './Rotinas'
 import { ConfigAgua, GerenciarRemedios } from './Alquimia'
+import { OPCOES_ADIAR, type ModoAdiar } from '../lib/adiar'
 
 export function useCristais() {
   const s = useStore()
@@ -33,6 +34,7 @@ export function Heroi() {
   const [medir, setMedir] = useState(false)
   const [rotinas, setRotinas] = useState(false)
   const [aguaCfg, setAguaCfg] = useState(false)
+  const [adiarCfg, setAdiarCfg] = useState(false)
   const [periodo, setPeriodo] = useState(30)
   const nCristais = useCristais()
 
@@ -199,6 +201,7 @@ export function Heroi() {
       <Caixa titulo="AJUSTES">
         <button className="btn" onClick={() => setAguaCfg(true)}>💧 Água: copo padrão ({cfg(heroi?.config).copo_ml} ml), meta e lembretes</button>
         <button className="btn" onClick={() => setRotinas(true)}>⚙ Rotinas fixas, refeições e sono</button>
+        <button className="btn" onClick={() => setAdiarCfg(true)}>⏭ Adiar tarefa (notificação): {OPCOES_ADIAR.find((o) => o.id === cfg(heroi?.config).adiar_para)?.nome}</button>
         <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
         <small className="sub-claro">Modo Recuperação: um dia sem cobrança. A sequência não quebra.</small>
         {perm === 'web' ? (
@@ -214,7 +217,7 @@ export function Heroi() {
       </Caixa>
 
       <button className="btn btn-perigo" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
-      <p className="versao">LifeGaming v4.1</p>
+      <p className="versao">LifeGaming v4.2</p>
 
       <Modal aberto={editRec} aoFechar={() => setEditRec(false)} titulo="RECOMPENSA DA SEMANA">
         <div className="form">
@@ -232,6 +235,7 @@ export function Heroi() {
       {medir && <MedidasForm aoFechar={() => setMedir(false)} />}
       {rotinas && <ConfigRotinas aoFechar={() => setRotinas(false)} />}
       {aguaCfg && <ConfigAgua aoFechar={() => setAguaCfg(false)} />}
+      {adiarCfg && <ConfigAdiar aoFechar={() => setAdiarCfg(false)} />}
     </div>
   )
 }
@@ -340,6 +344,25 @@ function ConfigRotinas({ aoFechar }: { aoFechar: () => void }) {
         <label>Meta de foco por dia<select value={foco} onChange={(e) => setFoco(Number(e.target.value))}>{[25, 50, 75, 100, 150].map((m) => <option key={m} value={m}>{m} min ({m / 25} pomodoro{m > 25 ? 's' : ''})</option>)}</select></label>
         <small className="sub-claro">Meta de água: toque em Água na tela inicial › ⚙ Meta e lembretes.</small>
         <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
+      </div>
+    </Modal>
+  )
+}
+
+function ConfigAdiar({ aoFechar }: { aoFechar: () => void }) {
+  const { heroi, salvarConfig } = useStore()
+  const [modo, setModo] = useState<ModoAdiar>(cfg(heroi?.config).adiar_para)
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="ADIAR TAREFA">
+      <div className="form">
+        <small>Quando a notificação de uma tarefa aparecer e você tocar em “⏭ Adiar”, ela vai para:</small>
+        <div className="opcoes-adiar">
+          {OPCOES_ADIAR.map((o) => (
+            <button key={o.id} type="button" className={`pilula ${modo === o.id ? 'on' : ''}`} onClick={() => setModo(o.id)}>{o.nome}</button>
+          ))}
+        </div>
+        <small>O horário da tarefa é mantido (menos em “1 hora”). “Dia livre” = primeiro dia sem compromissos nem tarefas na agenda.</small>
+        <button className="btn btn-principal" onClick={async () => { await salvarConfig({ ...(heroi?.config ?? {}), adiar_para: modo }); aoFechar() }}>▶ SALVAR</button>
       </div>
     </Modal>
   )

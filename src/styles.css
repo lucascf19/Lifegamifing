@@ -474,3 +474,7 @@ details.caixa.historico { padding: 10px 14px; }
 button.chip-compra { cursor: pointer; }
 .dose-nome { font-size: 20px; margin: 0; text-align: center; }
 .dose-nome small { color: #666; font-size: 14px; }
+
+/* v4.2 — ajuste de adiar */
+.opcoes-adiar { display: flex; flex-direction: column; gap: 8px; }
+.opcoes-adiar .pilula { text-align: left; padding: 10px 14px; }

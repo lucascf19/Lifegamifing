@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
 import type { Energia, Missao, Prazo, Repete, Tarefa } from '../lib/types'
 import { conflitosEm } from '../lib/agenda'
@@ -23,6 +24,8 @@ export function Tarefas() {
   const [prazo, setPrazo] = useState<Prazo | 'todas'>('todas')
   const [filtros, setFiltros] = useState<Filtro[]>([])
   const [editando, setEditando] = useState<Tarefa | null | 'novo'>(null)
+  useEffect(() => aoReceberAcao('nova_tarefa', () => { setAba('tarefas'); setEditando('novo') }), [])
+  useEffect(() => aoReceberAcao('tarefa:', (id) => { const t = tarefas.find((x) => x.id === id); if (t) { setAba('tarefas'); setEditando(t) } }), [tarefas])
   const [editHabito, setEditHabito] = useState<Missao | null | 'novo'>(null)
   const hoje = isoDia()
 

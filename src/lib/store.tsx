@@ -2,7 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase } from './supabase'
 import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Heroi, Humor, Medida, Missao, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
 import { inicioSemana, isoDia, somaDias } from './dates'
-import { limparNotifDose, ouvirAcoesRemedio, reagendarLembretes } from './notify'
+import { limparNotifDose, limparNotifTarefa, ouvirAcoesItens, ouvirAcoesRemedio, reagendarLembretes } from './notify'
+import { calcularAdiamento, textoData } from './adiar'
+import { cfg } from './game'
+import { pedirAcao } from './ponte'
 import { soltarConfete } from '../components/Confete'
 
 interface Dados {
@@ -63,6 +66,8 @@ interface Store extends Dados {
   salvarTarefa: (t: Partial<Tarefa> & { titulo: string; prazo: Tarefa['prazo'] }) => Promise<void>
   apagarTarefa: (id: string) => Promise<void>
   alternarTarefa: (id: string) => Promise<void>
+  /** Adia conforme Herói › Ajustes (ou abre a tarefa se for "perguntar") */
+  adiarTarefa: (id: string) => Promise<void>
   pedidoHumor: PedidoHumor | null
   pedirHumor: (origem: OrigemHumor, referencia?: string | null) => void
   responderHumor: (s: Sentimento | null) => Promise<void>
@@ -214,6 +219,24 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   }, [recarregar, avisar])
 
   // Botões da notificação de remédio: Tomar agora / Não vou hoje / (tocar) abrir
+  // Botões das notificações de tarefa / compromisso / missão / refeição
+  const dRef = useRef(d)
+  dRef.current = d
+  const itensRef = useRef<{ alternarTarefa?: (id: string) => Promise<void>; adiarTarefa?: (id: string) => Promise<void>; alternarMissao?: (id: string, dia: string) => Promise<void>; alternarCompromisso?: (id: string, dia: string) => Promise<void>; alternarItem?: (t: 'refeicao' | 'higiene', i: string) => Promise<void> }>({})
+  useEffect(() => ouvirAcoesItens((tipo, ref, ac, dia) => {
+    const x = dRef.current, f = itensRef.current
+    if (tipo === 'tarefa') {
+      const t = x.tarefas.find((y) => y.id === ref)
+      if (ac === 'feito') { if (t && !t.concluida_em) f.alternarTarefa?.(ref) }
+      else if (ac === 'adiar') f.adiarTarefa?.(ref)
+      else pedirAcao('tarefa:' + ref)
+    } else if (ac === 'feito') {
+      if (tipo === 'missao' && !x.conclusoes.some((c) => c.missao_id === ref && c.dia === dia)) f.alternarMissao?.(ref, dia)
+      if (tipo === 'compromisso' && !x.conclusoes.some((c) => c.compromisso_id === ref && c.dia === dia)) f.alternarCompromisso?.(ref, dia)
+      if (tipo === 'refeicao' && !x.registros.some((r) => r.dia === isoDia() && r.tipo === 'refeicao' && r.item === ref)) f.alternarItem?.('refeicao', ref)
+    }
+  }), [])
+
   useEffect(() => {
     let parar: (() => void) | undefined
     ouvirAcoesRemedio((remedioId, dia, horario, a) => {
@@ -355,11 +378,24 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       try {
         const r = await supabase.rpc('alternar_tarefa', { p_tarefa: id })
         falhou(r.error)
+        if (r.data) limparNotifTarefa(id)
         await recarregar()
         if (r.data) {
           avisar(t?.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : t?.repete ? '✔ Concluída! A próxima já está marcada 🔁' : '✔ Tarefa concluída!')
           pedirHumor('tarefa', t?.titulo ?? null)
         }
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    adiarTarefa: async (id) => {
+      const t = d.tarefas.find((x) => x.id === id)
+      if (!t) return
+      const nova = calcularAdiamento(cfg(d.heroi?.config).adiar_para, t, d.compromissos, d.tarefas)
+      if (!nova) { pedirAcao('tarefa:' + id); return }
+      try {
+        falhou((await supabase.from('tarefas').update({ data_limite: nova.data, hora: nova.hora }).eq('id', id)).error)
+        limparNotifTarefa(id)
+        await recarregar()
+        avisar(`⏭ “${t.titulo}” adiada para ${textoData(nova.data, nova.hora)}`, 4000)
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
     },
     pedidoHumor,
@@ -409,6 +445,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         falhou((await supabase.from('recompensas').update({ resgatada_em: new Date().toISOString() }).eq('id', d.recompensa.id)).error)
       }, '🎁 Recompensa resgatada! Aproveite.'),
   }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pularDose, doseAberta, pedidoHumor, pedirHumor])
+  itensRef.current = store
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

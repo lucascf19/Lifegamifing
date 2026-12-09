@@ -28,6 +28,8 @@ export interface Config {
   meta_foco_min?: number
   /** Copo padrão de água (ml) dos botões rápidos */
   copo_ml?: number
+  /** Para quando vai a tarefa ao tocar "Adiar" na notificação */
+  adiar_para?: '1h' | 'amanha' | 'segunda' | 'sabado' | 'livre' | 'perguntar'
 }
 
 export type TipoRegistro = 'refeicao' | 'higiene' | 'sono' | 'movimento' | 'casa' | 'foco'

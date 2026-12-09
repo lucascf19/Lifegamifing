@@ -4,6 +4,7 @@ import type { Agua, Compromisso, Dose, Heroi, Missao, Remedio, Tarefa } from './
 import { ocorreEm } from './repete'
 import { isoDia, somaDias } from './dates'
 import { cfg, ligada } from './game'
+import { OPCOES_ADIAR } from './adiar'
 
 // Lembretes locais (funcionam sem internet, no próprio celular).
 // Toda vez que os dados mudam, apagamos tudo e agendamos de novo — simples e sem duplicatas.
@@ -11,6 +12,9 @@ import { cfg, ligada } from './game'
 const nativo = () => Capacitor.isNativePlatform()
 const CANAL = 'lembretes'
 const TIPO_REMEDIO = 'REMEDIO'
+const TIPO_TAREFA = 'TAREFA'
+const TIPO_AGENDA = 'AGENDA' // compromissos, missões e refeições: Feito / +15 min
+const SONECA_MIN = 15
 
 /** ID numérico estável a partir de um texto (o Android exige int32). */
 function idDe(texto: string): number {
@@ -34,21 +38,41 @@ export async function permissaoAtual(): Promise<'granted' | 'denied' | 'prompt' 
 }
 
 let preparado = false
-async function preparar() {
-  if (preparado) return
-  await LocalNotifications.createChannel({
-    id: CANAL, name: 'Lembretes', description: 'Compromissos, missões, remédios e água',
-    importance: 5, visibility: 1, vibration: true,
-  })
+let rotuloAdiar = 'amanhã'
+async function preparar(adiar?: string) {
+  if (!preparado) {
+    await LocalNotifications.createChannel({
+      id: CANAL, name: 'Lembretes', description: 'Compromissos, missões, remédios e água',
+      importance: 5, visibility: 1, vibration: true,
+    })
+  }
+  if (preparado && (adiar === undefined || adiar === rotuloAdiar)) return
+  if (adiar !== undefined) rotuloAdiar = adiar
   await LocalNotifications.registerActionTypes({
-    types: [{
-      id: TIPO_REMEDIO,
-      actions: [
-        { id: 'tomei', title: '💊 Tomar agora' },
-        { id: 'adiar', title: '⏳ Mais 30 min' },
-        { id: 'pular', title: '✕ Não vou hoje' },
-      ],
-    }],
+    types: [
+      {
+        id: TIPO_REMEDIO,
+        actions: [
+          { id: 'tomei', title: '💊 Tomar agora' },
+          { id: 'adiar', title: '⏳ Mais 30 min' },
+          { id: 'pular', title: '✕ Não vou hoje' },
+        ],
+      },
+      {
+        id: TIPO_TAREFA,
+        actions: [
+          { id: 'feito', title: '✔ Feito' },
+          { id: 'adiar', title: rotuloAdiar === '…' ? '⏭ Adiar…' : `⏭ Adiar (${rotuloAdiar})` },
+        ],
+      },
+      {
+        id: TIPO_AGENDA,
+        actions: [
+          { id: 'feito', title: '✔ Feito' },
+          { id: 'soneca', title: `⏰ +${SONECA_MIN} min` },
+        ],
+      },
+    ],
   })
   preparado = true
 }
@@ -74,7 +98,17 @@ export const idAdiado = (remedioId: string, dia: string, horario: string) => idD
 /** Tira da barra as notificações daquela dose (quando marcada no app). */
 export async function limparNotifDose(remedioId: string, dia: string, horario: string) {
   if (!nativo()) return
-  await LocalNotifications.cancel({ notifications: [{ id: idDose(remedioId, dia, horario) }, { id: idAdiado(remedioId, dia, horario) }] }).catch(() => {})
+  const ids = [{ id: idDose(remedioId, dia, horario) }, { id: idAdiado(remedioId, dia, horario) }]
+  await LocalNotifications.cancel({ notifications: ids }).catch(() => {})
+  // (no plugin 8.3, cancel não tira da barra uma que já apareceu)
+  await LocalNotifications.removeDeliveredNotifications({ notifications: ids.map((x) => ({ ...x, title: '', body: '' })) }).catch(() => {})
+}
+
+/** Tira da barra a notificação de uma tarefa (concluída/adiada no app). */
+export async function limparNotifTarefa(tarefaId: string) {
+  if (!nativo()) return
+  const ids = [{ id: idDe('t' + tarefaId) }, { id: idDe('soneca' + idDe('t' + tarefaId)) }]
+  await LocalNotifications.removeDeliveredNotifications({ notifications: ids.map((x) => ({ ...x, title: '', body: '' })) }).catch(() => {})
 }
 
 interface DadosLembrete {
@@ -90,12 +124,19 @@ interface DadosLembrete {
 export async function reagendarLembretes(d: DadosLembrete) {
   if (!nativo()) return
   if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
-  await preparar()
+  const modo = cfg(d.heroi?.config).adiar_para
+  await preparar(OPCOES_ADIAR.find((o) => o.id === modo)?.curto ?? 'amanhã')
 
+  // ⚠ O plugin TIRA DA BARRA uma notificação visível quando agendamos outra com o mesmo id.
+  // Era isso que fazia as notificações sumirem: o app reagenda tudo a cada abertura/ação.
+  // Então: o que está visível agora não é cancelado nem reagendado.
+  const visiveis = new Set((await LocalNotifications.getDeliveredNotifications().catch(() => ({ notifications: [] as { id: number }[] }))).notifications.map((n) => n.id))
   const pend = await LocalNotifications.getPending()
-  // Mantém os "adiados" (um remédio adiado 30 min não pode sumir).
-  const apagar = pend.notifications.filter((n) => !(n.extra && ((n.extra as { adiado?: boolean }).adiado || (n.extra as { timer?: boolean }).timer)))
-  // (cancelar só mexe nas agendadas; as que já estão na barra continuam até você escolher)
+  // Mantém os "adiados"/sonecas (um remédio adiado 30 min não pode sumir).
+  const apagar = pend.notifications.filter((n) => {
+    const x = (n.extra ?? {}) as { adiado?: boolean; timer?: boolean; soneca?: boolean }
+    return !(x.adiado || x.timer || x.soneca) && !visiveis.has(n.id)
+  })
   if (apagar.length) await LocalNotifications.cancel({ notifications: apagar.map((n) => ({ id: n.id })) })
 
   const agora = new Date()
@@ -114,6 +155,8 @@ export async function reagendarLembretes(d: DadosLembrete) {
       const hora = ini.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
       lista.push({
         id: idDe('c' + c.id + (c.repete ? isoDia(dia) : '')), channelId: CANAL,
+        actionTypeId: TIPO_AGENDA, autoCancel: false,
+        extra: { tipo: 'compromisso', ref: c.id, dia: isoDia(dia) },
         title: `📅 ${c.titulo}`,
         body: c.lembrete_min ? `Começa às ${hora} (em ${c.lembrete_min} min)${c.local ? ' · ' + c.local : ''}` : `Agora! ${c.local ?? ''}`,
         schedule: { at: new Date(quando), allowWhileIdle: true },
@@ -130,6 +173,8 @@ export async function reagendarLembretes(d: DadosLembrete) {
     if (ini.getTime() <= agora.getTime()) continue
     lista.push({
       id: idDe('t' + t.id), channelId: CANAL,
+      actionTypeId: TIPO_TAREFA, autoCancel: false,
+      extra: { tipo: 'tarefa', ref: t.id },
       title: `📜 ${t.titulo}`,
       body: t.duracao_min ? `Hora de começar · ${t.duracao_min} min` : 'Hora desta tarefa!',
       schedule: { at: ini, allowWhileIdle: true },
@@ -143,6 +188,8 @@ export async function reagendarLembretes(d: DadosLembrete) {
     for (const dia of m.dias.length ? m.dias : [0, 1, 2, 3, 4, 5, 6]) {
       lista.push({
         id: idDe('m' + m.id + dia), channelId: CANAL,
+        actionTypeId: TIPO_AGENDA, autoCancel: false,
+        extra: { tipo: 'missao', ref: m.id },
         title: `⚔ Missão: ${m.titulo}`,
         body: 'Hora da missão de rotina. Bora ganhar XP!',
         // weekday do plugin: 1 = domingo … 7 = sábado
@@ -209,6 +256,8 @@ export async function reagendarLembretes(d: DadosLembrete) {
         const [hh, mm] = c.refeicoes[k].split(':').map(Number)
         lista.push({
           id: idDe('ref' + k), channelId: CANAL,
+          actionTypeId: TIPO_AGENDA, autoCancel: false,
+          extra: { tipo: 'refeicao', ref: k },
           title: `${nomes[k]}`, body: 'Hora de comer. Registre no app e ganhe HP!',
           schedule: { on: { hour: hh, minute: mm }, allowWhileIdle: true },
         })
@@ -225,16 +274,42 @@ export async function reagendarLembretes(d: DadosLembrete) {
     }
   }
 
-  if (lista.length) await LocalNotifications.schedule({ notifications: lista.slice(0, 400) })
+  const novas = lista.filter((n) => !visiveis.has(n.id))
+  if (novas.length) await LocalNotifications.schedule({ notifications: novas.slice(0, 400) })
 }
 
 export type AcaoDose = 'tomei' | 'pular' | 'abrir'
+export type TipoNotif = 'tarefa' | 'compromisso' | 'missao' | 'refeicao'
+export type AoAgirItem = (tipo: TipoNotif, ref: string, acao: 'feito' | 'adiar' | 'abrir', dia: string) => void
+
+let aoAgirItem: AoAgirItem | null = null
+/** Botões das notificações de tarefa/compromisso/missão/refeição. */
+export function ouvirAcoesItens(fn: AoAgirItem) { aoAgirItem = fn; return () => { if (aoAgirItem === fn) aoAgirItem = null } }
 
 /** Escuta os botões da notificação de remédio. "Mais 30 min" é resolvido aqui mesmo. */
 export async function ouvirAcoesRemedio(aoAgir: (remedioId: string, dia: string, horario: string, acao: AcaoDose) => void): Promise<() => void> {
   if (!nativo()) return () => {}
   const h = await LocalNotifications.addListener('localNotificationActionPerformed', async (a) => {
-    const extra = (a.notification.extra ?? {}) as { remedioId?: string; horario?: string; dia?: string }
+    const extra = (a.notification.extra ?? {}) as { remedioId?: string; horario?: string; dia?: string; tipo?: TipoNotif; ref?: string }
+    if (extra.tipo && extra.ref) {
+      const diaItem = extra.dia ?? isoDia()
+      if (a.actionId === 'soneca') {
+        await preparar()
+        await LocalNotifications.schedule({
+          notifications: [{
+            ...a.notification,
+            id: idDe('soneca' + a.notification.id),
+            channelId: CANAL, actionTypeId: TIPO_AGENDA, autoCancel: false,
+            title: a.notification.title?.startsWith('⏰') ? a.notification.title : `⏰ ${a.notification.title ?? ''}`,
+            extra: { ...extra, dia: diaItem, soneca: true },
+            schedule: { at: new Date(Date.now() + SONECA_MIN * 60_000), allowWhileIdle: true },
+          }],
+        })
+      } else {
+        aoAgirItem?.(extra.tipo, extra.ref, a.actionId === 'feito' ? 'feito' : a.actionId === 'adiar' ? 'adiar' : 'abrir', diaItem)
+      }
+      return
+    }
     if (!extra.remedioId || !extra.horario) return
     const dia = extra.dia ?? isoDia()
     if (a.actionId === 'tomei') aoAgir(extra.remedioId, dia, extra.horario, 'tomei')

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
 import { contarDia, itensDoDia, tarefasDoDia } from '../lib/agenda'
 import { DIAS_NOMES, dataBonita, deIsoDia, hora, isoDia, somaDias } from '../lib/dates'
@@ -15,6 +16,7 @@ export function Agenda() {
   const { missoes, compromissos, conclusoes, tarefas, remedios, doses, alternarCompromisso, alternarMissao, alternarTarefa, alternarDose } = useStore()
   const hoje = isoDia()
   const [dia, setDia] = useState(hoje)
+  useEffect(() => aoReceberAcao('dia:', (d) => setDia(d)), [])
   const [inicioFaixa, setInicioFaixa] = useState(0)
   const [editando, setEditando] = useState<Compromisso | null | 'novo'>(null)
   const [editTarefa, setEditTarefa] = useState<Tarefa | null>(null)

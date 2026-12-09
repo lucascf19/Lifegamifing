@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
 import { cfg, ligada, HIGIENE, META_CASA, META_MOVIMENTO, POMODORO, REFEICOES, ROTINAS } from '../lib/game'
 import { hora, isoDia, somaDias } from '../lib/dates'
@@ -62,6 +63,7 @@ export function PainelRotinas() {
   const { heroi, beberAgua } = useStore()
   const { timer, restanteS, iniciar } = useTimer()
   const [aberta, setAberta] = useState<RotinaFixa | null>(null)
+  useEffect(() => aoReceberAcao('rotina:', (r) => setAberta(r as RotinaFixa)), [])
   const p = useProgresso()
   if (!heroi) return null
   const ativas = ROTINAS.filter((r) => ligada(heroi.config, r.id))

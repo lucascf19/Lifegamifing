@@ -13,7 +13,10 @@ import { Nav, type Aba } from './components/Nav'
 import { HumorModal } from './components/HumorModal'
 import { Confete } from './components/Confete'
 import { DoseModal } from './components/DoseModal'
-import { BarraTimer, TimerProvider } from './components/Timer'
+import { BarraTimer, TimerProvider, useTimer } from './components/Timer'
+import { PonteWidget } from './components/PonteWidget'
+import { consumirAcao, ouvirAcoesWidget, ouvirTodas } from './lib/ponte'
+import { META_CASA, META_MOVIMENTO, POMODORO } from './lib/game'
 import { tokenDaUrl } from './lib/publico'
 
 export function App() {
@@ -45,6 +48,27 @@ function AppLogado() {
 function Jogo() {
   const { carregando, erro, heroi, aviso, recarregar } = useStore()
   const [aba, setAba] = useState<Aba>('inicio')
+  const { timer, iniciar } = useTimer()
+  const pronto = !carregando && !!heroi
+
+  // Toques nos widgets da tela inicial chegam aqui
+  useEffect(() => {
+    if (!pronto) return
+    const parar = ouvirTodas((a) => {
+      if (a.startsWith('aba:')) { const x = consumirAcao('aba:') as Aba; if (x) setAba(x) }
+      else if (a.startsWith('dia:')) setAba('calendario')
+      else if (a.startsWith('rotina:')) setAba('inicio')
+      else if (a === 'nova_tarefa' || a.startsWith('tarefa:')) setAba('tarefas')
+      else if (a.startsWith('timer:')) {
+        const t = consumirAcao('timer:') as 'movimento' | 'casa' | 'foco' | null
+        setAba('inicio')
+        if (t && !timer) iniciar(t, t === 'movimento' ? META_MOVIMENTO : t === 'casa' ? META_CASA : POMODORO)
+      }
+      window.scrollTo(0, 0)
+    })
+    const pararNativo = ouvirAcoesWidget()
+    return () => { parar(); pararNativo() }
+  }, [pronto, timer, iniciar])
 
   if (carregando) return <Carregando />
   if (erro && !heroi) {
@@ -69,6 +93,7 @@ function Jogo() {
       <HumorModal />
       <DoseModal />
       <Confete />
+      <PonteWidget />
       {aviso && <div className="aviso" role="status">{aviso}</div>}
       <Nav aba={aba} mudar={(a) => { setAba(a); window.scrollTo(0, 0) }} />
     </div>

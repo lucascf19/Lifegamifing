@@ -4,4 +4,10 @@
     <string name="title_activity_main">LifeGaming</string>
     <string name="package_name">com.lifegaming.app</string>
     <string name="custom_url_scheme">com.lifegaming.app</string>
+    <string name="widget_rotinas_desc">Rotinas de hoje com botões rápidos</string>
+    <string name="widget_tarefas_desc">Lista de tarefas pendentes</string>
+    <string name="widget_calendario_desc">Calendário do mês em grade</string>
+    <string name="widget_rotinas_nome">LifeGaming · Rotinas</string>
+    <string name="widget_tarefas_nome">LifeGaming · Tarefas</string>
+    <string name="widget_calendario_nome">LifeGaming · Calendário</string>
 </resources>

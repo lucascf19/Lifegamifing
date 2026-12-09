@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:background="@drawable/widget_fundo" android:padding="10dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <TextView android:id="@+id/titulo_tarefas" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+      android:text="📜 Tarefas" android:textColor="#FFD400" android:textStyle="bold" android:textSize="15sp"/>
+    <TextView android:id="@+id/nova_tarefa" android:layout_width="34dp" android:layout_height="34dp" android:gravity="center"
+      android:background="@drawable/widget_botao" android:text="+" android:textColor="#1A1A1A" android:textStyle="bold" android:textSize="20sp"/>
+  </LinearLayout>
+  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp">
+    <ListView android:id="@+id/lista_tarefas" android:layout_width="match_parent" android:layout_height="match_parent"
+      android:divider="#2E2E2E" android:dividerHeight="1dp"/>
+    <TextView android:id="@+id/vazio_tarefas" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center"
+      android:textColor="#B5B5B5" android:textSize="13sp" android:text="Nada pendente."/>
+  </FrameLayout>
+</LinearLayout>

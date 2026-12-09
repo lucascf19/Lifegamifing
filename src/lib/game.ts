@@ -131,6 +131,7 @@ export function cfg(c: Config | undefined) {
     meta_sono_h: c?.meta_sono_h ?? 8,
     meta_foco_min: c?.meta_foco_min ?? 50,
     copo_ml: c?.copo_ml ?? 250,
+    adiar_para: c?.adiar_para ?? 'amanha',
   }
 }
 
