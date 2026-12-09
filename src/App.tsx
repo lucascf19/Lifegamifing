@@ -6,12 +6,21 @@ import { Login } from './screens/Login'
 import { Criar } from './screens/Criar'
 import { Inicio } from './screens/Inicio'
 import { Agenda } from './screens/Agenda'
-import { Missoes } from './screens/Missoes'
-import { Perfil } from './screens/Perfil'
-import { Alquimia } from './screens/Alquimia'
+import { Tarefas } from './screens/Tarefas'
+import { Heroi } from './screens/Heroi'
+import { AgendaPublica } from './screens/AgendaPublica'
 import { Nav, type Aba } from './components/Nav'
+import { HumorModal } from './components/HumorModal'
+import { BarraTimer, TimerProvider } from './components/Timer'
+import { tokenDaUrl } from './lib/publico'
 
 export function App() {
+  const token = tokenDaUrl()
+  if (token) return <AgendaPublica token={token} />
+  return <AppLogado />
+}
+
+function AppLogado() {
   const [sessao, setSessao] = useState<Session | null | undefined>(undefined)
 
   useEffect(() => {
@@ -24,7 +33,9 @@ export function App() {
   if (!sessao) return <Login />
   return (
     <StoreProvider userId={sessao.user.id} key={sessao.user.id}>
-      <Jogo />
+      <TimerProvider>
+        <Jogo />
+      </TimerProvider>
     </StoreProvider>
   )
 }
@@ -46,13 +57,14 @@ function Jogo() {
 
   return (
     <div className="app">
+      <BarraTimer />
       <main className="conteudo">
         {aba === 'inicio' && <Inicio irPara={setAba} />}
-        {aba === 'agenda' && <Agenda />}
-        {aba === 'missoes' && <Missoes />}
-        {aba === 'alquimia' && <Alquimia />}
-        {aba === 'perfil' && <Perfil />}
+        {aba === 'calendario' && <Agenda />}
+        {aba === 'tarefas' && <Tarefas />}
+        {aba === 'heroi' && <Heroi />}
       </main>
+      <HumorModal />
       {aviso && <div className="aviso" role="status">{aviso}</div>}
       <Nav aba={aba} mudar={(a) => { setAba(a); window.scrollTo(0, 0) }} />
     </div>

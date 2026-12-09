@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { Agua, Compromisso, Conclusao, Dose, Heroi, Missao, Ponto, Recompensa, Remedio } from './types'
+import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Heroi, Humor, Medida, Missao, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
 import { inicioSemana, isoDia, somaDias } from './dates'
 import { ouvirAcoesRemedio, reagendarLembretes } from './notify'
 
@@ -16,7 +16,15 @@ interface Dados {
   agua: Agua[]
   xpTotal: number
   recompensa: Recompensa | null
+  registros: Registro[]
+  tarefas: Tarefa[]
+  humores: Humor[]
+  medidas: Medida[]
+  escudos: string[]
+  agendaLink: AgendaLink | null
 }
+
+export interface PedidoHumor { origem: OrigemHumor; referencia: string | null }
 
 interface Store extends Dados {
   userId: string
@@ -40,6 +48,23 @@ interface Store extends Dados {
   resgatarRecompensa: () => Promise<void>
   aviso: string | null
   avisar: (t: string) => void
+  // v3
+  alternarItem: (tipo: 'refeicao' | 'higiene', item: string) => Promise<void>
+  registrarTempo: (tipo: 'movimento' | 'casa' | 'foco', minutos: number) => Promise<void>
+  registrarSono: (inicio: Date, fim: Date) => Promise<void>
+  apagarRegistro: (id: string) => Promise<void>
+  salvarTarefa: (t: Partial<Tarefa> & { titulo: string; prazo: Tarefa['prazo'] }) => Promise<void>
+  apagarTarefa: (id: string) => Promise<void>
+  alternarTarefa: (id: string) => Promise<void>
+  pedidoHumor: PedidoHumor | null
+  pedirHumor: (origem: OrigemHumor, referencia?: string | null) => void
+  responderHumor: (s: Sentimento | null) => Promise<void>
+  registrarMedidas: (m: { peso: number | null; gordura: number | null; massa_magra: number | null; cintura: number | null }) => Promise<void>
+  salvarHeroi: (c: Partial<Pick<Heroi, 'nome' | 'classe' | 'altura_cm'>>) => Promise<void>
+  salvarConfig: (c: Config) => Promise<void>
+  alternarEscudo: () => Promise<void>
+  criarLinkAgenda: (esconder: boolean) => Promise<void>
+  apagarLinkAgenda: () => Promise<void>
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -58,7 +83,9 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [d, setD] = useState<Dados>({
     carregando: true, erro: null, heroi: null, missoes: [], compromissos: [],
     conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, recompensa: null,
+    registros: [], tarefas: [], humores: [], medidas: [], escudos: [], agendaLink: null,
   })
+  const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
@@ -87,7 +114,15 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         supabase.from('doses').select('id,remedio_id,dia,horario,tomado_em,xp,hp,mp').gte('dia', desde).limit(5000),
         supabase.from('agua').select('id,dia,ml,xp,hp,created_at').gte('dia', desde).order('created_at').limit(5000),
       ])
-      for (const x of [h, m, c, cc, xp, r, rm, ds, ag]) falhou(x.error)
+      const [rg, tf, hm, md, es, lk] = await Promise.all([
+        supabase.from('registros').select('id,dia,tipo,item,minutos,inicio,fim,xp,hp,mp,created_at').gte('dia', desde).order('created_at').limit(5000),
+        supabase.from('tarefas').select('*').order('created_at'),
+        supabase.from('humores').select('id,dia,sentimento,origem,referencia,created_at').gte('dia', desde).order('created_at', { ascending: false }).limit(3000),
+        supabase.from('medidas').select('*').order('dia', { ascending: false }).limit(500),
+        supabase.from('escudos').select('dia').gte('dia', desde),
+        supabase.from('agenda_links').select('token,esconder_titulos').maybeSingle(),
+      ])
+      for (const x of [h, m, c, cc, xp, r, rm, ds, ag, rg, tf, hm, md, es, lk]) falhou(x.error)
 
       const novo: Dados = {
         carregando: false, erro: null,
@@ -100,6 +135,12 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         remedios: (rm.data ?? []) as Remedio[],
         doses: (ds.data ?? []) as Dose[],
         agua: (ag.data ?? []) as Agua[],
+        registros: (rg.data ?? []) as Registro[],
+        tarefas: (tf.data ?? []) as Tarefa[],
+        humores: (hm.data ?? []) as Humor[],
+        medidas: (md.data ?? []) as Medida[],
+        escudos: (es.data ?? []).map((e: { dia: string }) => e.dia),
+        agendaLink: lk.data as AgendaLink | null,
       }
       setD(novo)
       reagendarLembretes(novo).catch((e) => console.warn('lembretes', e))
@@ -134,7 +175,14 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     ...d.conclusoes,
     ...d.doses,
     ...d.agua.map((a) => ({ dia: a.dia, xp: a.xp, hp: a.hp, mp: 0 })),
-  ], [d.conclusoes, d.doses, d.agua])
+    ...d.registros,
+    ...d.tarefas.filter((t) => t.concluida_em).map((t) => ({ dia: isoDia(new Date(t.concluida_em!)), xp: t.xp, hp: t.hp, mp: t.mp })),
+    ...d.medidas.map((m) => ({ dia: m.dia, xp: m.xp, hp: 0, mp: 0 })),
+  ], [d.conclusoes, d.doses, d.agua, d.registros, d.tarefas, d.medidas])
+
+  const pedirHumor = useCallback((origem: OrigemHumor, referencia: string | null = null) => {
+    setPedidoHumor({ origem, referencia })
+  }, [])
 
   const alternarDose = useCallback(async (remedio: string, dia: string, horario: string, forcar = false) => {
     try {
@@ -215,7 +263,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         const r = await supabase.rpc('alternar_missao', { p_missao: id, p_dia: dia })
         falhou(r.error)
         await recarregar()
-        if (r.data) avisar(missao?.tipo === 'jornada' ? '★ Jornada concluída! Buff ativo por 24h' : '✔ Missão cumprida!')
+        if (r.data) { avisar('✔ Hábito cumprido!'); pedirHumor('habito', missao?.titulo ?? null) }
       } catch (e) {
         setD((x) => ({ ...x, conclusoes: antes }))
         avisar('⚠ ' + (e as Error).message)
@@ -231,8 +279,92 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       }, c.id ? 'Compromisso atualizado!' : 'Compromisso na agenda!'),
     apagarCompromisso: (id) =>
       acao(async () => falhou((await supabase.from('compromissos').delete().eq('id', id)).error), 'Compromisso removido.'),
-    alternarCompromisso: (id, dia) =>
-      acao(async () => falhou((await supabase.rpc('alternar_compromisso', { p_compromisso: id, p_dia: dia })).error)),
+    alternarCompromisso: async (id, dia) => {
+      try {
+        const r = await supabase.rpc('alternar_compromisso', { p_compromisso: id, p_dia: dia })
+        falhou(r.error)
+        await recarregar()
+        if (r.data) {
+          avisar('🛡 Compromisso cumprido! +10 XP')
+          pedirHumor('compromisso', d.compromissos.find((c) => c.id === id)?.titulo ?? null)
+        }
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    alternarItem: async (tipo, item) => {
+      try {
+        const r = await supabase.rpc('alternar_item', { p_tipo: tipo, p_item: item, p_dia: isoDia() })
+        falhou(r.error)
+        await recarregar()
+        if (r.data) avisar(tipo === 'refeicao' ? '🍽 Refeição registrada! +8 HP' : '🪥 Feito! +4 HP')
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    registrarTempo: async (tipo, minutos) => {
+      await acao(async () => falhou((await supabase.rpc('registrar_tempo', { p_tipo: tipo, p_minutos: Math.round(minutos), p_dia: isoDia() })).error),
+        `${tipo === 'movimento' ? '🏃' : tipo === 'casa' ? '🧹' : '🎯'} ${Math.round(minutos)} min registrados!`)
+      if (tipo === 'foco') pedirHumor('foco', null)
+    },
+    registrarSono: (inicio, fim) =>
+      acao(async () => falhou((await supabase.rpc('registrar_sono', { p_inicio: inicio.toISOString(), p_fim: fim.toISOString(), p_dia: isoDia(fim) })).error), '🌙 Sono registrado!'),
+    apagarRegistro: (id) =>
+      acao(async () => falhou((await supabase.from('registros').delete().eq('id', id)).error), 'Registro apagado.'),
+    salvarTarefa: (t) =>
+      acao(async () => {
+        const { id, concluida_em: _c, xp: _x, hp: _h, mp: _m, created_at: _ca, ...campos } = t
+        const r = id
+          ? await supabase.from('tarefas').update(campos).eq('id', id)
+          : await supabase.from('tarefas').insert(campos)
+        falhou(r.error)
+      }, t.id ? 'Tarefa atualizada!' : 'Tarefa anotada!'),
+    apagarTarefa: (id) =>
+      acao(async () => falhou((await supabase.from('tarefas').delete().eq('id', id)).error), 'Tarefa removida.'),
+    alternarTarefa: async (id) => {
+      const t = d.tarefas.find((x) => x.id === id)
+      try {
+        const r = await supabase.rpc('alternar_tarefa', { p_tarefa: id })
+        falhou(r.error)
+        await recarregar()
+        if (r.data) {
+          avisar(t?.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : '✔ Tarefa concluída!')
+          pedirHumor('tarefa', t?.titulo ?? null)
+        }
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    pedidoHumor,
+    pedirHumor,
+    responderHumor: async (sent) => {
+      const p = pedidoHumor
+      setPedidoHumor(null)
+      if (p?.origem === 'diario') localStorage.setItem('humor-diario', isoDia())
+      if (!sent || !p) return
+      await acao(async () => falhou((await supabase.from('humores').insert({ dia: isoDia(), sentimento: sent, origem: p.origem, referencia: p.referencia })).error), 'Humor anotado. Obrigado por contar!')
+    },
+    registrarMedidas: async (m) => {
+      try {
+        const r = await supabase.rpc('registrar_medidas', { p_dia: isoDia(), p_peso: m.peso, p_gordura: m.gordura, p_massa: m.massa_magra, p_cintura: m.cintura })
+        falhou(r.error)
+        await recarregar()
+        avisar(r.data ? '📏 Missão semanal cumprida! +30 XP' : '📏 Medidas salvas!')
+      } catch (e) { avisar('⚠ ' + (e as Error).message); throw e }
+    },
+    salvarHeroi: (c) =>
+      acao(async () => falhou((await supabase.from('heroi').update(c).eq('user_id', userId)).error), 'Herói atualizado!'),
+    salvarConfig: (c) =>
+      acao(async () => falhou((await supabase.from('heroi').update({ config: c }).eq('user_id', userId)).error), 'Configuração salva!'),
+    alternarEscudo: async () => {
+      const hoje = isoDia()
+      const tem = d.escudos.includes(hoje)
+      await acao(async () => falhou((tem
+        ? await supabase.from('escudos').delete().eq('dia', hoje)
+        : await supabase.from('escudos').insert({ dia: hoje })).error),
+        tem ? 'Modo Recuperação desligado.' : '🛡 Modo Recuperação: hoje sem cobrança. Sua sequência está protegida.')
+    },
+    criarLinkAgenda: (esconder) =>
+      acao(async () => {
+        if (d.agendaLink) falhou((await supabase.from('agenda_links').update({ esconder_titulos: esconder }).eq('token', d.agendaLink.token)).error)
+        else falhou((await supabase.from('agenda_links').insert({ esconder_titulos: esconder })).error)
+      }, 'Link da agenda pronto!'),
+    apagarLinkAgenda: () =>
+      acao(async () => falhou((await supabase.from('agenda_links').delete().eq('user_id', userId)).error), 'Link desativado. Quem tinha o link não vê mais nada.'),
     salvarRecompensa: (titulo, meta) =>
       acao(async () => {
         const semana = isoDia(inicioSemana())
@@ -243,7 +375,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         if (!d.recompensa) return
         falhou((await supabase.from('recompensas').update({ resgatada_em: new Date().toISOString() }).eq('id', d.recompensa.id)).error)
       }, '🎁 Recompensa resgatada! Aproveite.'),
-  }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose])
+  }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pedidoHumor, pedirHumor])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

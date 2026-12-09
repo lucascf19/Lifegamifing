@@ -4,10 +4,12 @@ import { itensDoDia } from '../lib/agenda'
 import { DIAS_NOMES, dataBonita, deIsoDia, hora, isoDia, somaDias } from '../lib/dates'
 import { rotinaDoDia } from '../lib/game'
 import type { Compromisso } from '../lib/types'
-import { Caixa, Check, Vazio } from '../components/ui'
+import { Caixa, Check, Modal, Vazio } from '../components/ui'
+import { linkAgenda } from '../lib/publico'
 import { CompromissoForm } from './Formularios'
 
 export function Agenda() {
+  const [compartilhar, setCompartilhar] = useState(false)
   const { missoes, compromissos, conclusoes, alternarCompromisso, alternarMissao } = useStore()
   const hoje = isoDia()
   const [dia, setDia] = useState(hoje)
@@ -23,8 +25,9 @@ export function Agenda() {
   return (
     <div className="tela">
       <header className="topo">
-        <h1>AGENDA</h1>
+        <h1>CALENDARIO</h1>
         <p className="sub">{dia === hoje ? 'Hoje · ' : ''}{dataBonita(deIsoDia(dia))}</p>
+        <button className="btn-topo" onClick={() => setCompartilhar(true)}>🔗 Compartilhar</button>
       </header>
 
       <div className="faixa-dias">
@@ -60,7 +63,7 @@ export function Agenda() {
                     <small>
                       {i.tipo === 'compromisso'
                         ? `até ${hora(i.fim)}${i.comp.local ? ' · ' + i.comp.local : ''}`
-                        : 'missão de rotina'}
+                        : 'hábito'}
                       {agoraMesmo && ' · AGORA'}
                     </small>
                   </button>
@@ -77,7 +80,7 @@ export function Agenda() {
       </Caixa>
 
       {semHorario.length > 0 && (
-        <Caixa titulo="ROTINA SEM HORÁRIO">
+        <Caixa titulo="HÁBITOS SEM HORÁRIO">
           <ul className="lista">
             {semHorario.map((m) => (
               <li key={m.id} className={`item ${feitosHoje.has(m.id) ? 'feito' : ''}`}>
@@ -90,6 +93,7 @@ export function Agenda() {
         </Caixa>
       )}
 
+      {compartilhar && <Compartilhar aoFechar={() => setCompartilhar(false)} />}
       <button className="fab" onClick={() => setEditando('novo')} aria-label="Novo compromisso">+</button>
       {editando && (
         <CompromissoForm comp={editando === 'novo' ? null : editando} diaInicial={dia} aoFechar={() => setEditando(null)} />
@@ -98,3 +102,39 @@ export function Agenda() {
   )
 }
 
+
+function Compartilhar({ aoFechar }: { aoFechar: () => void }) {
+  const { agendaLink, criarLinkAgenda, apagarLinkAgenda, avisar } = useStore()
+  const [esconder, setEsconder] = useState(agendaLink?.esconder_titulos ?? false)
+  const url = agendaLink ? linkAgenda(agendaLink.token) : null
+
+  async function enviar() {
+    if (!url) return
+    try {
+      if (navigator.share) await navigator.share({ title: 'Minha agenda', text: 'Minha agenda (só leitura):', url })
+      else { await navigator.clipboard.writeText(url); avisar('Link copiado!') }
+    } catch { /* cancelou */ }
+  }
+
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="COMPARTILHAR AGENDA">
+      <div className="form">
+        <p className="sub-claro">Quem tiver o link vê seus compromissos (dos últimos 1 dia aos próximos 60), <b>só para ler</b>. Tarefas, remédios, humor e medidas nunca aparecem.</p>
+        <label className="check-linha">
+          <input type="checkbox" checked={esconder} onChange={(e) => setEsconder(e.target.checked)} />
+          Mostrar só “Ocupado” (esconder títulos e locais)
+        </label>
+        {url ? (
+          <>
+            <input readOnly value={url} onFocus={(e) => e.target.select()} />
+            <button className="btn btn-principal" onClick={enviar}>📤 ENVIAR LINK</button>
+            {esconder !== agendaLink!.esconder_titulos && <button className="btn" onClick={() => criarLinkAgenda(esconder)}>Salvar opção</button>}
+            <button className="btn btn-perigo" onClick={() => confirm('Desativar o link? Quem tem o link antigo não verá mais nada.') && apagarLinkAgenda()}>Desativar link</button>
+          </>
+        ) : (
+          <button className="btn btn-principal" onClick={() => criarLinkAgenda(esconder)}>🔗 CRIAR LINK</button>
+        )}
+      </div>
+    </Modal>
+  )
+}

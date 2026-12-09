@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
 import type { Agua, Compromisso, Heroi, Missao, Remedio } from './types'
 import { isoDia, somaDias } from './dates'
+import { cfg, ligada } from './game'
 
 // Lembretes locais (funcionam sem internet, no próprio celular).
 // Toda vez que os dados mudam, apagamos tudo e agendamos de novo — simples e sem duplicatas.
@@ -77,7 +78,7 @@ export async function reagendarLembretes(d: DadosLembrete) {
 
   const pend = await LocalNotifications.getPending()
   // Mantém os "adiados" (um remédio adiado 30 min não pode sumir).
-  const apagar = pend.notifications.filter((n) => !(n.extra && (n.extra as { adiado?: boolean }).adiado))
+  const apagar = pend.notifications.filter((n) => !(n.extra && ((n.extra as { adiado?: boolean }).adiado || (n.extra as { timer?: boolean }).timer)))
   if (apagar.length) await LocalNotifications.cancel({ notifications: apagar.map((n) => ({ id: n.id })) })
 
   const agora = new Date()
@@ -151,6 +152,31 @@ export async function reagendarLembretes(d: DadosLembrete) {
     }
   }
 
+  // Refeições e hora de dormir (rotinas fixas)
+  if (h) {
+    const c = cfg(h.config)
+    if (ligada(h.config, 'refeicao') && c.lembrar_refeicoes) {
+      const nomes = { cafe: '☕ Café da manhã', almoco: '🍽 Almoço', jantar: '🍲 Jantar' } as const
+      for (const k of ['cafe', 'almoco', 'jantar'] as const) {
+        const [hh, mm] = c.refeicoes[k].split(':').map(Number)
+        lista.push({
+          id: idDe('ref' + k), channelId: CANAL,
+          title: `${nomes[k]}`, body: 'Hora de comer. Registre no app e ganhe HP!',
+          schedule: { on: { hour: hh, minute: mm }, allowWhileIdle: true },
+        })
+      }
+    }
+    if (ligada(h.config, 'sono') && c.lembrar_dormir) {
+      const [hh, mm] = c.dormir.split(':').map(Number)
+      const m30 = (hh * 60 + mm - 30 + 1440) % 1440
+      lista.push({
+        id: idDe('dormir'), channelId: CANAL,
+        title: '🌙 Hora de desacelerar', body: `Daqui a 30 min é hora de dormir (${c.dormir}). Larga a tela aos poucos.`,
+        schedule: { on: { hour: Math.floor(m30 / 60), minute: m30 % 60 }, allowWhileIdle: true },
+      })
+    }
+  }
+
   if (lista.length) await LocalNotifications.schedule({ notifications: lista.slice(0, 400) })
 }
 
@@ -178,4 +204,22 @@ export async function ouvirAcoesRemedio(aoTomar: (remedioId: string, horario: st
     }
   })
   return () => { h.remove() }
+}
+
+const ID_TIMER = 1_999_999_001
+
+/** Avisa quando o cronômetro (movimento, casa, foco) termina, mesmo com o app fechado. */
+export async function agendarFimTimer(fim: Date, titulo: string, corpo: string) {
+  if (!nativo()) return
+  if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
+  await preparar()
+  await LocalNotifications.cancel({ notifications: [{ id: ID_TIMER }] }).catch(() => {})
+  await LocalNotifications.schedule({
+    notifications: [{ id: ID_TIMER, channelId: CANAL, title: titulo, body: corpo, extra: { timer: true }, schedule: { at: fim, allowWhileIdle: true } }],
+  })
+}
+
+export async function cancelarFimTimer() {
+  if (!nativo()) return
+  await LocalNotifications.cancel({ notifications: [{ id: ID_TIMER }] }).catch(() => {})
 }

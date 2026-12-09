@@ -11,16 +11,16 @@ export function Caixa({ children, titulo, className = '', escura = false }: { ch
   )
 }
 
-export function Barra({ rotulo, valor, max, tipo }: { rotulo: string; valor: number; max: number; tipo: 'hp' | 'mp' | 'xp' | 'agua' }) {
+export function Barra({ rotulo, valor, max, tipo, semNumero = false }: { rotulo: string; valor: number; max: number; tipo: 'hp' | 'mp' | 'xp' | 'agua' | 'rot'; semNumero?: boolean }) {
   const pct = Math.max(0, Math.min(100, (valor / max) * 100))
   const nivelCor = tipo === 'hp' ? (pct > 50 ? 'ok' : pct > 25 ? 'meio' : 'baixo') : ''
   return (
-    <div className={`barra barra-${tipo}`}>
-      <span className="barra-rotulo">{rotulo}</span>
+    <div className={`barra barra-${tipo} ${!rotulo ? 'sem-rotulo' : ''} ${semNumero ? 'sem-numero' : ''}`}>
+      {rotulo && <span className="barra-rotulo">{rotulo}</span>}
       <div className="barra-trilho" role="progressbar" aria-valuenow={valor} aria-valuemax={max} aria-label={rotulo}>
         <div className={`barra-cheia ${nivelCor}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="barra-num">{valor}/{max}</span>
+      {!semNumero && <span className="barra-num">{valor}/{max}</span>}
     </div>
   )
 }

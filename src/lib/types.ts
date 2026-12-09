@@ -10,7 +10,83 @@ export interface Heroi {
   agua_lembrete_h: number
   agua_inicio: string
   agua_fim: string
+  altura_cm: number | null
+  config: Config
   created_at: string
+}
+
+/** Rotinas fixas do app (cada uma pode ser ligada/desligada). */
+export type RotinaFixa = 'agua' | 'refeicao' | 'remedios' | 'movimento' | 'casa' | 'sono' | 'higiene' | 'foco'
+
+export interface Config {
+  desligadas?: RotinaFixa[]
+  refeicoes?: { cafe: string; almoco: string; jantar: string }
+  lembrar_refeicoes?: boolean
+  dormir?: string
+  lembrar_dormir?: boolean
+  meta_sono_h?: number
+  meta_foco_min?: number
+}
+
+export type TipoRegistro = 'refeicao' | 'higiene' | 'sono' | 'movimento' | 'casa' | 'foco'
+
+export interface Registro {
+  id: string
+  dia: string
+  tipo: TipoRegistro
+  item: string | null
+  minutos: number | null
+  inicio: string | null
+  fim: string | null
+  xp: number
+  hp: number
+  mp: number
+  created_at: string
+}
+
+export type Prazo = 'curto' | 'medio' | 'longo'
+
+export interface Tarefa {
+  id: string
+  titulo: string
+  prazo: Prazo
+  prioridade: 1 | 2 | 3
+  data_limite: string | null
+  energia: Energia
+  notas: string | null
+  concluida_em: string | null
+  xp: number
+  hp: number
+  mp: number
+  created_at: string
+}
+
+export type Sentimento = 'feliz' | 'calmo' | 'focado' | 'neutro' | 'cansado' | 'ansioso' | 'triste' | 'irritado'
+export type OrigemHumor = 'diario' | 'tarefa' | 'habito' | 'compromisso' | 'foco'
+
+export interface Humor {
+  id: string
+  dia: string
+  sentimento: Sentimento
+  origem: OrigemHumor
+  referencia: string | null
+  created_at: string
+}
+
+export interface Medida {
+  id: string
+  dia: string
+  peso: number | null
+  gordura: number | null
+  massa_magra: number | null
+  cintura: number | null
+  xp: number
+  created_at: string
+}
+
+export interface AgendaLink {
+  token: string
+  esconder_titulos: boolean
 }
 
 export interface Missao {

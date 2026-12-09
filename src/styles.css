@@ -1,4 +1,4 @@
-/* ===== LifeGaming v2 — visual "RPG de bolso" (amarelo + preto) ===== */
+/* ===== LifeGaming v3 — visual "RPG de bolso" (amarelo + preto) ===== */
 :root {
   --fundo: #121212;
   --fundo2: #1d1d1d;
@@ -283,3 +283,85 @@ body::before {
 .horario-chip button { border: 0; background: none; padding: 0 2px; font-weight: 900; }
 .nav-item { max-width: 112px; }
 .nav-nome { font-size: 7px; }
+
+/* ===== v3: rotinas fixas ===== */
+.sub-claro { color: #555; margin: 0; font-size: 14px; }
+.caixa-escura .sub-claro { color: #bbb; }
+.nota { font-size: 12px; margin-top: -4px; }
+.dialogo-claro { font-weight: 700; margin: 0 0 12px; }
+.topo { position: relative; }
+.btn-topo { position: absolute; right: 0; top: 0; border: 2px solid var(--amarelo); background: transparent; color: var(--amarelo); border-radius: 6px; padding: 6px 10px; font-weight: 800; font-size: 13px; }
+.chip-escudo { background: #7ed6a5; color: var(--tinta); }
+
+.rotinas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rotina { display: flex; align-items: center; gap: 8px; }
+.rotina-corpo { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: #fff; border: 2px solid var(--tinta); border-radius: 8px; padding: 6px 8px; text-align: left; color: var(--tinta); }
+.rotina.ok .rotina-corpo { background: #eaf8ee; }
+.rotina-icone { font-size: 22px; width: 28px; text-align: center; flex: none; }
+.rotina-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rotina-topo { display: flex; justify-content: space-between; gap: 6px; font-size: 14px; }
+.rotina-topo small { font-weight: 800; color: #444; white-space: nowrap; }
+.rotina.ok .rotina-topo small { color: #1e7b3a; }
+.barra.sem-rotulo { grid-template-columns: 1fr auto; margin: 3px 0 0; }
+.barra.sem-rotulo.sem-numero { grid-template-columns: 1fr; }
+.barra-rot .barra-cheia { background: var(--amarelo); }
+.rotina.ok .barra-cheia { background: var(--hp); }
+.barra-agua .barra-cheia { background: #4fc3f7; }
+.btn-rapido { flex: none; width: 54px; height: 44px; border: 2px solid var(--tinta); border-radius: 8px; background: var(--amarelo); color: var(--tinta); font-weight: 900; font-size: 14px; box-shadow: 0 3px 0 #000; display: grid; place-items: center; }
+.btn-rapido:active { transform: translateY(3px); box-shadow: none; }
+.btn-rapido:disabled { opacity: .35; }
+.btn-rapido.rodando { background: var(--tinta); color: var(--amarelo); font-size: 11px; box-shadow: none; }
+
+/* cronômetro fixo no topo */
+.barra-timer { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; background: var(--tinta); border-bottom: 3px solid var(--amarelo); overflow: hidden; }
+.barra-timer-fundo { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--amarelo); transition: width 1s linear; }
+.barra-timer-nome { flex: 1; font-weight: 800; }
+.barra-timer-tempo { font-family: var(--pixel); color: var(--amarelo); font-size: 16px; }
+.barra-timer button { border: 2px solid var(--amarelo); background: transparent; color: var(--amarelo); border-radius: 6px; padding: 6px 8px; font-weight: 800; }
+
+/* humor */
+.humores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.humor-btn { border: 2px solid var(--tinta); border-radius: 8px; padding: 8px 2px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--tinta); box-shadow: 0 3px 0 #000; }
+.humor-btn span { font-size: 28px; line-height: 1; }
+.humor-btn small { font-weight: 800; font-size: 12px; }
+.humor-btn:active { transform: translateY(3px); box-shadow: none; }
+.humor-grafico { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.humor-grafico li { display: grid; grid-template-columns: 110px 1fr 28px; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.hg-trilho { height: 14px; background: #eee; border: 2px solid var(--tinta); border-radius: 4px; overflow: hidden; }
+.hg-trilho span { display: block; height: 100%; }
+.hg-n { text-align: right; font-weight: 800; }
+.faixa-humor { display: grid; grid-template-columns: repeat(14, 1fr); gap: 2px; margin: 8px 0 10px; text-align: center; }
+.faixa-humor span { display: flex; flex-direction: column; align-items: center; }
+.faixa-humor b { font-size: 16px; min-height: 22px; }
+.faixa-humor small { font-size: 10px; color: #777; }
+.historico summary { cursor: pointer; font-weight: 800; padding: 8px 0; }
+details.caixa.historico { padding: 10px 14px; }
+
+/* prioridade das tarefas */
+.prio { width: 30px; height: 26px; border-radius: 6px; border: 2px solid var(--tinta); display: grid; place-items: center; font-weight: 900; font-size: 13px; flex: none; letter-spacing: -1px; }
+.prio.p1 { background: var(--perigo); color: #fff; }
+.prio.p2 { background: var(--amarelo); color: var(--tinta); }
+.prio.p3 { background: #ddd; color: var(--tinta); }
+.segmentos button.prio-on.p1 { background: var(--perigo); color: #fff; }
+.segmentos button.prio-on.p3 { background: #ddd; }
+.abas button small { display: block; font-size: 11px; color: inherit; opacity: .7; }
+
+/* corpo */
+.missao-semanal { border: 2px dashed var(--tinta); border-radius: 6px; padding: 8px; font-weight: 800; margin-bottom: 10px; background: #fff3b0; }
+.missao-semanal.feita { background: #eaf8ee; border-style: solid; }
+.medidas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.medidas div { background: #fff; border: 2px solid var(--tinta); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; }
+.medidas small { font-size: 11px; color: #666; font-weight: 700; }
+.medidas b { font-size: 15px; }
+.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tabela th, .tabela td { border-bottom: 1px solid #ccc; padding: 4px; text-align: right; }
+.tabela th:first-child, .tabela td:first-child { text-align: left; }
+.numeros.n4 { grid-template-columns: repeat(4, 1fr); }
+.numeros.n4 strong { font-size: 12px; }
+.liga-desliga { display: flex; flex-wrap: wrap; gap: 6px; }
+.liga-desliga button { border: 2px solid var(--tinta); border-radius: 999px; padding: 6px 10px; background: #fff; color: #999; font-weight: 800; text-decoration: line-through; }
+.liga-desliga button.on { background: var(--amarelo); color: var(--tinta); text-decoration: none; }
+.check-linha { flex-direction: row !important; align-items: center; gap: 8px; font-weight: 700; }
+.check-linha input { width: 22px; height: 22px; flex: none; }
+.caixa .btn + .btn, .caixa .btn + small { margin-top: 8px; }
+.cartao-heroi .btn-link { padding-top: 4px; }

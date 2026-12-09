@@ -7,7 +7,7 @@ import { Sprite } from '../components/Sprite'
 export function Criar() {
   const { criarHeroi } = useStore()
   const [nome, setNome] = useState('')
-  const [classe, setClasse] = useState<string>('explorador')
+  const [classe, setClasse] = useState<string>('arquiteto')
   const [ocupado, setOcupado] = useState(false)
 
   async function criar() {

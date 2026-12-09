@@ -63,6 +63,12 @@ const SPRITES: Record<string, string[]> = {
   ],
 }
 
+// Classes novas usam os desenhos existentes (o Hiperfocado é o mago de capa vermelha).
+SPRITES.sentinela = SPRITES.guerreiro
+SPRITES.arquiteto = SPRITES.mago
+SPRITES.caos = SPRITES.explorador
+SPRITES.hiperfocado = SPRITES.mago.map((l) => l.replace(/p/g, 'r'))
+
 export function Sprite({ classe, tamanho = 96, pulando = false }: { classe: string; tamanho?: number; pulando?: boolean }) {
   const linhas = SPRITES[classe] ?? SPRITES.explorador
   const rects: JSX.Element[] = []

@@ -1,13 +1,12 @@
 import { px } from '../lib/dates'
 
-export type Aba = 'inicio' | 'agenda' | 'missoes' | 'alquimia' | 'perfil'
+export type Aba = 'inicio' | 'calendario' | 'tarefas' | 'heroi'
 
 const ITENS: { id: Aba; icone: string; nome: string }[] = [
   { id: 'inicio', icone: '♥', nome: 'Início' },
-  { id: 'agenda', icone: '◷', nome: 'Agenda' },
-  { id: 'missoes', icone: '⚔', nome: 'Missões' },
-  { id: 'alquimia', icone: '⚗', nome: 'Saúde' },
-  { id: 'perfil', icone: '★', nome: 'Perfil' },
+  { id: 'calendario', icone: '◷', nome: 'Calendário' },
+  { id: 'tarefas', icone: '⚔', nome: 'Tarefas' },
+  { id: 'heroi', icone: '★', nome: 'Herói' },
 ]
 
 export function Nav({ aba, mudar }: { aba: Aba; mudar: (a: Aba) => void }) {

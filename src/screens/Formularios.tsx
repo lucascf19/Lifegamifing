@@ -8,7 +8,7 @@ import { Modal } from '../components/ui'
 export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao | null; tipoInicial: TipoMissao; aoFechar: () => void }) {
   const { salvarMissao, apagarMissao } = useStore()
   const [titulo, setTitulo] = useState(missao?.titulo ?? '')
-  const [tipo, setTipo] = useState<TipoMissao>(missao?.tipo ?? tipoInicial)
+  const tipo: TipoMissao = missao?.tipo ?? tipoInicial
   const [energia, setEnergia] = useState<Energia>(missao?.energia ?? 'hp')
   const [dif, setDif] = useState<1 | 2 | 3>(missao?.dificuldade ?? 1)
   const [dias, setDias] = useState<number[]>(missao?.dias ?? [])
@@ -39,27 +39,18 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
   }
 
   async function apagar() {
-    if (!missao || !confirm(`Apagar a missão "${missao.titulo}"? O XP já ganho com ela também sai.`)) return
+    if (!missao || !confirm(`Apagar o hábito "${missao.titulo}"? O XP já ganho com ele também sai.`)) return
     await apagarMissao(missao.id)
     aoFechar()
   }
 
   return (
-    <Modal aberto aoFechar={aoFechar} titulo={missao ? 'EDITAR MISSÃO' : 'NOVA MISSÃO'}>
+    <Modal aberto aoFechar={aoFechar} titulo={missao ? 'EDITAR HÁBITO' : 'NOVO HÁBITO'}>
       <div className="form">
         <label>
           O que fazer?
-          <input autoFocus maxLength={120} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder={tipo === 'rotina' ? 'Ex.: Beber 2L de água' : 'Ex.: Entregar o TCC'} />
+          <input autoFocus maxLength={120} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Ler 10 páginas" />
         </label>
-
-        <div className="campo">
-          <span>Tipo</span>
-          <div className="segmentos">
-            <button className={tipo === 'rotina' ? 'on' : ''} onClick={() => setTipo('rotina')}>↻ Rotina</button>
-            <button className={tipo === 'jornada' ? 'on' : ''} onClick={() => setTipo('jornada')}>★ Jornada</button>
-          </div>
-          <small>{tipo === 'rotina' ? 'Repete nos dias escolhidos.' : 'Acontece uma vez. Ao concluir: +25% XP por 24h.'}</small>
-        </div>
 
         <div className="campo">
           <span>Recupera</span>
@@ -103,7 +94,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
         )}
 
         <button className="btn btn-principal" disabled={!titulo.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>
-        {missao && <button className="btn btn-perigo" onClick={apagar}>Apagar missão</button>}
+        {missao && <button className="btn btn-perigo" onClick={apagar}>Apagar hábito</button>}
       </div>
     </Modal>
   )

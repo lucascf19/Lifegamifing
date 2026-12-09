@@ -212,44 +212,33 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
   )
 }
 
-export function Alquimia() {
+export function GerenciarRemedios() {
   const { remedios } = useStore()
   const [editando, setEditando] = useState<Remedio | null | 'novo'>(null)
 
   return (
-    <div className="tela">
-      <header className="topo">
-        <h1>SAUDE</h1>
-        <p className="sub">Água e remédios. Cuidar do corpo também é missão.</p>
-      </header>
-
-      <CartaoAgua />
-      <RemediosHoje />
-
-      <Caixa titulo="MEUS REMÉDIOS">
-        {remedios.length === 0 ? <Vazio>Nenhum remédio cadastrado. Toque em <b>+</b>.</Vazio> : (
-          <ul className="lista">
-            {remedios.map((r) => {
-              const baixo = r.estoque !== null && r.estoque <= r.estoque_alerta
-              return (
-                <li key={r.id} className="item">
-                  <span className={`tag ${r.energia}`}>{r.energia === 'hp' ? '♥' : '✦'}</span>
-                  <button className="item-corpo" onClick={() => setEditando(r)}>
-                    <span className="item-titulo">{r.nome}</span>
-                    <small>
-                      {r.horarios.length ? r.horarios.map((h) => h.slice(0, 5)).join(', ') : 'sem horário'}
-                      {r.estoque !== null && <> · <span className={baixo ? 'alerta-estoque' : ''}>{baixo ? '⚠ ' : ''}estoque: {r.estoque}</span></>}
-                    </small>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Caixa>
-
-      <button className="fab" onClick={() => setEditando('novo')} aria-label="Novo remédio">+</button>
+    <Caixa titulo="MEUS REMÉDIOS">
+      {remedios.length === 0 ? <Vazio>Nenhum remédio cadastrado.</Vazio> : (
+        <ul className="lista">
+          {remedios.map((r) => {
+            const baixo = r.estoque !== null && r.estoque <= r.estoque_alerta
+            return (
+              <li key={r.id} className="item">
+                <span className={`tag ${r.energia}`}>{r.energia === 'hp' ? '♥' : '✦'}</span>
+                <button className="item-corpo" onClick={() => setEditando(r)}>
+                  <span className="item-titulo">{r.nome}</span>
+                  <small>
+                    {r.horarios.length ? r.horarios.map((h) => h.slice(0, 5)).join(', ') : 'sem horário'}
+                    {r.estoque !== null && <> · <span className={baixo ? 'alerta-estoque' : ''}>{baixo ? '⚠ ' : ''}estoque: {r.estoque}</span></>}
+                  </small>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <button className="btn" onClick={() => setEditando('novo')}>+ Cadastrar remédio</button>
       {editando && <RemedioForm remedio={editando === 'novo' ? null : editando} aoFechar={() => setEditando(null)} />}
-    </div>
+    </Caixa>
   )
 }
