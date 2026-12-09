@@ -32,7 +32,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const recuperacao = escudos.includes(hoje)
   const humorHoje = humores.find((x) => x.dia === hoje)
 
-  const itens = itensDoDia(hoje, missoes, compromissos, conclusoes)
+  const itens = itensDoDia(hoje, missoes, compromissos, conclusoes, tarefas)
   const { atual, proximo } = agoraEProximo(itens, agora)
   const habitos = missoes.filter((m) => rotinaDoDia(m, hoje))
   const feitos = new Set(conclusoes.filter((c) => c.dia === hoje && c.missao_id).map((c) => c.missao_id))
@@ -92,10 +92,10 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
       <Caixa titulo={atual?.tipo === 'compromisso' ? '🛡 EM COMPROMISSO' : 'AGORA'}>
         {atual ? (
           <ItemAgora titulo={atual.titulo} sub={`até ${hora(atual.fim)}${atual.tipo === 'compromisso' ? ' · Escudo de Compromisso: o resto pode esperar' : ''}`} destaque feito={atual.feito}
-            aoMarcar={() => (atual.tipo === 'compromisso' ? alternarCompromisso(atual.id, hoje) : alternarMissao(atual.id, hoje))} />
+            aoMarcar={() => (atual.tipo === 'compromisso' ? alternarCompromisso(atual.id, hoje) : atual.tipo === 'tarefa' ? alternarTarefa(atual.id) : alternarMissao(atual.id, hoje))} />
         ) : proximo ? (
           <ItemAgora titulo={proximo.titulo} sub={`${hora(proximo.inicio)} · ${textoTempo(minutosAte(proximo.inicio, agora))}`} feito={false}
-            aoMarcar={() => (proximo.tipo === 'compromisso' ? alternarCompromisso(proximo.id, hoje) : alternarMissao(proximo.id, hoje))} />
+            aoMarcar={() => (proximo.tipo === 'compromisso' ? alternarCompromisso(proximo.id, hoje) : proximo.tipo === 'tarefa' ? alternarTarefa(proximo.id) : alternarMissao(proximo.id, hoje))} />
         ) : (
           <Vazio>Nada com horário pelo resto do dia. Respira. 🌿</Vazio>
         )}

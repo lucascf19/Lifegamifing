@@ -209,7 +209,7 @@ export function Heroi() {
       </Caixa>
 
       <button className="btn btn-perigo" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
-      <p className="versao">LifeGaming v3</p>
+      <p className="versao">LifeGaming v4</p>
 
       <Modal aberto={editRec} aoFechar={() => setEditRec(false)} titulo="RECOMPENSA DA SEMANA">
         <div className="form">

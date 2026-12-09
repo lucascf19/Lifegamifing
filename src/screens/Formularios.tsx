@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
-import type { Compromisso, Energia, Missao, TipoMissao } from '../lib/types'
-import { DIAS_CURTOS, isoDia, hora } from '../lib/dates'
+import type { Compromisso, Energia, Missao, Repete, TipoMissao } from '../lib/types'
+import { DIAS_CURTOS, deIsoDia, isoDia, hora, somaDias } from '../lib/dates'
+import { conflitosEm } from '../lib/agenda'
+import { ocorreEm } from '../lib/repete'
+import { SeletorDuracao, SeletorRepete } from '../components/Campos'
 import { DIFICULDADE_NOME, XP_POR_DIFICULDADE } from '../lib/game'
 import { Modal } from '../components/ui'
 
@@ -106,13 +109,16 @@ const LEMBRETES = [
 ] as const
 
 export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromisso | null; diaInicial: string; aoFechar: () => void }) {
-  const { salvarCompromisso, apagarCompromisso } = useStore()
+  const store = useStore()
+  const { salvarCompromisso, apagarCompromisso, avisar } = store
   const ini = comp ? new Date(comp.inicio) : null
   const [titulo, setTitulo] = useState(comp?.titulo ?? '')
   const [dia, setDia] = useState(ini ? isoDia(ini) : diaInicial)
   const [hr, setHr] = useState(ini ? hora(ini) : proximaHoraCheia())
   const [dur, setDur] = useState(comp?.duracao_min ?? 60)
   const [lemb, setLemb] = useState(comp?.lembrete_min ?? 15)
+  const [repete, setRepete] = useState<Repete>(comp?.repete ?? null)
+  const [diasR, setDiasR] = useState<number[]>(comp?.repete_dias ?? [])
   const [local, setLocal] = useState(comp?.local ?? '')
   const [notas, setNotas] = useState(comp?.notas ?? '')
   const [ocupado, setOcupado] = useState(false)
@@ -123,6 +129,7 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
     try {
       const [y, m, d] = dia.split('-').map(Number)
       const [hh, mm] = hr.split(':').map(Number)
+      const repDias = repete === 'dias' ? diasR : []
       await salvarCompromisso({
         id: comp?.id,
         titulo: titulo.trim(),
@@ -131,7 +138,20 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
         lembrete_min: lemb,
         local: local.trim() || null,
         notas: notas.trim() || null,
+        repete,
+        repete_dias: repDias,
       })
+      // Aviso de conflito (não impede): olha a data e, se repete, as próximas 8 semanas
+      const conflitos: string[] = []
+      for (let k = 0; k < (repete ? 60 : 1) && conflitos.length < 3; k++) {
+        const iso = isoDia(somaDias(new Date(y, m - 1, d), k))
+        if (!ocorreEm(repete, repDias, dia, iso)) continue
+        const b = deIsoDia(iso)
+        const ini = new Date(b.getFullYear(), b.getMonth(), b.getDate(), hh, mm)
+        for (const c of conflitosEm(iso, ini, new Date(ini.getTime() + dur * 60_000), comp?.id, store))
+          conflitos.push(`${c.titulo} (${iso.slice(8, 10)}/${iso.slice(5, 7)} ${hora(c.inicio)}–${hora(c.fim)})`)
+      }
+      if (conflitos.length) avisar(`⚠ Horário cruza com: ${conflitos.slice(0, 3).join(', ')}. Salvei mesmo assim.`, 6000)
       aoFechar()
     } finally {
       setOcupado(false)
@@ -155,20 +175,14 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
           <label>Dia<input type="date" value={dia} onChange={(e) => setDia(e.target.value)} /></label>
           <label>Hora<input type="time" value={hr} onChange={(e) => setHr(e.target.value)} /></label>
         </div>
-        <div className="linha">
-          <label>
-            Duração
-            <select value={dur} onChange={(e) => setDur(Number(e.target.value))}>
-              {[15, 30, 45, 60, 90, 120, 180, 240].map((n) => <option key={n} value={n}>{n < 60 ? `${n} min` : `${n / 60}h`}</option>)}
-            </select>
-          </label>
-          <label>
-            Lembrete
-            <select value={lemb} onChange={(e) => setLemb(Number(e.target.value))}>
-              {LEMBRETES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-            </select>
-          </label>
-        </div>
+        <SeletorDuracao minutos={dur} aoMudar={setDur} horaInicio={hr} />
+        <SeletorRepete repete={repete} dias={diasR} aoMudar={(r, x) => { setRepete(r); setDiasR(x) }} />
+        <label>
+          Lembrete
+          <select value={lemb} onChange={(e) => setLemb(Number(e.target.value))}>
+            {LEMBRETES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+          </select>
+        </label>
         <label>Onde? (opcional)<input maxLength={120} value={local} onChange={(e) => setLocal(e.target.value)} /></label>
         <label>Notas (opcional)<textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
         <button className="btn btn-principal" disabled={!titulo.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>

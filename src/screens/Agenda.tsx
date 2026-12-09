@@ -3,21 +3,24 @@ import { useStore } from '../lib/store'
 import { itensDoDia } from '../lib/agenda'
 import { DIAS_NOMES, dataBonita, deIsoDia, hora, isoDia, somaDias } from '../lib/dates'
 import { rotinaDoDia } from '../lib/game'
-import type { Compromisso } from '../lib/types'
+import type { Compromisso, Tarefa } from '../lib/types'
+import { textoDuracao, textoRepete } from '../lib/repete'
+import { TarefaForm } from './Tarefas'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { linkAgenda } from '../lib/publico'
 import { CompromissoForm } from './Formularios'
 
 export function Agenda() {
   const [compartilhar, setCompartilhar] = useState(false)
-  const { missoes, compromissos, conclusoes, alternarCompromisso, alternarMissao } = useStore()
+  const { missoes, compromissos, conclusoes, tarefas, alternarCompromisso, alternarMissao, alternarTarefa } = useStore()
   const hoje = isoDia()
   const [dia, setDia] = useState(hoje)
   const [inicioFaixa, setInicioFaixa] = useState(0)
   const [editando, setEditando] = useState<Compromisso | null | 'novo'>(null)
+  const [editTarefa, setEditTarefa] = useState<Tarefa | null>(null)
 
   const faixa = useMemo(() => Array.from({ length: 7 }, (_, i) => somaDias(new Date(), inicioFaixa + i)), [inicioFaixa])
-  const itens = itensDoDia(dia, missoes, compromissos, conclusoes)
+  const itens = itensDoDia(dia, missoes, compromissos, conclusoes, tarefas)
   const semHorario = missoes.filter((m) => !m.horario && rotinaDoDia(m, dia))
   const feitosHoje = new Set(conclusoes.filter((c) => c.dia === dia && c.missao_id).map((c) => c.missao_id))
   const agora = new Date()
@@ -34,7 +37,7 @@ export function Agenda() {
         <button className="seta" onClick={() => setInicioFaixa((x) => x - 7)} aria-label="Semana anterior">◀</button>
         {faixa.map((d) => {
           const iso = isoDia(d)
-          const n = itensDoDia(iso, missoes, compromissos, conclusoes).filter((i) => i.tipo === 'compromisso').length
+          const n = itensDoDia(iso, missoes, compromissos, conclusoes, tarefas).filter((i) => i.tipo !== 'missao').length
           return (
             <button key={iso} className={`dia ${iso === dia ? 'sel' : ''} ${iso === hoje ? 'hoje' : ''}`} onClick={() => setDia(iso)}>
               <small>{DIAS_NOMES[d.getDay()]}</small>
@@ -58,19 +61,21 @@ export function Agenda() {
               return (
                 <li key={i.tipo + i.id} className={`evento ${i.tipo} ${i.feito ? 'feito' : ''} ${passou && !i.feito ? 'passou' : ''} ${agoraMesmo ? 'agora' : ''}`}>
                   <span className="evento-hora">{hora(i.inicio)}</span>
-                  <button className="evento-corpo" onClick={() => i.tipo === 'compromisso' && setEditando(i.comp)}>
-                    <strong>{i.tipo === 'missao' ? '⚔ ' : ''}{i.titulo}</strong>
+                  <button className="evento-corpo" onClick={() => i.tipo === 'compromisso' ? setEditando(i.comp) : i.tipo === 'tarefa' ? setEditTarefa(i.tarefa) : undefined}>
+                    <strong>{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : ''}{i.titulo}</strong>
                     <small>
                       {i.tipo === 'compromisso'
-                        ? `até ${hora(i.fim)}${i.comp.local ? ' · ' + i.comp.local : ''}`
-                        : 'hábito'}
+                        ? `${i.fim > i.inicio ? `até ${hora(i.fim)} · ${textoDuracao(i.comp.duracao_min)}` : 'sem duração'}${i.comp.repete ? ' · 🔁 ' + textoRepete(i.comp.repete, i.comp.repete_dias) : ''}${i.comp.local ? ' · ' + i.comp.local : ''}`
+                        : i.tipo === 'tarefa'
+                          ? `tarefa${i.fim > i.inicio ? ` · até ${hora(i.fim)}` : ''}${i.tarefa.repete ? ' · 🔁' : ''}`
+                          : 'hábito'}
                       {agoraMesmo && ' · AGORA'}
                     </small>
                   </button>
                   <Check
                     marcado={i.feito}
                     rotulo={`Concluir ${i.titulo}`}
-                    aoClicar={() => (i.tipo === 'compromisso' ? alternarCompromisso(i.id, dia) : alternarMissao(i.id, dia))}
+                    aoClicar={() => (i.tipo === 'compromisso' ? alternarCompromisso(i.id, dia) : i.tipo === 'tarefa' ? alternarTarefa(i.id) : alternarMissao(i.id, dia))}
                   />
                 </li>
               )
@@ -95,6 +100,7 @@ export function Agenda() {
 
       {compartilhar && <Compartilhar aoFechar={() => setCompartilhar(false)} />}
       <button className="fab" onClick={() => setEditando('novo')} aria-label="Novo compromisso">+</button>
+      {editTarefa && <TarefaForm tarefa={editTarefa} prazoInicial={editTarefa.prazo} aoFechar={() => setEditTarefa(null)} />}
       {editando && (
         <CompromissoForm comp={editando === 'novo' ? null : editando} diaInicial={dia} aoFechar={() => setEditando(null)} />
       )}
@@ -119,7 +125,7 @@ function Compartilhar({ aoFechar }: { aoFechar: () => void }) {
   return (
     <Modal aberto aoFechar={aoFechar} titulo="COMPARTILHAR AGENDA">
       <div className="form">
-        <p className="sub-claro">Quem tiver o link vê seus compromissos (dos últimos 1 dia aos próximos 60), <b>só para ler</b>. Tarefas, remédios, humor e medidas nunca aparecem.</p>
+        <p className="sub-claro">Quem tiver o link vê seus compromissos, inclusive os que se repetem (de ontem aos próximos 60 dias), <b>só para ler</b>. Tarefas, remédios, humor e medidas nunca aparecem.</p>
         <label className="check-linha">
           <input type="checkbox" checked={esconder} onChange={(e) => setEsconder(e.target.checked)} />
           Mostrar só “Ocupado” (esconder títulos e locais)

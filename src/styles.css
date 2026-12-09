@@ -389,3 +389,49 @@ details.caixa.historico { padding: 10px 14px; }
 .check-linha input { width: 22px; height: 22px; flex: none; }
 .caixa .btn + .btn, .caixa .btn + small { margin-top: 8px; }
 .cartao-heroi .btn-link { padding-top: 4px; }
+
+/* ===== v4: busca, filtros, recorrência, duração, confete ===== */
+.busca {
+  display: flex; align-items: center; gap: 8px; margin: 10px 0 8px;
+  background: var(--papel); color: var(--tinta); border: 3px solid var(--tinta);
+  border-radius: 14px; padding: 6px 12px; box-shadow: 0 4px 0 var(--amarelo-esc);
+}
+.busca input { flex: 1; border: 0; background: none; outline: none; font-size: 16px; font-weight: 700; color: var(--tinta); min-width: 0; padding: 6px 0; }
+.busca button { background: var(--tinta); color: #fff; border: 0; border-radius: 999px; width: 26px; height: 26px; font-size: 12px; }
+
+.pilulas { display: flex; flex-wrap: wrap; gap: 6px; }
+.pilulas.rolavel { flex-wrap: nowrap; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; scrollbar-width: none; }
+.pilulas.rolavel::-webkit-scrollbar { display: none; }
+.pilula {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
+  background: #fff; color: var(--tinta); border: 2px solid var(--tinta); border-radius: 999px;
+  padding: 7px 13px; font-weight: 800; font-size: 13.5px; box-shadow: 0 3px 0 var(--tinta);
+  transition: transform .08s;
+}
+.pilula small { background: var(--tinta); color: #fff; border-radius: 999px; padding: 1px 7px; font-size: 11px; }
+.pilula.mini { padding: 5px 11px; font-size: 12.5px; box-shadow: 0 2px 0 var(--tinta); }
+.pilula.on { background: var(--amarelo); }
+.pilula.on small { background: var(--tinta); color: var(--amarelo); }
+.pilula:active { transform: translateY(3px); box-shadow: none; }
+.campo .pilulas .pilula { font-size: 13px; }
+
+.filtro-info { display: flex; gap: 10px; align-items: center; margin: 0 0 6px; color: #bbb; }
+.filtro-info .btn-inline { color: var(--amarelo); }
+
+.badge-prazo { display: inline-block; font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: .3px; border-radius: 5px; padding: 0 5px; margin-right: 2px; border: 1.5px solid currentColor; }
+.badge-prazo.curto { color: #2f8f47; }
+.badge-prazo.medio { color: #b88600; }
+.badge-prazo.longo { color: #7b4bc4; }
+
+.grupo-atrasadas .caixa-titulo { color: var(--perigo); }
+.grupo-hoje { box-shadow: 0 0 0 3px var(--amarelo), 0 6px 0 var(--tinta); }
+
+.duracao-livre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.duracao-livre label { flex-direction: row !important; align-items: center; gap: 6px !important; font-weight: 700 !important; }
+.duracao-livre input { width: 64px; text-align: center; }
+.termina { font-weight: 700; font-size: 13.5px; background: var(--tinta); color: var(--amarelo); padding: 4px 10px; border-radius: 999px; }
+.termina b { color: #fff; }
+.dica { margin-top: -6px; color: #555; font-weight: 700; }
+.form input:disabled { opacity: .5; }
+
+.confete { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999; }

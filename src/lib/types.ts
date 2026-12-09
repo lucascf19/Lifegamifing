@@ -46,6 +46,9 @@ export interface Registro {
 
 export type Prazo = 'curto' | 'medio' | 'longo'
 
+/** Repetição: null = não repete; 'dias' usa repete_dias (0 = dom … 6 = sáb). */
+export type Repete = 'semanal' | 'quinzenal' | 'mensal' | 'dias' | null
+
 export interface Tarefa {
   id: string
   titulo: string
@@ -54,6 +57,12 @@ export interface Tarefa {
   data_limite: string | null
   energia: Energia
   notas: string | null
+  /** "HH:MM:SS" — com data_limite, aparece na agenda */
+  hora: string | null
+  duracao_min: number | null
+  repete: Repete
+  repete_dias: number[]
+  anterior: string | null
   concluida_em: string | null
   xp: number
   hp: number
@@ -117,6 +126,8 @@ export interface Compromisso {
   lembrete_min: number
   local: string | null
   notas: string | null
+  repete: Repete
+  repete_dias: number[]
   created_at: string
 }
 

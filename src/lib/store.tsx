@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Heroi, Humor, Medida, Missao, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
 import { inicioSemana, isoDia, somaDias } from './dates'
 import { ouvirAcoesRemedio, reagendarLembretes } from './notify'
+import { soltarConfete } from '../components/Confete'
 
 interface Dados {
   carregando: boolean
@@ -47,7 +48,7 @@ interface Store extends Dados {
   salvarRecompensa: (titulo: string, meta: number) => Promise<void>
   resgatarRecompensa: () => Promise<void>
   aviso: string | null
-  avisar: (t: string) => void
+  avisar: (t: string, ms?: number) => void
   // v3
   alternarItem: (tipo: 'refeicao' | 'higiene', item: string) => Promise<void>
   registrarTempo: (tipo: 'movimento' | 'casa' | 'foco', minutos: number) => Promise<void>
@@ -89,10 +90,10 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [aviso, setAviso] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
-  const avisar = useCallback((t: string) => {
+  const avisar = useCallback((t: string, ms = 2600) => {
     setAviso(t)
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setAviso(null), 2600)
+    timer.current = window.setTimeout(() => setAviso(null), ms)
   }, [])
 
   const recarregar = useCallback(async () => {
@@ -106,7 +107,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
         supabase.from('heroi').select('*').maybeSingle(),
         supabase.from('missoes').select('*').eq('arquivada', false).order('created_at'),
-        supabase.from('compromissos').select('*').gte('inicio', compDe).lte('inicio', compAte).order('inicio'),
+        supabase.from('compromissos').select('*').or(`and(inicio.gte."${compDe}",inicio.lte."${compAte}"),repete.not.is.null`).order('inicio'),
         supabase.from('conclusoes').select('*').gte('dia', desde).order('dia', { ascending: false }).limit(5000),
         supabase.rpc('xp_total'),
         supabase.from('recompensas').select('*').eq('semana', semana).maybeSingle(),
@@ -253,6 +254,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       // Otimista: marca na hora, para a tela não "travar".
       const antes = d.conclusoes
       const marcada = antes.some((c) => c.missao_id === id && c.dia === dia)
+      if (!marcada) soltarConfete()
       setD((x) => ({
         ...x,
         conclusoes: marcada
@@ -280,6 +282,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     apagarCompromisso: (id) =>
       acao(async () => falhou((await supabase.from('compromissos').delete().eq('id', id)).error), 'Compromisso removido.'),
     alternarCompromisso: async (id, dia) => {
+      if (!d.conclusoes.some((c) => c.compromisso_id === id && c.dia === dia)) soltarConfete()
       try {
         const r = await supabase.rpc('alternar_compromisso', { p_compromisso: id, p_dia: dia })
         falhou(r.error)
@@ -309,7 +312,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       acao(async () => falhou((await supabase.from('registros').delete().eq('id', id)).error), 'Registro apagado.'),
     salvarTarefa: (t) =>
       acao(async () => {
-        const { id, concluida_em: _c, xp: _x, hp: _h, mp: _m, created_at: _ca, ...campos } = t
+        const { id, concluida_em: _c, xp: _x, hp: _h, mp: _m, created_at: _ca, anterior: _a, ...campos } = t
         const r = id
           ? await supabase.from('tarefas').update(campos).eq('id', id)
           : await supabase.from('tarefas').insert(campos)
@@ -319,12 +322,13 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       acao(async () => falhou((await supabase.from('tarefas').delete().eq('id', id)).error), 'Tarefa removida.'),
     alternarTarefa: async (id) => {
       const t = d.tarefas.find((x) => x.id === id)
+      if (t && !t.concluida_em) soltarConfete(t.prazo === 'longo')
       try {
         const r = await supabase.rpc('alternar_tarefa', { p_tarefa: id })
         falhou(r.error)
         await recarregar()
         if (r.data) {
-          avisar(t?.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : '✔ Tarefa concluída!')
+          avisar(t?.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : t?.repete ? '✔ Concluída! A próxima já está marcada 🔁' : '✔ Tarefa concluída!')
           pedirHumor('tarefa', t?.titulo ?? null)
         }
       } catch (e) { avisar('⚠ ' + (e as Error).message) }

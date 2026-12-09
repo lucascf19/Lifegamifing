@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
-import type { Agua, Compromisso, Heroi, Missao, Remedio } from './types'
+import type { Agua, Compromisso, Heroi, Missao, Remedio, Tarefa } from './types'
+import { ocorreEm } from './repete'
 import { isoDia, somaDias } from './dates'
 import { cfg, ligada } from './game'
 
@@ -69,6 +70,7 @@ interface DadosLembrete {
   compromissos: Compromisso[]
   remedios: Remedio[]
   agua: Agua[]
+  tarefas: Tarefa[]
 }
 
 export async function reagendarLembretes(d: DadosLembrete) {
@@ -84,16 +86,38 @@ export async function reagendarLembretes(d: DadosLembrete) {
   const agora = new Date()
   const lista: LocalNotificationSchema[] = []
 
-  // Compromissos
+  // Compromissos (os que repetem: próximas 3 semanas)
   for (const c of d.compromissos) {
-    const quando = new Date(c.inicio).getTime() - c.lembrete_min * 60_000
-    if (quando <= agora.getTime()) continue
-    const hora = new Date(c.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    const base = new Date(c.inicio)
+    const diaBase = isoDia(base)
+    for (let k = 0; k < (c.repete ? 21 : 1); k++) {
+      const dia = c.repete ? somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()), k) : base
+      if (c.repete && !ocorreEm(c.repete, c.repete_dias ?? [], diaBase, isoDia(dia))) continue
+      const ini = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), base.getHours(), base.getMinutes())
+      const quando = ini.getTime() - c.lembrete_min * 60_000
+      if (quando <= agora.getTime()) continue
+      const hora = ini.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      lista.push({
+        id: idDe('c' + c.id + (c.repete ? isoDia(dia) : '')), channelId: CANAL,
+        title: `📅 ${c.titulo}`,
+        body: c.lembrete_min ? `Começa às ${hora} (em ${c.lembrete_min} min)${c.local ? ' · ' + c.local : ''}` : `Agora! ${c.local ?? ''}`,
+        schedule: { at: new Date(quando), allowWhileIdle: true },
+      })
+    }
+  }
+
+  // Tarefas com data e hora: avisa na hora
+  for (const t of d.tarefas) {
+    if (t.concluida_em || !t.data_limite || !t.hora) continue
+    const [y, mo, dd] = t.data_limite.split('-').map(Number)
+    const [hh, mm] = t.hora.split(':').map(Number)
+    const ini = new Date(y, mo - 1, dd, hh, mm)
+    if (ini.getTime() <= agora.getTime()) continue
     lista.push({
-      id: idDe('c' + c.id), channelId: CANAL,
-      title: `📅 ${c.titulo}`,
-      body: c.lembrete_min ? `Começa às ${hora} (em ${c.lembrete_min} min)${c.local ? ' · ' + c.local : ''}` : `Agora! ${c.local ?? ''}`,
-      schedule: { at: new Date(quando), allowWhileIdle: true },
+      id: idDe('t' + t.id), channelId: CANAL,
+      title: `📜 ${t.titulo}`,
+      body: t.duracao_min ? `Hora de começar · ${t.duracao_min} min` : 'Hora desta tarefa!',
+      schedule: { at: ini, allowWhileIdle: true },
     })
   }
 
