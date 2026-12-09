@@ -1,0 +1,71 @@
+# Monta o APK do LifeGaming a cada atualização do main e publica em
+# https://github.com/lucascf19/lifegamifing/releases/tag/apk  (arquivo LifeGaming.apk)
+name: APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Web + Capacitor
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Chave de assinatura
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/lifegaming.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/lifegaming.jks" >> "$GITHUB_ENV"
+            echo "TIPO=release" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sem a chave fixa nos segredos: gerando APK debug (pode precisar desinstalar para atualizar)."
+            echo "TIPO=debug" >> "$GITHUB_ENV"
+          fi
+
+      - name: Gradle
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export VERSION_CODE=$((VERSION_CODE + 100))
+          export VERSION_NAME="4.3.$GITHUB_RUN_NUMBER"
+          cd android
+          chmod +x gradlew
+          if [ "$TIPO" = release ]; then ./gradlew assembleRelease --no-daemon; cp app/build/outputs/apk/release/app-release.apk ../LifeGaming.apk
+          else ./gradlew assembleDebug --no-daemon; cp app/build/outputs/apk/debug/app-debug.apk ../LifeGaming.apk; fi
+
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTAS="Build $GITHUB_RUN_NUMBER ($TIPO) · commit ${GITHUB_SHA::7} · $(date -u +'%d/%m/%Y %H:%M') UTC"
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "LifeGaming (APK mais recente)" --notes "$NOTAS" --latest
+          gh release upload apk LifeGaming.apk --clobber
+          gh release edit apk --notes "$NOTAS"
