@@ -16,7 +16,7 @@
   --perigo: #d83b3b;
   --pixel: 'Press Start 2P', monospace;
   --texto: 'Nunito', system-ui, sans-serif;
-  --nav-h: 64px;
+  --nav-h: 84px;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -205,14 +205,40 @@ body::before {
 
 /* ===== Navegação ===== */
 .nav {
-  position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; display: flex; justify-content: center;
-  background: var(--tinta); border-top: 3px solid var(--amarelo); padding-bottom: env(safe-area-inset-bottom);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+  display: flex; justify-content: center; gap: 6px;
+  padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px);
+  background: var(--tinta);
+  border-top: 3px solid var(--amarelo);
+  box-shadow: 0 -4px 0 #000, inset 0 3px 0 #2a2a2a;
+  background-image: radial-gradient(#ffffff0d 1px, transparent 1px); background-size: 8px 8px;
 }
-.nav-item { flex: 1; max-width: 140px; height: var(--nav-h); background: none; border: 0; color: #888; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.nav-icone { font-size: 20px; line-height: 1; }
-.nav-nome { font-family: var(--pixel); font-size: 8px; }
-.nav-item.ativo { color: var(--amarelo); }
-.nav-item.ativo .nav-nome::before { content: '▶'; margin-right: 3px; }
+.nav-item {
+  flex: 1; max-width: 128px; height: calc(var(--nav-h) - 16px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  background: #262626; border: 2px solid #3a3a3a; border-radius: 16px;
+  color: #bdbdbd; box-shadow: 0 3px 0 #000; position: relative;
+  transition: transform .15s steps(3), background .15s;
+}
+.nav-item:active { transform: translateY(3px); box-shadow: none; }
+.nav-icone {
+  font-size: 26px; line-height: 1; width: 40px; height: 34px; display: grid; place-items: center;
+  border-radius: 12px; filter: grayscale(.55) brightness(.9);
+}
+.nav-nome { font-family: var(--texto); font-weight: 800; font-size: 12px; letter-spacing: .2px; }
+.nav-item.ativo {
+  background: var(--amarelo); border-color: var(--tinta); color: var(--tinta);
+  transform: translateY(-8px); box-shadow: 0 5px 0 #000, 0 0 0 3px #00000040;
+}
+.nav-item.ativo .nav-icone { filter: none; animation: pula 1.2s steps(2) infinite; }
+.nav-item.ativo::after {
+  content: ''; position: absolute; bottom: -12px; width: 8px; height: 8px; border-radius: 2px;
+  background: var(--amarelo); box-shadow: 0 0 0 2px #000;
+}
+.nav-item.ativo::before {
+  content: '✦'; position: absolute; top: -6px; right: 6px; font-size: 12px; color: #fff;
+  text-shadow: 0 0 0 #000, 1px 1px 0 #000; animation: pisca 1.4s steps(2) infinite;
+}
 
 .aviso {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 90px);
@@ -281,8 +307,6 @@ body::before {
 .horarios { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .horario-chip { display: inline-flex; align-items: center; gap: 4px; border: 2px solid var(--tinta); border-radius: 6px; padding: 4px 6px; background: #fff3b0; font-weight: 800; }
 .horario-chip button { border: 0; background: none; padding: 0 2px; font-weight: 900; }
-.nav-item { max-width: 112px; }
-.nav-nome { font-size: 7px; }
 
 /* ===== v3: rotinas fixas ===== */
 .sub-claro { color: #555; margin: 0; font-size: 14px; }
