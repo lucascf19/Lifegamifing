@@ -8,7 +8,7 @@ import type { Config, RotinaFixa } from '../lib/types'
 import { Barra, Caixa, Modal, Vazio } from '../components/ui'
 import { Sprite } from '../components/Sprite'
 import { diaCompleto } from './Rotinas'
-import { ConfigAgua, GerenciarRemedios } from './Alquimia'
+import { ConfigAgua, GerenciarRemedios, RemediosHoje } from './Alquimia'
 import { OPCOES_ADIAR, type ModoAdiar } from '../lib/adiar'
 
 export function useCristais() {
@@ -90,7 +90,7 @@ export function Heroi() {
       </div>
       <p className="sub nota">💎 1 cristal por dia completo: meta de água + remédios em dia + 4 rotinas cumpridas.</p>
 
-      <GerenciarRemedios titulo="💊 REMÉDIOS" />
+      <ResumoRemedios />
 
       <Caixa titulo="HUMOR">
         <div className="segmentos">
@@ -365,5 +365,31 @@ function ConfigAdiar({ aoFechar }: { aoFechar: () => void }) {
         <button className="btn btn-principal" onClick={async () => { await salvarConfig({ ...(heroi?.config ?? {}), adiar_para: modo }); aoFechar() }}>▶ SALVAR</button>
       </div>
     </Modal>
+  )
+}
+
+/** No Herói, só um resumo + botão. A gestão completa abre num modal. */
+function ResumoRemedios() {
+  const { remedios } = useStore()
+  const [aberto, setAberto] = useState(false)
+  const baixos = remedios.filter((r) => r.estoque !== null && r.estoque < r.estoque_alerta)
+  const doses = remedios.reduce((s, r) => s + r.horarios.length, 0)
+  return (
+    <Caixa titulo="💊 REMÉDIOS">
+      <p className="sub-claro" style={{ margin: 0 }}>
+        {remedios.length === 0 ? 'Nenhum remédio cadastrado.'
+          : `${remedios.length} ${remedios.length === 1 ? 'remédio' : 'remédios'} · ${doses} ${doses === 1 ? 'dose' : 'doses'} por dia`}
+      </p>
+      {baixos.length > 0 && (
+        <p className="aviso-obrigatorio" style={{ margin: '6px 0 0' }}>⚠ Acabando: {baixos.map((r) => r.nome).join(', ')}</p>
+      )}
+      <button className="btn" style={{ marginTop: 10, width: '100%' }} onClick={() => setAberto(true)}>💊 Abrir remédios ▶</button>
+      {aberto && (
+        <Modal aberto aoFechar={() => setAberto(false)} titulo="REMÉDIOS">
+          <RemediosHoje semVazio />
+          <GerenciarRemedios />
+        </Modal>
+      )}
+    </Caixa>
   )
 }
