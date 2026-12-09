@@ -37,7 +37,7 @@ export function progressoDia({ heroi, agua, registros, remedios, doses }: DadosD
   const p: Record<RotinaFixa, { valor: number; max: number; texto: string }> = {
     agua: { valor: ml, max: heroi?.meta_agua_ml ?? 2000, texto: `${(ml / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} L` },
     refeicao: { valor: itens('refeicao').size, max: 3, texto: `${itens('refeicao').size}/3` },
-    remedios: { valor: ds.filter((x) => x.tomada).length, max: ds.length, texto: ds.length ? `${ds.filter((x) => x.tomada).length}/${ds.length}` : '—' },
+    remedios: { valor: ds.filter((x) => x.tomada || x.pulada).length, max: ds.length, texto: ds.length ? `${ds.filter((x) => x.tomada).length}/${ds.length}` : '—' },
     movimento: { valor: min('movimento'), max: META_MOVIMENTO, texto: `${min('movimento')}/${META_MOVIMENTO} min` },
     casa: { valor: min('casa'), max: META_CASA, texto: `${min('casa')}/${META_CASA} min` },
     sono: { valor: sono?.minutos ?? 0, max: c.meta_sono_h * 60, texto: sono ? horasMin(sono.minutos ?? 0) : '—' },

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase } from './supabase'
 import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Heroi, Humor, Medida, Missao, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
 import { inicioSemana, isoDia, somaDias } from './dates'
-import { ouvirAcoesRemedio, reagendarLembretes } from './notify'
+import { limparNotifDose, ouvirAcoesRemedio, reagendarLembretes } from './notify'
 import { soltarConfete } from '../components/Confete'
 
 interface Dados {
@@ -37,7 +37,11 @@ interface Store extends Dados {
   beberAgua: (ml: number) => Promise<void>
   desfazerAgua: () => Promise<void>
   salvarConfigAgua: (c: Pick<Heroi, 'meta_agua_ml' | 'agua_lembrete_h' | 'agua_inicio' | 'agua_fim'>, copo?: number) => Promise<void>
-  definirCompra: (remedio: string) => Promise<void>
+  definirCompra: (remedio: string, data?: string) => Promise<void>
+  pularDose: (remedio: string, dia: string, horario: string) => Promise<void>
+  /** Dose aberta pela notificação (pergunta o que fazer) */
+  doseAberta: { remedioId: string; dia: string; horario: string } | null
+  fecharDose: () => void
   reporEstoque: (remedio: string, qtd: number) => Promise<void>
   recarregar: () => Promise<void>
   criarHeroi: (nome: string, classe: string) => Promise<void>
@@ -89,6 +93,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     registros: [], tarefas: [], humores: [], medidas: [], escudos: [], agendaLink: null,
   })
   const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
+  const [doseAberta, setDoseAberta] = useState<{ remedioId: string; dia: string; horario: string } | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
@@ -114,7 +119,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         supabase.rpc('xp_total'),
         supabase.from('recompensas').select('*').eq('semana', semana).maybeSingle(),
         supabase.from('remedios').select('*').eq('ativo', true).order('created_at'),
-        supabase.from('doses').select('id,remedio_id,dia,horario,tomado_em,xp,hp,mp').gte('dia', desde).limit(5000),
+        supabase.from('doses').select('id,remedio_id,dia,horario,tomado_em,pulada,xp,hp,mp').gte('dia', desde).limit(5000),
         supabase.from('agua').select('id,dia,ml,xp,hp,created_at').gte('dia', desde).order('created_at').limit(5000),
       ])
       const [rg, tf, hm, md, es, lk] = await Promise.all([
@@ -191,6 +196,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     try {
       const r = await supabase.rpc('alternar_dose', { p_remedio: remedio, p_dia: dia, p_horario: horario, p_forcar: forcar })
       falhou(r.error)
+      if (r.data) limparNotifDose(remedio, dia, horario)
       await recarregar()
       if (r.data) avisar('💊 Dose registrada!')
     } catch (e) {
@@ -198,14 +204,25 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     }
   }, [recarregar, avisar])
 
-  // Botões "Tomei" / "Adiar" das notificações de remédio
+  const pularDose = useCallback(async (remedio: string, dia: string, horario: string) => {
+    try {
+      falhou((await supabase.rpc('pular_dose', { p_remedio: remedio, p_dia: dia, p_horario: horario })).error)
+      limparNotifDose(remedio, dia, horario)
+      await recarregar()
+      avisar('Ok, dose de hoje marcada como “não vou tomar”.')
+    } catch (e) { avisar('⚠ ' + (e as Error).message) }
+  }, [recarregar, avisar])
+
+  // Botões da notificação de remédio: Tomar agora / Não vou hoje / (tocar) abrir
   useEffect(() => {
     let parar: (() => void) | undefined
-    ouvirAcoesRemedio((remedioId, horario, acao) => {
-      if (acao === 'tomei') alternarDose(remedioId, isoDia(), horario, true)
+    ouvirAcoesRemedio((remedioId, dia, horario, a) => {
+      if (a === 'tomei') alternarDose(remedioId, dia, horario, true)
+      else if (a === 'pular') pularDose(remedioId, dia, horario)
+      else setDoseAberta({ remedioId, dia, horario })
     }).then((f) => { parar = f })
     return () => parar?.()
-  }, [alternarDose])
+  }, [alternarDose, pularDose])
 
   const store = useMemo<Store>(() => ({
     ...d,
@@ -214,7 +231,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     alternarDose,
     salvarRemedio: (r) =>
       acao(async () => {
-        const { id, user_id: _u, created_at: _c, tarefa_compra: _t, ...campos } = r
+        const { id, user_id: _u, created_at: _c, tarefa_compra: _t, ...campos } = r as Remedio
         const res = id
           ? await supabase.from('remedios').update(campos).eq('id', id)
           : await supabase.from('remedios').insert(campos)
@@ -239,8 +256,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         const extra = copo ? { config: { ...(d.heroi?.config ?? {}), copo_ml: copo } } : {}
         falhou((await supabase.from('heroi').update({ ...c, ...extra }).eq('user_id', userId)).error)
       }, 'Configuração de água salva!'),
-    definirCompra: (remedio) =>
-      acao(async () => falhou((await supabase.rpc('definir_compra', { p_remedio: remedio })).error), '🛒 Tarefa de compra criada em Tarefas!'),
+    definirCompra: (remedio, data) =>
+      acao(async () => falhou((await supabase.rpc('definir_compra', { p_remedio: remedio, p_data: data ?? null })).error), '🛒 Compra marcada na agenda!'),
+    pularDose,
+    doseAberta,
+    fecharDose: () => setDoseAberta(null),
     reporEstoque: (remedio, qtd) =>
       acao(async () => falhou((await supabase.rpc('repor_estoque', { p_remedio: remedio, p_qtd: qtd })).error), `📦 +${qtd} no estoque!`),
     aviso,
@@ -388,7 +408,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         if (!d.recompensa) return
         falhou((await supabase.from('recompensas').update({ resgatada_em: new Date().toISOString() }).eq('id', d.recompensa.id)).error)
       }, '🎁 Recompensa resgatada! Aproveite.'),
-  }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pedidoHumor, pedirHumor])
+  }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pularDose, doseAberta, pedidoHumor, pedirHumor])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

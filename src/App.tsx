@@ -12,6 +12,7 @@ import { AgendaPublica } from './screens/AgendaPublica'
 import { Nav, type Aba } from './components/Nav'
 import { HumorModal } from './components/HumorModal'
 import { Confete } from './components/Confete'
+import { DoseModal } from './components/DoseModal'
 import { BarraTimer, TimerProvider } from './components/Timer'
 import { tokenDaUrl } from './lib/publico'
 
@@ -66,6 +67,7 @@ function Jogo() {
         {aba === 'heroi' && <Heroi />}
       </main>
       <HumorModal />
+      <DoseModal />
       <Confete />
       {aviso && <div className="aviso" role="status">{aviso}</div>}
       <Nav aba={aba} mudar={(a) => { setAba(a); window.scrollTo(0, 0) }} />

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Remedio } from '../lib/types'
-import { isoDia } from '../lib/dates'
+import { isoDia, somaDias } from '../lib/dates'
 import { cfg } from '../lib/game'
 import { Barra, Caixa, Check, Modal, Vazio } from '../components/ui'
 
@@ -109,34 +109,37 @@ export function ConfigAgua({ aoFechar }: { aoFechar: () => void }) {
 
 // ======== Remédios ========
 
-export function dosesDoDia(remedios: Remedio[], doses: { remedio_id: string; dia: string; horario: string }[], dia: string) {
-  const tomadas = new Set(doses.filter((d) => d.dia === dia).map((d) => d.remedio_id + d.horario))
+export function dosesDoDia(remedios: Remedio[], doses: { remedio_id: string; dia: string; horario: string; pulada?: boolean }[], dia: string) {
+  const doDia = doses.filter((d) => d.dia === dia)
+  const tomadas = new Set(doDia.filter((d) => !d.pulada).map((d) => d.remedio_id + d.horario))
+  const puladas = new Set(doDia.filter((d) => d.pulada).map((d) => d.remedio_id + d.horario))
   return remedios
-    .flatMap((r) => r.horarios.map((h) => ({ r, h, tomada: tomadas.has(r.id + h) })))
+    .flatMap((r) => r.horarios.map((h) => ({ r, h, tomada: tomadas.has(r.id + h), pulada: puladas.has(r.id + h) })))
     .sort((a, b) => a.h.localeCompare(b.h))
 }
 
 export function RemediosHoje({ titulo = 'REMÉDIOS DE HOJE', semVazio = false }: { titulo?: string; semVazio?: boolean }) {
-  const { remedios, doses, alternarDose } = useStore()
+  const { remedios, doses, alternarDose, pularDose } = useStore()
   const hoje = isoDia()
   const lista = dosesDoDia(remedios, doses, hoje)
   if (lista.length === 0 && semVazio) return null
   const agoraHM = new Date().toTimeString().slice(0, 5)
-  const n = lista.filter((x) => x.tomada).length
+  const n = lista.filter((x) => x.tomada || x.pulada).length
   return (
     <Caixa titulo={`${titulo}${lista.length ? ` · ${n}/${lista.length}` : ''}`}>
       {lista.length === 0 ? <Vazio>Nenhum remédio com horário.</Vazio> : (
         <ul className="lista">
-          {lista.map(({ r, h, tomada }) => {
-            const atrasada = !tomada && h.slice(0, 5) < agoraHM
+          {lista.map(({ r, h, tomada, pulada }) => {
+            const atrasada = !tomada && !pulada && h.slice(0, 5) < agoraHM
             return (
-              <li key={r.id + h} className={`item ${tomada ? 'feito' : ''}`}>
+              <li key={r.id + h} className={`item ${tomada || pulada ? 'feito' : ''}`}>
                 <span className="dose-hora">{h.slice(0, 5)}</span>
                 <span className={`tag ${r.energia}`}>{r.energia === 'hp' ? '♥' : '✦'}</span>
                 <span className="item-titulo">
                   {r.nome}
-                  <small> · {r.dose ?? ''}{atrasada ? ' · ⚠ atrasada' : ''}</small>
+                  <small> · {r.dose ?? ''}{atrasada ? ' · ⚠ atrasada' : ''}{pulada ? ' · não vou tomar hoje' : ''}</small>
                 </span>
+                {!tomada && !pulada && <button className="btn-pular" onClick={() => pularDose(r.id, hoje, h)} aria-label={`Não vou tomar ${r.nome} hoje`}>pular</button>}
                 <Check marcado={tomada} rotulo={`Tomei ${r.nome} das ${h.slice(0, 5)}`} aoClicar={() => alternarDose(r.id, hoje, h)} />
               </li>
             )
@@ -157,6 +160,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
   const [controlar, setControlar] = useState(remedio?.estoque != null)
   const [estoque, setEstoque] = useState(remedio?.estoque ?? 30)
   const [alerta, setAlerta] = useState(remedio?.estoque_alerta ?? 10)
+  const [porCaixa, setPorCaixa] = useState(remedio?.unidades_caixa ?? 30)
   const [ocupado, setOcupado] = useState(false)
 
   const addHorario = () => novoH && !horarios.includes(novoH) && setHorarios([...horarios, novoH].sort())
@@ -168,7 +172,7 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
       await salvarRemedio({
         id: remedio?.id, nome: nome.trim(), dose: dose.trim() || null, energia,
         horarios, estoque: controlar ? estoque : null, estoque_alerta: alerta,
-        estoque_cheio: controlar ? (remedio?.estoque !== estoque || !remedio?.estoque_cheio ? Math.max(estoque, remedio?.estoque_cheio ?? 0) : remedio.estoque_cheio) : null,
+        unidades_caixa: controlar ? porCaixa : null,
       })
       aoFechar()
     } finally { setOcupado(false) }
@@ -205,10 +209,14 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
           Controlar estoque
         </label>
         {controlar && (
-          <div className="linha">
-            <label>Tenho agora<input type="number" inputMode="numeric" min={0} value={estoque} onChange={(e) => setEstoque(Math.max(0, Number(e.target.value)))} /></label>
-            <label>Avisar abaixo de<input type="number" inputMode="numeric" min={0} value={alerta} onChange={(e) => setAlerta(Math.max(0, Number(e.target.value)))} /></label>
-          </div>
+          <>
+            <div className="linha">
+              <label>Comprimidos por caixa<input type="number" inputMode="numeric" min={1} max={1000} value={porCaixa} onChange={(e) => setPorCaixa(Math.max(1, Number(e.target.value)))} /></label>
+              <label>Tenho agora (unid.)<input type="number" inputMode="numeric" min={0} value={estoque} onChange={(e) => setEstoque(Math.max(0, Number(e.target.value)))} /></label>
+            </div>
+            <small>= {textoCaixas(estoque, porCaixa)}. Para somar uma compra, use “📦 Repor” no cartão.</small>
+            <label>Avisar quando tiver menos de<input type="number" inputMode="numeric" min={0} value={alerta} onChange={(e) => setAlerta(Math.max(0, Number(e.target.value)))} /></label>
+          </>
         )}
         <button className="btn btn-principal" disabled={!nome.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>
         {remedio && (
@@ -222,9 +230,10 @@ function RemedioForm({ remedio, aoFechar }: { remedio: Remedio | null; aoFechar:
 }
 
 export function GerenciarRemedios({ titulo = 'MEUS REMÉDIOS' }: { titulo?: string }) {
-  const { remedios, tarefas, definirCompra } = useStore()
+  const { remedios, tarefas } = useStore()
   const [editando, setEditando] = useState<Remedio | null | 'novo'>(null)
   const [repor, setRepor] = useState<Remedio | null>(null)
+  const [comprar, setComprar] = useState<Remedio | null>(null)
 
   return (
     <Caixa titulo={titulo}>
@@ -232,8 +241,12 @@ export function GerenciarRemedios({ titulo = 'MEUS REMÉDIOS' }: { titulo?: stri
         <div className="remedios">
           {remedios.map((r) => {
             const controla = r.estoque !== null
-            const cheio = Math.max(1, r.estoque_cheio ?? 30, r.estoque ?? 0)
-            const baixo = controla && r.estoque! < r.estoque_alerta
+            const caixa = Math.max(1, r.unidades_caixa ?? r.estoque_cheio ?? 30)
+            const est = r.estoque ?? 0
+            // Caixas fechadas além da que está em uso + barra da caixa em uso
+            const extras = est > caixa ? Math.ceil(est / caixa) - 1 : 0
+            const naCaixa = est - extras * caixa
+            const baixo = controla && est < r.estoque_alerta
             const porDia = Math.max(1, r.horarios.length)
             const dias = controla ? Math.floor(r.estoque! / porDia) : 0
             const compra = r.tarefa_compra ? tarefas.find((t) => t.id === r.tarefa_compra && !t.concluida_em) : undefined
@@ -252,20 +265,21 @@ export function GerenciarRemedios({ titulo = 'MEUS REMÉDIOS' }: { titulo?: stri
                 </div>
                 {controla ? (
                   <>
-                    <div className={`estoque ${baixo ? 'baixo' : r.estoque! < cheio / 2 ? 'meio' : ''}`}>
-                      <div className="estoque-trilho" role="progressbar" aria-valuenow={r.estoque!} aria-valuemax={cheio} aria-label={`Estoque de ${r.nome}`}>
-                        <div className="estoque-cheio" style={{ width: `${Math.min(100, (r.estoque! / cheio) * 100)}%` }} />
+                    <div className={`estoque ${baixo ? 'baixo' : est < caixa / 2 ? 'meio' : ''}`}>
+                      <div className="estoque-trilho" role="progressbar" aria-valuenow={naCaixa} aria-valuemax={caixa} aria-label={`Caixa em uso de ${r.nome}`}>
+                        <div className="estoque-cheio" style={{ width: `${Math.min(100, (naCaixa / caixa) * 100)}%` }} />
                       </div>
-                      <span className="estoque-num"><b>{r.estoque}</b>/{cheio}</span>
+                      <span className="estoque-num"><b>{naCaixa}</b>/{caixa}</span>
+                      {extras > 0 && <span className="caixas-extra" title={`${extras} caixa(s) fechada(s)`}>📦×{extras}</span>}
                     </div>
                     <small className={baixo ? 'alerta-estoque' : 'sub-claro'}>
-                      {baixo ? '⚠ Estoque baixo · ' : ''}{r.horarios.length ? `dá para ~${dias} dia${dias === 1 ? '' : 's'}` : 'unidades'}
+                      {baixo ? '⚠ Estoque baixo · ' : ''}{est} comprimidos ({textoCaixas(est, caixa)}){r.horarios.length ? ` · dá para ~${dias} dia${dias === 1 ? '' : 's'}` : ''}
                     </small>
                     <div className="remedio-acoes">
                       {compra ? (
-                        <span className="chip-compra">🛒 Compra marcada{compra.data_limite ? ` p/ ${compra.data_limite.slice(8, 10)}/${compra.data_limite.slice(5, 7)}` : ''}</span>
+                        <button className="chip-compra" onClick={() => setComprar(r)}>🛒 Compra marcada{compra.data_limite ? ` p/ ${compra.data_limite.slice(8, 10)}/${compra.data_limite.slice(5, 7)}` : ''} ✎</button>
                       ) : (
-                        <button className={`btn btn-compra ${baixo ? '' : 'desligado'}`} disabled={!baixo} onClick={() => definirCompra(r.id)}
+                        <button className={`btn btn-compra ${baixo ? '' : 'desligado'}`} disabled={!baixo} onClick={() => setComprar(r)}
                           title={baixo ? '' : `Habilita quando tiver menos de ${r.estoque_alerta}`}>
                           🛒 Definir compra
                         </button>
@@ -285,23 +299,73 @@ export function GerenciarRemedios({ titulo = 'MEUS REMÉDIOS' }: { titulo?: stri
       <button className="btn" onClick={() => setEditando('novo')}>+ Cadastrar remédio</button>
       {editando && <RemedioForm remedio={editando === 'novo' ? null : editando} aoFechar={() => setEditando(null)} />}
       {repor && <ReporEstoque remedio={repor} aoFechar={() => setRepor(null)} />}
+      {comprar && <DefinirCompra remedio={comprar} aoFechar={() => setComprar(null)} />}
     </Caixa>
   )
 }
 
+export function textoCaixas(unid: number, porCaixa: number) {
+  const c = Math.floor(unid / porCaixa), resto = unid % porCaixa
+  if (!c) return `${unid} avulso${unid === 1 ? '' : 's'}`
+  return `${c} caixa${c > 1 ? 's' : ''}${resto ? ` + ${resto}` : ''}`
+}
+
 function ReporEstoque({ remedio, aoFechar }: { remedio: Remedio; aoFechar: () => void }) {
-  const { reporEstoque } = useStore()
-  const [qtd, setQtd] = useState(30)
+  const { reporEstoque, salvarRemedio } = useStore()
+  const [porCaixa, setPorCaixa] = useState(remedio.unidades_caixa ?? 30)
+  const [caixas, setCaixas] = useState(1)
+  const [avulsos, setAvulsos] = useState(0)
+  const total = caixas * porCaixa + avulsos
   return (
     <Modal aberto aoFechar={aoFechar} titulo="REPOR ESTOQUE">
       <div className="form">
-        <p className="sub-claro">Quantas unidades de <b>{remedio.nome}</b> você comprou? Somam às {remedio.estoque ?? 0} que já tem.</p>
-        <div className="pilulas">
-          {[10, 20, 28, 30, 60, 90].map((v) => <button key={v} type="button" className={`pilula ${qtd === v ? 'on' : ''}`} onClick={() => setQtd(v)}>{v}</button>)}
+        <p className="sub-claro">O que você comprou de <b>{remedio.nome}</b>? Soma aos {remedio.estoque ?? 0} que já tem.</p>
+        <div className="campo">
+          <span>Quantas caixas?</span>
+          <div className="contador">
+            <button type="button" onClick={() => setCaixas(Math.max(0, caixas - 1))} aria-label="Menos uma caixa">−</button>
+            <strong>{caixas}</strong>
+            <button type="button" onClick={() => setCaixas(caixas + 1)} aria-label="Mais uma caixa">+</button>
+          </div>
         </div>
-        <label>Unidades<input type="number" inputMode="numeric" min={1} max={10000} value={qtd} onChange={(e) => setQtd(Number(e.target.value))} /></label>
+        <div className="linha">
+          <label>Comprimidos por caixa<input type="number" inputMode="numeric" min={1} max={1000} value={porCaixa} onChange={(e) => setPorCaixa(Math.max(1, Number(e.target.value)))} /></label>
+          <label>Avulsos (opcional)<input type="number" inputMode="numeric" min={0} value={avulsos} onChange={(e) => setAvulsos(Math.max(0, Number(e.target.value)))} /></label>
+        </div>
+        <p className="total-repor">+{total} comprimidos → fica com <b>{(remedio.estoque ?? 0) + total}</b></p>
         {remedio.tarefa_compra && <small>A tarefa “Comprar {remedio.nome}” será concluída (com XP).</small>}
-        <button className="btn btn-principal" disabled={!(qtd >= 1 && qtd <= 10000)} onClick={async () => { await reporEstoque(remedio.id, Math.round(qtd)); aoFechar() }}>▶ REPOR</button>
+        <button className="btn btn-principal" disabled={!(total >= 1 && total <= 10000)} onClick={async () => {
+          if (porCaixa !== remedio.unidades_caixa) await salvarRemedio({ id: remedio.id, nome: remedio.nome, unidades_caixa: porCaixa })
+          await reporEstoque(remedio.id, total); aoFechar()
+        }}>▶ REPOR</button>
+      </div>
+    </Modal>
+  )
+}
+
+function DefinirCompra({ remedio, aoFechar }: { remedio: Remedio; aoFechar: () => void }) {
+  const { definirCompra, tarefas } = useStore()
+  const porDia = Math.max(1, remedio.horarios.length)
+  const dias = Math.floor((remedio.estoque ?? 0) / porDia)
+  const acaba = isoDia(somaDias(new Date(), dias))
+  const sugerida = isoDia(somaDias(new Date(), Math.max(0, dias - 2)))
+  const atual = remedio.tarefa_compra ? tarefas.find((t) => t.id === remedio.tarefa_compra && !t.concluida_em)?.data_limite : null
+  const [data, setData] = useState(atual ?? sugerida)
+  const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="QUANDO VOU COMPRAR?">
+      <div className="form">
+        <p className="sub-claro">Restam <b>{remedio.estoque}</b> de {remedio.nome}: acaba por volta de <b>{br(acaba)}</b> (~{dias} dia{dias === 1 ? '' : 's'}).</p>
+        <div className="pilulas">
+          {[['Hoje', 0], ['Amanhã', 1], ['Em 2 dias', 2], ['Em 3 dias', 3]].map(([n, k]) => {
+            const iso = isoDia(somaDias(new Date(), k as number))
+            return <button key={n} type="button" className={`pilula ${data === iso ? 'on' : ''}`} onClick={() => setData(iso)}>{n}</button>
+          })}
+        </div>
+        <label>Ou escolha o dia<input type="date" value={data} onChange={(e) => setData(e.target.value)} /></label>
+        {data > acaba && <small className="alerta-estoque">⚠ Essa data é depois de o remédio acabar.</small>}
+        <small>Vira a tarefa “Comprar {remedio.nome}” (alta prioridade) e aparece no calendário nesse dia.</small>
+        <button className="btn btn-principal" disabled={!data} onClick={async () => { await definirCompra(remedio.id, data); aoFechar() }}>🛒 {atual ? 'MUDAR DATA' : 'MARCAR COMPRA'}</button>
       </div>
     </Modal>
   )

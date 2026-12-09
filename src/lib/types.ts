@@ -167,6 +167,8 @@ export interface Remedio {
   /** Quanto tinha na última reposição (100% da barra) */
   estoque_cheio: number | null
   tarefa_compra: string | null
+  /** Comprimidos por caixa (para repor por caixas e mostrar a barra) */
+  unidades_caixa: number | null
   ativo: boolean
   created_at: string
 }
@@ -177,6 +179,7 @@ export interface Dose {
   dia: string
   horario: string
   tomado_em: string
+  pulada: boolean
   xp: number
   hp: number
   mp: number

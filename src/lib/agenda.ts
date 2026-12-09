@@ -17,7 +17,7 @@ const naHora = (dia: string, hhmm: string) => {
 
 /** Itens com horário de um dia: compromissos (com repetições), tarefas com hora e hábitos com horário. */
 export function itensDoDia(dia: string, missoes: Missao[], compromissos: Compromisso[], conclusoes: Conclusao[], tarefas: Tarefa[] = [],
-  remedios: Remedio[] = [], doses: Pick<Dose, 'remedio_id' | 'dia' | 'horario'>[] = []): ItemAgenda[] {
+  remedios: Remedio[] = [], doses: Pick<Dose, 'remedio_id' | 'dia' | 'horario' | 'pulada'>[] = []): ItemAgenda[] {
   const feitosC = new Set(conclusoes.filter((c) => c.compromisso_id && c.dia === dia).map((c) => c.compromisso_id))
   const feitosM = new Set(conclusoes.filter((c) => c.missao_id && c.dia === dia).map((c) => c.missao_id))
   const itens: ItemAgenda[] = []
@@ -38,7 +38,7 @@ export function itensDoDia(dia: string, missoes: Missao[], compromissos: Comprom
     const ini = naHora(dia, m.horario)
     itens.push({ tipo: 'missao', id: m.id, titulo: m.titulo, inicio: ini, fim: new Date(ini.getTime() + 30 * 60_000), feito: feitosM.has(m.id), missao: m })
   }
-  const tomadas = new Set(doses.filter((x) => x.dia === dia).map((x) => x.remedio_id + x.horario))
+  const tomadas = new Set(doses.filter((x) => x.dia === dia).map((x) => x.remedio_id + x.horario))  // tomada ou pulada = resolvida
   for (const r of remedios) {
     for (const h of r.horarios) {
       const ini = naHora(dia, h)
@@ -75,4 +75,15 @@ export function sobrepostos(itens: ItemAgenda[]): Set<string> {
 export function conflitosEm(dia: string, inicio: Date, fim: Date, ignorar: string | undefined, dados: { missoes: Missao[]; compromissos: Compromisso[]; conclusoes: Conclusao[]; tarefas: Tarefa[] }): ItemAgenda[] {
   return itensDoDia(dia, dados.missoes, dados.compromissos, dados.conclusoes, dados.tarefas)
     .filter((i) => i.id !== ignorar && cruza(inicio, fim, i.inicio, i.fim))
+}
+
+/** Tarefas com data mas sem hora naquele dia (aparecem no calendário como "do dia"). */
+export function tarefasDoDia(dia: string, tarefas: Tarefa[]): Tarefa[] {
+  return tarefas.filter((t) => t.data_limite === dia && !t.hora)
+    .sort((a, b) => Number(!!a.concluida_em) - Number(!!b.concluida_em) || a.prioridade - b.prioridade)
+}
+
+/** Quantos itens (não-hábito) um dia tem — para os pontinhos do calendário. */
+export function contarDia(dia: string, compromissos: Compromisso[], tarefas: Tarefa[]): number {
+  return itensDoDia(dia, [], compromissos, [], tarefas).length + tarefasDoDia(dia, tarefas).filter((t) => !t.concluida_em).length
 }

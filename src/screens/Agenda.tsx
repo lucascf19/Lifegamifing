@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
-import { itensDoDia } from '../lib/agenda'
+import { contarDia, itensDoDia, tarefasDoDia } from '../lib/agenda'
 import { DIAS_NOMES, dataBonita, deIsoDia, hora, isoDia, somaDias } from '../lib/dates'
 import { rotinaDoDia } from '../lib/game'
 import type { Compromisso, Tarefa } from '../lib/types'
@@ -22,6 +22,7 @@ export function Agenda() {
   const faixa = useMemo(() => Array.from({ length: 7 }, (_, i) => somaDias(new Date(), inicioFaixa + i)), [inicioFaixa])
   const itens = itensDoDia(dia, missoes, compromissos, conclusoes, tarefas, remedios, doses)
   const semHorario = missoes.filter((m) => !m.horario && rotinaDoDia(m, dia))
+  const doDia = tarefasDoDia(dia, tarefas)
   const feitosHoje = new Set(conclusoes.filter((c) => c.dia === dia && c.missao_id).map((c) => c.missao_id))
   const agora = new Date()
 
@@ -37,7 +38,7 @@ export function Agenda() {
         <button className="seta" onClick={() => setInicioFaixa((x) => x - 7)} aria-label="Semana anterior">◀</button>
         {faixa.map((d) => {
           const iso = isoDia(d)
-          const n = itensDoDia(iso, missoes, compromissos, conclusoes, tarefas).filter((i) => i.tipo !== 'missao').length
+          const n = contarDia(iso, compromissos, tarefas)
           return (
             <button key={iso} className={`dia ${iso === dia ? 'sel' : ''} ${iso === hoje ? 'hoje' : ''}`} onClick={() => setDia(iso)}>
               <small>{DIAS_NOMES[d.getDay()]}</small>
@@ -85,6 +86,23 @@ export function Agenda() {
           </ul>
         )}
       </Caixa>
+
+      {doDia.length > 0 && (
+        <Caixa titulo={`TAREFAS DO DIA (${doDia.filter((t) => !t.concluida_em).length})`}>
+          <ul className="lista">
+            {doDia.map((t) => (
+              <li key={t.id} className={`item ${t.concluida_em ? 'feito' : ''}`}>
+                <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)}</span>
+                <button className="item-corpo" onClick={() => setEditTarefa(t)}>
+                  <span className="item-titulo">{t.titulo}</span>
+                  <small>{t.data_limite! < hoje && !t.concluida_em ? '⚠ atrasada · ' : ''}tarefa{t.duracao_min ? ` · ⏱${textoDuracao(t.duracao_min)}` : ''}{t.repete ? ' · 🔁' : ''}</small>
+                </button>
+                <Check marcado={!!t.concluida_em} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
+              </li>
+            ))}
+          </ul>
+        </Caixa>
+      )}
 
       {semHorario.length > 0 && (
         <Caixa titulo="HÁBITOS SEM HORÁRIO">

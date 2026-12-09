@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
-import type { Agua, Compromisso, Heroi, Missao, Remedio, Tarefa } from './types'
+import type { Agua, Compromisso, Dose, Heroi, Missao, Remedio, Tarefa } from './types'
 import { ocorreEm } from './repete'
 import { isoDia, somaDias } from './dates'
 import { cfg, ligada } from './game'
@@ -44,24 +44,37 @@ async function preparar() {
     types: [{
       id: TIPO_REMEDIO,
       actions: [
-        { id: 'tomei', title: '💊 Tomei' },
-        { id: 'adiar', title: '⏳ Adiar 30 min' },
+        { id: 'tomei', title: '💊 Tomar agora' },
+        { id: 'adiar', title: '⏳ Mais 30 min' },
+        { id: 'pular', title: '✕ Não vou hoje' },
       ],
     }],
   })
   preparado = true
 }
 
-function notifRemedio(r: Remedio, horario: string, schedule: LocalNotificationSchema['schedule'], id: number): LocalNotificationSchema {
+function notifRemedio(r: Remedio, horario: string, dia: string, at: Date, id: number, adiado = false): LocalNotificationSchema {
   return {
     id,
     channelId: CANAL,
     actionTypeId: TIPO_REMEDIO,
-    title: `💊 Hora do remédio: ${r.nome}`,
-    body: `${r.dose ?? 'Tomar agora'} · ${horario.slice(0, 5)}`,
-    extra: { remedioId: r.id, horario },
-    schedule,
+    title: `${adiado ? '⏳' : '💊'} Hora do remédio: ${r.nome}`,
+    body: `${r.dose ?? 'Tomar agora'} · ${horario.slice(0, 5)}${r.estoque !== null && r.estoque < r.estoque_alerta ? ` · ⚠ restam ${r.estoque}` : ''}`,
+    // Fica na barra até escolher uma opção
+    ongoing: true,
+    autoCancel: false,
+    extra: { remedioId: r.id, horario, dia, adiado },
+    schedule: { at, allowWhileIdle: true },
   }
+}
+
+export const idDose = (remedioId: string, dia: string, horario: string) => idDe('r' + remedioId + dia + horario.slice(0, 5))
+export const idAdiado = (remedioId: string, dia: string, horario: string) => idDe('adiado' + remedioId + dia + horario.slice(0, 5))
+
+/** Tira da barra as notificações daquela dose (quando marcada no app). */
+export async function limparNotifDose(remedioId: string, dia: string, horario: string) {
+  if (!nativo()) return
+  await LocalNotifications.cancel({ notifications: [{ id: idDose(remedioId, dia, horario) }, { id: idAdiado(remedioId, dia, horario) }] }).catch(() => {})
 }
 
 interface DadosLembrete {
@@ -69,6 +82,7 @@ interface DadosLembrete {
   missoes: Missao[]
   compromissos: Compromisso[]
   remedios: Remedio[]
+  doses: Pick<Dose, 'remedio_id' | 'dia' | 'horario'>[]
   agua: Agua[]
   tarefas: Tarefa[]
 }
@@ -81,6 +95,7 @@ export async function reagendarLembretes(d: DadosLembrete) {
   const pend = await LocalNotifications.getPending()
   // Mantém os "adiados" (um remédio adiado 30 min não pode sumir).
   const apagar = pend.notifications.filter((n) => !(n.extra && ((n.extra as { adiado?: boolean }).adiado || (n.extra as { timer?: boolean }).timer)))
+  // (cancelar só mexe nas agendadas; as que já estão na barra continuam até você escolher)
   if (apagar.length) await LocalNotifications.cancel({ notifications: apagar.map((n) => ({ id: n.id })) })
 
   const agora = new Date()
@@ -136,11 +151,20 @@ export async function reagendarLembretes(d: DadosLembrete) {
     }
   }
 
-  // Remédios: todo dia, em cada horário, com botões Tomei / Adiar
+  // Remédios: uma notificação por dose nos próximos 7 dias (pula as já marcadas).
+  // Fica presa na barra com Tomar agora / Mais 30 min / Não vou hoje.
+  const feitas = new Set(d.doses.map((x) => x.remedio_id + x.dia + x.horario.slice(0, 5)))
   for (const r of d.remedios) {
-    for (const h of r.horarios) {
-      const [hh, mm] = h.split(':').map(Number)
-      lista.push(notifRemedio(r, h, { on: { hour: hh, minute: mm }, allowWhileIdle: true }, idDe('r' + r.id + h)))
+    for (let k = 0; k < 7; k++) {
+      const dia = somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()), k)
+      const iso = isoDia(dia)
+      for (const h of r.horarios) {
+        if (feitas.has(r.id + iso + h.slice(0, 5))) continue
+        const [hh, mm] = h.split(':').map(Number)
+        const at = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), hh, mm)
+        if (at.getTime() <= agora.getTime()) continue
+        lista.push(notifRemedio(r, h, iso, at, idDose(r.id, iso, h)))
+      }
     }
     if (r.estoque !== null && r.estoque < r.estoque_alerta && r.horarios.length) {
       const amanha9 = somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 9), agora.getHours() >= 9 ? 1 : 0)
@@ -204,27 +228,35 @@ export async function reagendarLembretes(d: DadosLembrete) {
   if (lista.length) await LocalNotifications.schedule({ notifications: lista.slice(0, 400) })
 }
 
-/** Escuta os botões da notificação de remédio. "Adiar" é resolvido aqui mesmo. */
-export async function ouvirAcoesRemedio(aoTomar: (remedioId: string, horario: string, acao: 'tomei') => void): Promise<() => void> {
+export type AcaoDose = 'tomei' | 'pular' | 'abrir'
+
+/** Escuta os botões da notificação de remédio. "Mais 30 min" é resolvido aqui mesmo. */
+export async function ouvirAcoesRemedio(aoAgir: (remedioId: string, dia: string, horario: string, acao: AcaoDose) => void): Promise<() => void> {
   if (!nativo()) return () => {}
   const h = await LocalNotifications.addListener('localNotificationActionPerformed', async (a) => {
-    const extra = (a.notification.extra ?? {}) as { remedioId?: string; horario?: string }
+    const extra = (a.notification.extra ?? {}) as { remedioId?: string; horario?: string; dia?: string }
     if (!extra.remedioId || !extra.horario) return
-    if (a.actionId === 'tomei') {
-      aoTomar(extra.remedioId, extra.horario, 'tomei')
-    } else if (a.actionId === 'adiar') {
+    const dia = extra.dia ?? isoDia()
+    if (a.actionId === 'tomei') aoAgir(extra.remedioId, dia, extra.horario, 'tomei')
+    else if (a.actionId === 'pular') aoAgir(extra.remedioId, dia, extra.horario, 'pular')
+    else if (a.actionId === 'adiar') {
       await preparar()
       await LocalNotifications.schedule({
         notifications: [{
           ...a.notification,
-          id: idDe('adiado' + extra.remedioId + Date.now()),
+          id: idAdiado(extra.remedioId, dia, extra.horario),
           channelId: CANAL,
           actionTypeId: TIPO_REMEDIO,
-          title: a.notification.title?.startsWith('⏳') ? a.notification.title : `⏳ ${a.notification.title ?? 'Remédio'}`,
-          extra: { ...extra, adiado: true },
+          ongoing: true,
+          autoCancel: false,
+          title: a.notification.title?.startsWith('⏳') ? a.notification.title : `⏳ ${(a.notification.title ?? 'Remédio').replace(/^💊 /, '')}`,
+          extra: { ...extra, dia, adiado: true },
           schedule: { at: new Date(Date.now() + 30 * 60_000), allowWhileIdle: true },
         }],
       })
+    } else {
+      // Tocou no corpo da notificação: abre o app perguntando o que fazer
+      aoAgir(extra.remedioId, dia, extra.horario, 'abrir')
     }
   })
   return () => { h.remove() }

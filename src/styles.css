@@ -463,3 +463,14 @@ details.caixa.historico { padding: 10px 14px; }
 .chip-compra { flex: 1; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13.5px; background: #e6f6ea; color: #2f8f47; border: 2px solid #2f8f47; border-radius: 10px; padding: 8px; }
 .linha-inline { flex-direction: row !important; align-items: center; gap: 8px !important; }
 .linha-inline input { width: 100px !important; }
+
+/* ===== v4.2 ===== */
+.caixas-extra { font-weight: 900; font-size: 13px; background: var(--tinta); color: var(--amarelo); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.contador { display: flex; align-items: center; gap: 16px; }
+.contador button { width: 48px; height: 48px; border: 3px solid var(--tinta); border-radius: 12px; background: var(--amarelo); font-size: 26px; font-weight: 900; box-shadow: 0 3px 0 var(--tinta); }
+.contador strong { font-size: 30px; min-width: 40px; text-align: center; }
+.total-repor { margin: 0; font-weight: 800; background: #fff3b0; border: 2px dashed var(--tinta); border-radius: 10px; padding: 8px 12px; }
+.btn-pular { background: none; border: 1.5px solid #999; color: #777; border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 800; margin-right: 6px; }
+button.chip-compra { cursor: pointer; }
+.dose-nome { font-size: 20px; margin: 0; text-align: center; }
+.dose-nome small { color: #666; font-size: 14px; }
