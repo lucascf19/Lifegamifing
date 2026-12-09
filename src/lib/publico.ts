@@ -1,7 +1,7 @@
 // Endereço da versão web (para o link público da agenda).
 // No app instalado não existe "endereço", então usamos o site publicado.
 export const SITE = (import.meta.env.VITE_PUBLIC_URL as string | undefined)
-  || (location.protocol.startsWith('http') && !/^(localhost|127\.|192\.168\.)/.test(location.hostname) ? location.origin : 'https://lifegaming-app.vercel.app')
+  || (location.protocol.startsWith('http') && !/^(localhost|127\.|192\.168\.)/.test(location.hostname) ? location.origin : 'https://app-gamificacao.vercel.app')
 
 export const linkAgenda = (token: string) => `${SITE}/#/agenda/${token}`
 
