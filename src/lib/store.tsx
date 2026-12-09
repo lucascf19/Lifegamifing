@@ -1,0 +1,470 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { supabase } from './supabase'
+import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Heroi, Humor, Medida, Missao, MissaoExcecao, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
+import { inicioSemana, isoDia, somaDias } from './dates'
+import { limparNotifDose, limparNotifTarefa, ouvirAcoesItens, ouvirAcoesRemedio, reagendarLembretes } from './notify'
+import { calcularAdiamento, textoData } from './adiar'
+import { cfg } from './game'
+import { pedirAcao } from './ponte'
+import { soltarConfete } from '../components/Confete'
+
+interface Dados {
+  carregando: boolean
+  erro: string | null
+  heroi: Heroi | null
+  missoes: Missao[]
+  compromissos: Compromisso[]
+  conclusoes: Conclusao[]
+  remedios: Remedio[]
+  doses: Dose[]
+  agua: Agua[]
+  xpTotal: number
+  recompensa: Recompensa | null
+  registros: Registro[]
+  tarefas: Tarefa[]
+  humores: Humor[]
+  medidas: Medida[]
+  escudos: string[]
+  agendaLink: AgendaLink | null
+}
+
+export interface PedidoHumor { origem: OrigemHumor; referencia: string | null }
+
+interface Store extends Dados {
+  userId: string
+  /** Tudo que dá pontos (missões, compromissos, doses, água) — base de HP/MP/streak/gráfico. */
+  pontos: Ponto[]
+  salvarRemedio: (r: Partial<Remedio> & { nome: string }) => Promise<void>
+  apagarRemedio: (id: string) => Promise<void>
+  alternarDose: (remedio: string, dia: string, horario: string, forcar?: boolean) => Promise<void>
+  beberAgua: (ml: number) => Promise<void>
+  desfazerAgua: () => Promise<void>
+  salvarConfigAgua: (c: Pick<Heroi, 'meta_agua_ml' | 'agua_lembrete_h' | 'agua_inicio' | 'agua_fim'>, copo?: number) => Promise<void>
+  definirCompra: (remedio: string, data?: string) => Promise<void>
+  pularDose: (remedio: string, dia: string, horario: string) => Promise<void>
+  /** Dose aberta pela notificação (pergunta o que fazer) */
+  doseAberta: { remedioId: string; dia: string; horario: string } | null
+  fecharDose: () => void
+  reporEstoque: (remedio: string, qtd: number) => Promise<void>
+  recarregar: () => Promise<void>
+  criarHeroi: (nome: string, classe: string) => Promise<void>
+  salvarMissao: (m: Partial<Missao> & { titulo: string; tipo: Missao['tipo'] }) => Promise<void>
+  apagarMissao: (id: string) => Promise<void>
+  alternarMissao: (id: string, dia: string) => Promise<void>
+  salvarCompromisso: (c: Partial<Compromisso> & { titulo: string; inicio: string }) => Promise<void>
+  apagarCompromisso: (id: string) => Promise<void>
+  alternarCompromisso: (id: string, dia: string) => Promise<void>
+  salvarRecompensa: (titulo: string, meta: number) => Promise<void>
+  resgatarRecompensa: () => Promise<void>
+  aviso: string | null
+  avisar: (t: string, ms?: number) => void
+  // v3
+  alternarItem: (tipo: 'refeicao' | 'higiene', item: string) => Promise<void>
+  registrarTempo: (tipo: 'movimento' | 'casa' | 'foco', minutos: number) => Promise<void>
+  registrarSono: (inicio: Date, fim: Date) => Promise<void>
+  apagarRegistro: (id: string) => Promise<void>
+  salvarTarefa: (t: Partial<Tarefa> & { titulo: string; prazo: Tarefa['prazo'] }) => Promise<void>
+  apagarTarefa: (id: string) => Promise<void>
+  alternarTarefa: (id: string) => Promise<void>
+  /** Adia conforme Herói › Ajustes (ou abre a tarefa se for "perguntar") */
+  adiarTarefa: (id: string) => Promise<void>
+  /** Rotina: "não vou fazer" só nesse dia */
+  pularRotina: (missao: string, dia: string) => Promise<void>
+  /** Rotina: mudar dia/hora só desta vez */
+  moverRotina: (missao: string, dia: string, novoDia: string, novoHorario: string | null) => Promise<void>
+  /** Rotina: volta ao normal nesse dia */
+  desfazerExcecao: (excecaoId: string) => Promise<void>
+  pedidoHumor: PedidoHumor | null
+  pedirHumor: (origem: OrigemHumor, referencia?: string | null) => void
+  responderHumor: (s: Sentimento | null) => Promise<void>
+  registrarMedidas: (m: { peso: number | null; gordura: number | null; massa_magra: number | null; cintura: number | null }) => Promise<void>
+  salvarHeroi: (c: Partial<Pick<Heroi, 'nome' | 'classe' | 'altura_cm'>>) => Promise<void>
+  salvarConfig: (c: Config) => Promise<void>
+  alternarEscudo: () => Promise<void>
+  criarLinkAgenda: (esconder: boolean) => Promise<void>
+  apagarLinkAgenda: () => Promise<void>
+}
+
+const Ctx = createContext<Store | null>(null)
+
+export function useStore(): Store {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('useStore fora do StoreProvider')
+  return s
+}
+
+function falhou(e: { message: string } | null) {
+  if (e) throw new Error(e.message)
+}
+
+export function StoreProvider({ userId, children }: { userId: string; children: ReactNode }) {
+  const [d, setD] = useState<Dados>({
+    carregando: true, erro: null, heroi: null, missoes: [], compromissos: [],
+    conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, recompensa: null,
+    registros: [], tarefas: [], humores: [], medidas: [], escudos: [], agendaLink: null,
+  })
+  const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
+  const [doseAberta, setDoseAberta] = useState<{ remedioId: string; dia: string; horario: string } | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+
+  const avisar = useCallback((t: string, ms = 2600) => {
+    setAviso(t)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setAviso(null), ms)
+  }, [])
+
+  const recarregar = useCallback(async () => {
+    try {
+      const hoje = new Date()
+      const desde = isoDia(somaDias(hoje, -120))
+      const compDe = somaDias(hoje, -7).toISOString()
+      const compAte = somaDias(hoje, 60).toISOString()
+      const semana = isoDia(inicioSemana(hoje))
+
+      const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
+        supabase.from('heroi').select('*').maybeSingle(),
+        supabase.from('missoes').select('*').eq('arquivada', false).order('created_at'),
+        supabase.from('compromissos').select('*').or(`and(inicio.gte."${compDe}",inicio.lte."${compAte}"),repete.not.is.null`).order('inicio'),
+        supabase.from('conclusoes').select('*').gte('dia', desde).order('dia', { ascending: false }).limit(5000),
+        supabase.rpc('xp_total'),
+        supabase.from('recompensas').select('*').eq('semana', semana).maybeSingle(),
+        supabase.from('remedios').select('*').eq('ativo', true).order('created_at'),
+        supabase.from('doses').select('id,remedio_id,dia,horario,tomado_em,pulada,xp,hp,mp').gte('dia', desde).limit(5000),
+        supabase.from('agua').select('id,dia,ml,xp,hp,created_at').gte('dia', desde).order('created_at').limit(5000),
+      ])
+      const [rg, tf, hm, md, es, lk, ex] = await Promise.all([
+        supabase.from('registros').select('id,dia,tipo,item,minutos,inicio,fim,xp,hp,mp,created_at').gte('dia', desde).order('created_at').limit(5000),
+        supabase.from('tarefas').select('*').order('created_at'),
+        supabase.from('humores').select('id,dia,sentimento,origem,referencia,created_at').gte('dia', desde).order('created_at', { ascending: false }).limit(3000),
+        supabase.from('medidas').select('*').order('dia', { ascending: false }).limit(500),
+        supabase.from('escudos').select('dia').gte('dia', desde),
+        supabase.from('agenda_links').select('token,esconder_titulos').maybeSingle(),
+        supabase.from('missao_excecoes').select('id,missao_id,dia,novo_dia,novo_horario')
+          .or(`dia.gte.${desde},novo_dia.gte.${desde}`).limit(2000),
+      ])
+      for (const x of [h, m, c, cc, xp, r, rm, ds, ag, rg, tf, hm, md, es, lk, ex]) falhou(x.error)
+      const excecoes = (ex.data ?? []) as MissaoExcecao[]
+
+      const novo: Dados = {
+        carregando: false, erro: null,
+        heroi: h.data as Heroi | null,
+        missoes: ((m.data ?? []) as Missao[]).map((mi) => ({ ...mi, excecoes: excecoes.filter((e) => e.missao_id === mi.id) })),
+        compromissos: (c.data ?? []) as Compromisso[],
+        conclusoes: (cc.data ?? []) as Conclusao[],
+        xpTotal: (xp.data as number) ?? 0,
+        recompensa: r.data as Recompensa | null,
+        remedios: (rm.data ?? []) as Remedio[],
+        doses: (ds.data ?? []) as Dose[],
+        agua: (ag.data ?? []) as Agua[],
+        registros: (rg.data ?? []) as Registro[],
+        tarefas: (tf.data ?? []) as Tarefa[],
+        humores: (hm.data ?? []) as Humor[],
+        medidas: (md.data ?? []) as Medida[],
+        escudos: (es.data ?? []).map((e: { dia: string }) => e.dia),
+        agendaLink: lk.data as AgendaLink | null,
+      }
+      setD(novo)
+      reagendarLembretes(novo).catch((e) => console.warn('lembretes', e))
+    } catch (e) {
+      setD((x) => ({ ...x, carregando: false, erro: (e as Error).message }))
+    }
+  }, [])
+
+  useEffect(() => {
+    recarregar()
+    // Recarrega quando o app volta para a frente (virou o dia, etc.)
+    const onVis = () => document.visibilityState === 'visible' && recarregar()
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [recarregar, userId])
+
+  const acao = useCallback(
+    async (fn: () => Promise<void>, ok?: string) => {
+      try {
+        await fn()
+        await recarregar()
+        if (ok) avisar(ok)
+      } catch (e) {
+        avisar('⚠ ' + (e as Error).message)
+        throw e
+      }
+    },
+    [recarregar, avisar],
+  )
+
+  const pontos = useMemo<Ponto[]>(() => [
+    ...d.conclusoes,
+    ...d.doses,
+    ...d.agua.map((a) => ({ dia: a.dia, xp: a.xp, hp: a.hp, mp: 0 })),
+    ...d.registros,
+    ...d.tarefas.filter((t) => t.concluida_em).map((t) => ({ dia: isoDia(new Date(t.concluida_em!)), xp: t.xp, hp: t.hp, mp: t.mp })),
+    ...d.medidas.map((m) => ({ dia: m.dia, xp: m.xp, hp: 0, mp: 0 })),
+  ], [d.conclusoes, d.doses, d.agua, d.registros, d.tarefas, d.medidas])
+
+  const pedirHumor = useCallback((origem: OrigemHumor, referencia: string | null = null) => {
+    setPedidoHumor({ origem, referencia })
+  }, [])
+
+  const alternarDose = useCallback(async (remedio: string, dia: string, horario: string, forcar = false) => {
+    try {
+      const r = await supabase.rpc('alternar_dose', { p_remedio: remedio, p_dia: dia, p_horario: horario, p_forcar: forcar })
+      falhou(r.error)
+      if (r.data) limparNotifDose(remedio, dia, horario)
+      await recarregar()
+      if (r.data) avisar('💊 Dose registrada!')
+    } catch (e) {
+      avisar('⚠ ' + (e as Error).message)
+    }
+  }, [recarregar, avisar])
+
+  const pularDose = useCallback(async (remedio: string, dia: string, horario: string) => {
+    try {
+      falhou((await supabase.rpc('pular_dose', { p_remedio: remedio, p_dia: dia, p_horario: horario })).error)
+      limparNotifDose(remedio, dia, horario)
+      await recarregar()
+      avisar('Ok, dose de hoje marcada como “não vou tomar”.')
+    } catch (e) { avisar('⚠ ' + (e as Error).message) }
+  }, [recarregar, avisar])
+
+  // Botões da notificação de remédio: Tomar agora / Não vou hoje / (tocar) abrir
+  // Botões das notificações de tarefa / compromisso / missão / refeição
+  const dRef = useRef(d)
+  dRef.current = d
+  const itensRef = useRef<{ alternarTarefa?: (id: string) => Promise<void>; adiarTarefa?: (id: string) => Promise<void>; alternarMissao?: (id: string, dia: string) => Promise<void>; alternarCompromisso?: (id: string, dia: string) => Promise<void>; alternarItem?: (t: 'refeicao' | 'higiene', i: string) => Promise<void> }>({})
+  useEffect(() => ouvirAcoesItens((tipo, ref, ac, dia) => {
+    const x = dRef.current, f = itensRef.current
+    if (tipo === 'tarefa') {
+      const t = x.tarefas.find((y) => y.id === ref)
+      if (ac === 'feito') { if (t && !t.concluida_em) f.alternarTarefa?.(ref) }
+      else if (ac === 'adiar') f.adiarTarefa?.(ref)
+      else pedirAcao('tarefa:' + ref)
+    } else if (ac === 'feito') {
+      if (tipo === 'missao' && !x.conclusoes.some((c) => c.missao_id === ref && c.dia === dia)) f.alternarMissao?.(ref, dia)
+      if (tipo === 'compromisso' && !x.conclusoes.some((c) => c.compromisso_id === ref && c.dia === dia)) f.alternarCompromisso?.(ref, dia)
+      if (tipo === 'refeicao' && !x.registros.some((r) => r.dia === isoDia() && r.tipo === 'refeicao' && r.item === ref)) f.alternarItem?.('refeicao', ref)
+    }
+  }), [])
+
+  useEffect(() => {
+    let parar: (() => void) | undefined
+    ouvirAcoesRemedio((remedioId, dia, horario, a) => {
+      if (a === 'tomei') alternarDose(remedioId, dia, horario, true)
+      else if (a === 'pular') pularDose(remedioId, dia, horario)
+      else setDoseAberta({ remedioId, dia, horario })
+    }).then((f) => { parar = f })
+    return () => parar?.()
+  }, [alternarDose, pularDose])
+
+  const store = useMemo<Store>(() => ({
+    ...d,
+    userId,
+    pontos,
+    alternarDose,
+    salvarRemedio: (r) =>
+      acao(async () => {
+        const { id, user_id: _u, created_at: _c, tarefa_compra: _t, ...campos } = r as Remedio
+        const res = id
+          ? await supabase.from('remedios').update(campos).eq('id', id)
+          : await supabase.from('remedios').insert(campos)
+        falhou(res.error)
+      }, r.id ? 'Remédio atualizado!' : 'Remédio cadastrado!'),
+    apagarRemedio: (id) =>
+      acao(async () => falhou((await supabase.from('remedios').update({ ativo: false }).eq('id', id)).error), 'Remédio removido.'),
+    beberAgua: async (ml) => {
+      const meta = d.heroi?.meta_agua_ml ?? 2000
+      const antes = d.agua.filter((a) => a.dia === isoDia()).reduce((s, a) => s + a.ml, 0)
+      await acao(async () => falhou((await supabase.rpc('beber_agua', { p_ml: ml, p_dia: isoDia() })).error),
+        antes < meta && antes + ml >= meta ? '💧 Meta de água batida! +20 XP' : `💧 +${ml} ml`)
+    },
+    desfazerAgua: () =>
+      acao(async () => {
+        const hoje = d.agua.filter((a) => a.dia === isoDia())
+        const ultimo = hoje[hoje.length - 1]
+        if (ultimo) falhou((await supabase.from('agua').delete().eq('id', ultimo.id)).error)
+      }, 'Último copo desfeito.'),
+    salvarConfigAgua: (c, copo) =>
+      acao(async () => {
+        const extra = copo ? { config: { ...(d.heroi?.config ?? {}), copo_ml: copo } } : {}
+        falhou((await supabase.from('heroi').update({ ...c, ...extra }).eq('user_id', userId)).error)
+      }, 'Configuração de água salva!'),
+    definirCompra: (remedio, data) =>
+      acao(async () => falhou((await supabase.rpc('definir_compra', { p_remedio: remedio, p_data: data ?? null })).error), '🛒 Compra marcada na agenda!'),
+    pularDose,
+    doseAberta,
+    fecharDose: () => setDoseAberta(null),
+    reporEstoque: (remedio, qtd) =>
+      acao(async () => falhou((await supabase.rpc('repor_estoque', { p_remedio: remedio, p_qtd: qtd })).error), `📦 +${qtd} no estoque!`),
+    aviso,
+    avisar,
+    recarregar,
+    criarHeroi: (nome, classe) =>
+      acao(async () => falhou((await supabase.from('heroi').insert({ user_id: userId, nome, classe })).error)),
+    salvarMissao: (m) =>
+      acao(async () => {
+        const { id, user_id: _u, created_at: _c, excecoes: _e, ...campos } = m
+        const r = id
+          ? await supabase.from('missoes').update(campos).eq('id', id)
+          : await supabase.from('missoes').insert(campos)
+        falhou(r.error)
+      }, m.id ? 'Missão atualizada!' : 'Nova missão aceita!'),
+    pularRotina: (missao, dia) =>
+      acao(async () => falhou((await supabase.from('missao_excecoes')
+        .upsert({ missao_id: missao, dia, novo_dia: null, novo_horario: null }, { onConflict: 'missao_id,dia' })).error),
+      'Ok, hoje não. A rotina volta normal na próxima vez.'),
+    moverRotina: (missao, dia, novoDia, novoHorario) =>
+      acao(async () => falhou((await supabase.from('missao_excecoes')
+        .upsert({ missao_id: missao, dia, novo_dia: novoDia, novo_horario: novoHorario }, { onConflict: 'missao_id,dia' })).error),
+      `Mudado só desta vez para ${textoData(novoDia, novoHorario)}.`),
+    desfazerExcecao: (id) =>
+      acao(async () => falhou((await supabase.from('missao_excecoes').delete().eq('id', id)).error), 'Voltou ao normal.'),
+    apagarMissao: (id) =>
+      acao(async () => falhou((await supabase.from('missoes').delete().eq('id', id)).error), 'Missão removida.'),
+    alternarMissao: async (id, dia) => {
+      const missao = d.missoes.find((x) => x.id === id)
+      // Otimista: marca na hora, para a tela não "travar".
+      const antes = d.conclusoes
+      const marcada = antes.some((c) => c.missao_id === id && c.dia === dia)
+      if (!marcada) soltarConfete()
+      setD((x) => ({
+        ...x,
+        conclusoes: marcada
+          ? x.conclusoes.filter((c) => !(c.missao_id === id && c.dia === dia))
+          : [{ id: 'tmp', user_id: userId, missao_id: id, compromisso_id: null, dia, xp: 0, hp: 0, mp: 0, created_at: '' }, ...x.conclusoes],
+      }))
+      try {
+        const r = await supabase.rpc('alternar_missao', { p_missao: id, p_dia: dia })
+        falhou(r.error)
+        await recarregar()
+        if (r.data) { avisar('✔ Hábito cumprido!'); pedirHumor('habito', missao?.titulo ?? null) }
+      } catch (e) {
+        setD((x) => ({ ...x, conclusoes: antes }))
+        avisar('⚠ ' + (e as Error).message)
+      }
+    },
+    salvarCompromisso: (c) =>
+      acao(async () => {
+        const { id, user_id: _u, created_at: _c, ...campos } = c
+        const r = id
+          ? await supabase.from('compromissos').update(campos).eq('id', id)
+          : await supabase.from('compromissos').insert(campos)
+        falhou(r.error)
+      }, c.id ? 'Compromisso atualizado!' : 'Compromisso na agenda!'),
+    apagarCompromisso: (id) =>
+      acao(async () => falhou((await supabase.from('compromissos').delete().eq('id', id)).error), 'Compromisso removido.'),
+    alternarCompromisso: async (id, dia) => {
+      if (!d.conclusoes.some((c) => c.compromisso_id === id && c.dia === dia)) soltarConfete()
+      try {
+        const r = await supabase.rpc('alternar_compromisso', { p_compromisso: id, p_dia: dia })
+        falhou(r.error)
+        await recarregar()
+        if (r.data) {
+          avisar('🛡 Compromisso cumprido! +10 XP')
+          pedirHumor('compromisso', d.compromissos.find((c) => c.id === id)?.titulo ?? null)
+        }
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    alternarItem: async (tipo, item) => {
+      try {
+        const r = await supabase.rpc('alternar_item', { p_tipo: tipo, p_item: item, p_dia: isoDia() })
+        falhou(r.error)
+        await recarregar()
+        if (r.data) avisar(tipo === 'refeicao' ? '🍽 Refeição registrada! +8 HP' : '🪥 Feito! +4 HP')
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    registrarTempo: async (tipo, minutos) => {
+      await acao(async () => falhou((await supabase.rpc('registrar_tempo', { p_tipo: tipo, p_minutos: Math.round(minutos), p_dia: isoDia() })).error),
+        `${tipo === 'movimento' ? '🏃' : tipo === 'casa' ? '🧹' : '🎯'} ${Math.round(minutos)} min registrados!`)
+      if (tipo === 'foco') pedirHumor('foco', null)
+    },
+    registrarSono: (inicio, fim) =>
+      acao(async () => falhou((await supabase.rpc('registrar_sono', { p_inicio: inicio.toISOString(), p_fim: fim.toISOString(), p_dia: isoDia(fim) })).error), '🌙 Sono registrado!'),
+    apagarRegistro: (id) =>
+      acao(async () => falhou((await supabase.from('registros').delete().eq('id', id)).error), 'Registro apagado.'),
+    salvarTarefa: (t) =>
+      acao(async () => {
+        const { id, concluida_em: _c, xp: _x, hp: _h, mp: _m, created_at: _ca, anterior: _a, ...campos } = t
+        const r = id
+          ? await supabase.from('tarefas').update(campos).eq('id', id)
+          : await supabase.from('tarefas').insert(campos)
+        falhou(r.error)
+      }, t.id ? 'Tarefa atualizada!' : 'Tarefa anotada!'),
+    apagarTarefa: (id) =>
+      acao(async () => falhou((await supabase.from('tarefas').delete().eq('id', id)).error), 'Tarefa removida.'),
+    alternarTarefa: async (id) => {
+      const t = d.tarefas.find((x) => x.id === id)
+      if (t && !t.concluida_em) soltarConfete(t.prazo === 'longo')
+      try {
+        const r = await supabase.rpc('alternar_tarefa', { p_tarefa: id })
+        falhou(r.error)
+        if (r.data) limparNotifTarefa(id)
+        await recarregar()
+        if (r.data) {
+          avisar(t?.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : t?.repete ? '✔ Concluída! A próxima já está marcada 🔁' : '✔ Tarefa concluída!')
+          pedirHumor('tarefa', t?.titulo ?? null)
+        }
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    adiarTarefa: async (id) => {
+      const t = d.tarefas.find((x) => x.id === id)
+      if (!t) return
+      const nova = calcularAdiamento(cfg(d.heroi?.config).adiar_para, t, d.compromissos, d.tarefas)
+      if (!nova) { pedirAcao('tarefa:' + id); return }
+      try {
+        falhou((await supabase.from('tarefas').update({ data_limite: nova.data, hora: nova.hora }).eq('id', id)).error)
+        limparNotifTarefa(id)
+        await recarregar()
+        avisar(`⏭ “${t.titulo}” adiada para ${textoData(nova.data, nova.hora)}`, 4000)
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    pedidoHumor,
+    pedirHumor,
+    responderHumor: async (sent) => {
+      const p = pedidoHumor
+      setPedidoHumor(null)
+      if (p?.origem === 'diario') localStorage.setItem('humor-diario', isoDia())
+      if (!sent || !p) return
+      await acao(async () => falhou((await supabase.from('humores').insert({ dia: isoDia(), sentimento: sent, origem: p.origem, referencia: p.referencia })).error), 'Humor anotado. Obrigado por contar!')
+    },
+    registrarMedidas: async (m) => {
+      try {
+        const r = await supabase.rpc('registrar_medidas', { p_dia: isoDia(), p_peso: m.peso, p_gordura: m.gordura, p_massa: m.massa_magra, p_cintura: m.cintura })
+        falhou(r.error)
+        await recarregar()
+        avisar(r.data ? '📏 Missão semanal cumprida! +30 XP' : '📏 Medidas salvas!')
+      } catch (e) { avisar('⚠ ' + (e as Error).message); throw e }
+    },
+    salvarHeroi: (c) =>
+      acao(async () => falhou((await supabase.from('heroi').update(c).eq('user_id', userId)).error), 'Herói atualizado!'),
+    salvarConfig: (c) =>
+      acao(async () => falhou((await supabase.from('heroi').update({ config: c }).eq('user_id', userId)).error), 'Configuração salva!'),
+    alternarEscudo: async () => {
+      const hoje = isoDia()
+      const tem = d.escudos.includes(hoje)
+      await acao(async () => falhou((tem
+        ? await supabase.from('escudos').delete().eq('dia', hoje)
+        : await supabase.from('escudos').insert({ dia: hoje })).error),
+        tem ? 'Modo Recuperação desligado.' : '🛡 Modo Recuperação: hoje sem cobrança. Sua sequência está protegida.')
+    },
+    criarLinkAgenda: (esconder) =>
+      acao(async () => {
+        if (d.agendaLink) falhou((await supabase.from('agenda_links').update({ esconder_titulos: esconder }).eq('token', d.agendaLink.token)).error)
+        else falhou((await supabase.from('agenda_links').insert({ esconder_titulos: esconder })).error)
+      }, 'Link da agenda pronto!'),
+    apagarLinkAgenda: () =>
+      acao(async () => falhou((await supabase.from('agenda_links').delete().eq('user_id', userId)).error), 'Link desativado. Quem tinha o link não vê mais nada.'),
+    salvarRecompensa: (titulo, meta) =>
+      acao(async () => {
+        const semana = isoDia(inicioSemana())
+        falhou((await supabase.from('recompensas').upsert({ semana, titulo, meta_xp: meta }, { onConflict: 'user_id,semana' })).error)
+      }, 'Recompensa da semana definida!'),
+    resgatarRecompensa: () =>
+      acao(async () => {
+        if (!d.recompensa) return
+        falhou((await supabase.from('recompensas').update({ resgatada_em: new Date().toISOString() }).eq('id', d.recompensa.id)).error)
+      }, '🎁 Recompensa resgatada! Aproveite.'),
+  }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pularDose, doseAberta, pedidoHumor, pedirHumor])
+  itensRef.current = store
+
+  return <Ctx.Provider value={store}>{children}</Ctx.Provider>
+}

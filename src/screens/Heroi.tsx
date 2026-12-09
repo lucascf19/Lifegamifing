@@ -1,0 +1,369 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useStore } from '../lib/store'
+import { supabase } from '../lib/supabase'
+import { CLASSES, ROTINAS, cfg, contagemHumor, cristais, nivelDe, sentimento, sequencia } from '../lib/game'
+import { px, DIAS_CURTOS, inicioSemana, isoDia, somaDias, deIsoDia, dataBonita, hora } from '../lib/dates'
+import { permissaoAtual, pedirPermissao } from '../lib/notify'
+import type { Config, RotinaFixa } from '../lib/types'
+import { Barra, Caixa, Modal, Vazio } from '../components/ui'
+import { Sprite } from '../components/Sprite'
+import { diaCompleto } from './Rotinas'
+import { ConfigAgua, GerenciarRemedios } from './Alquimia'
+import { OPCOES_ADIAR, type ModoAdiar } from '../lib/adiar'
+
+export function useCristais() {
+  const s = useStore()
+  return useMemo(() => {
+    if (!s.heroi) return 0
+    const dias = new Set(s.pontos.map((p) => p.dia))
+    const completos = [...dias].filter((d) => diaCompleto(s, d))
+    return cristais(completos, s.heroi.classe, dias)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.heroi, s.pontos, s.agua, s.registros, s.remedios, s.doses])
+}
+
+const ORIGEM: Record<string, string> = { diario: 'do dia', tarefa: 'após tarefa', habito: 'após hábito', compromisso: 'após compromisso', foco: 'após foco' }
+
+export function Heroi() {
+  const { heroi, pontos, xpTotal, escudos, humores, medidas, recompensa, salvarRecompensa, resgatarRecompensa, recarregar, avisar, alternarEscudo, pedirHumor } = useStore()
+  const [perm, setPerm] = useState<string>('…')
+  const [editRec, setEditRec] = useState(false)
+  const [recTitulo, setRecTitulo] = useState('')
+  const [recMeta, setRecMeta] = useState(300)
+  const [editHeroi, setEditHeroi] = useState(false)
+  const [medir, setMedir] = useState(false)
+  const [rotinas, setRotinas] = useState(false)
+  const [aguaCfg, setAguaCfg] = useState(false)
+  const [adiarCfg, setAdiarCfg] = useState(false)
+  const [periodo, setPeriodo] = useState(30)
+  const nCristais = useCristais()
+
+  useEffect(() => { permissaoAtual().then(setPerm) }, [])
+  if (!heroi) return null
+
+  const lv = nivelDe(xpTotal)
+  const classe = CLASSES.find((c) => c.id === heroi.classe)
+  const semana = isoDia(inicioSemana())
+  const xpSemana = pontos.filter((c) => c.dia >= semana).reduce((s, c) => s + c.xp, 0)
+  const hoje = isoDia()
+
+  const dias = Array.from({ length: 7 }, (_, i) => somaDias(new Date(), i - 6))
+  const porDia = dias.map((d) => pontos.filter((c) => c.dia === isoDia(d)).reduce((s, c) => s + c.xp, 0))
+  const maxDia = Math.max(50, ...porDia)
+
+  const contagem = contagemHumor(humores, isoDia(somaDias(new Date(), -periodo + 1)))
+  const totalHumor = contagem.reduce((s, c) => s + c.n, 0)
+  const maxHumor = Math.max(1, ...contagem.map((c) => c.n))
+
+  const ultima = medidas[0]
+  const valor = (k: 'peso' | 'gordura' | 'massa_magra' | 'cintura') => medidas.find((m) => m[k] != null)?.[k] ?? null
+  const peso = valor('peso')
+  const imc = peso && heroi.altura_cm ? peso / (heroi.altura_cm / 100) ** 2 : null
+  const missaoMedidas = medidas.some((m) => m.dia >= semana)
+
+  async function ativarLembretes() {
+    const ok = await pedirPermissao()
+    setPerm(ok ? 'granted' : 'denied')
+    if (ok) { await recarregar(); avisar('🔔 Lembretes ativados!') }
+  }
+
+  return (
+    <div className="tela">
+      <header className="topo"><h1>HEROI</h1></header>
+
+      <Caixa className="cartao-heroi">
+        <Sprite classe={heroi.classe} tamanho={104} pulando />
+        <div style={{ flex: 1 }}>
+          <p className="nome-grande">{px(heroi.nome)}</p>
+          <p className="sub-claro">{classe?.nome ?? heroi.classe} · Nível {lv.nivel}</p>
+          <Barra rotulo="XP" valor={lv.xpNoNivel} max={lv.xpNecessario} tipo="xp" />
+          <small className="sub-claro">{classe?.desc}</small>
+          <button className="btn btn-link" onClick={() => setEditHeroi(true)}>Editar nome / classe</button>
+        </div>
+      </Caixa>
+
+      <div className="numeros n4">
+        <div className="numero"><strong>{xpTotal}</strong><small>XP total</small></div>
+        <div className="numero"><strong>{sequencia(pontos, new Date(), escudos)}</strong><small>dias seguidos</small></div>
+        <div className="numero"><strong>💎{nCristais}</strong><small>cristais</small></div>
+        <div className="numero"><strong>{xpSemana}</strong><small>XP semana</small></div>
+      </div>
+      <p className="sub nota">💎 1 cristal por dia completo: meta de água + remédios em dia + 4 rotinas cumpridas.</p>
+
+      <GerenciarRemedios titulo="💊 REMÉDIOS" />
+
+      <Caixa titulo="HUMOR">
+        <div className="segmentos">
+          {[7, 30, 90].map((p) => <button key={p} className={periodo === p ? 'on' : ''} onClick={() => setPeriodo(p)}>{p} dias</button>)}
+        </div>
+        {totalHumor === 0 ? <Vazio>Nenhum registro nesse período.</Vazio> : (
+          <>
+            <p className="sub-claro" style={{ margin: '10px 0 6px' }}>O que você mais sentiu: <b>{contagem[0].emoji} {contagem[0].nome}</b> ({Math.round((contagem[0].n / totalHumor) * 100)}%)</p>
+            <ul className="humor-grafico">
+              {contagem.filter((c) => c.n > 0).map((c) => (
+                <li key={c.id}>
+                  <span className="hg-nome">{c.emoji} {c.nome}</span>
+                  <span className="hg-trilho"><span style={{ width: `${(c.n / maxHumor) * 100}%`, background: c.cor }} /></span>
+                  <span className="hg-n">{c.n}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <div className="faixa-humor" aria-label="Humor dos últimos 14 dias">
+          {Array.from({ length: 14 }, (_, i) => isoDia(somaDias(new Date(), i - 13))).map((d) => {
+            const h = humores.filter((x) => x.dia === d)
+            const top = h.length ? contagemHumor(h, d)[0] : null
+            return <span key={d} title={d}><b>{top ? top.emoji : '·'}</b><small>{DIAS_CURTOS[deIsoDia(d).getDay()]}</small></span>
+          })}
+        </div>
+        <button className="btn" onClick={() => pedirHumor('diario')}>+ Registrar humor agora</button>
+        {humores.length > 0 && (
+          <details className="historico">
+            <summary>Histórico</summary>
+            <ul className="lista">
+              {humores.slice(0, 40).map((h) => (
+                <li key={h.id} className="item">
+                  <span>{sentimento(h.sentimento).emoji}</span>
+                  <span className="item-titulo">{sentimento(h.sentimento).nome}<small> · {dataBonita(deIsoDia(h.dia))} {hora(h.created_at)} · {ORIGEM[h.origem]}{h.referencia ? `: ${h.referencia}` : ''}</small></span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </Caixa>
+
+      <Caixa titulo="CORPO">
+        <div className={`missao-semanal ${missaoMedidas ? 'feita' : ''}`}>
+          {missaoMedidas ? '✔ Missão semanal cumprida: medidas registradas.' : '📏 Missão semanal: registrar suas medidas (+30 XP).'}
+        </div>
+        <div className="medidas">
+          <div><small>Altura</small><b>{heroi.altura_cm ? `${heroi.altura_cm} cm` : '—'}</b></div>
+          <div><small>Peso</small><b>{peso != null ? `${num(peso)} kg` : '—'}</b></div>
+          <div><small>IMC</small><b>{imc ? num(imc) : '—'}</b></div>
+          <div><small>Gordura</small><b>{valor('gordura') != null ? `${num(valor('gordura')!)}%` : '—'}</b></div>
+          <div><small>Massa magra</small><b>{valor('massa_magra') != null ? `${num(valor('massa_magra')!)} kg` : '—'}</b></div>
+          <div><small>Cintura</small><b>{valor('cintura') != null ? `${num(valor('cintura')!)} cm` : '—'}</b></div>
+        </div>
+        {ultima && <p className="sub-claro">Última medição: {dataBonita(deIsoDia(ultima.dia))}</p>}
+        <button className="btn btn-principal" onClick={() => setMedir(true)}>📏 REGISTRAR MEDIDAS</button>
+        {medidas.length > 1 && (
+          <details className="historico">
+            <summary>Histórico</summary>
+            <table className="tabela">
+              <thead><tr><th>Dia</th><th>Peso</th><th>Gord.</th><th>Magra</th><th>Cint.</th></tr></thead>
+              <tbody>
+                {medidas.slice(0, 20).map((m) => (
+                  <tr key={m.id}><td>{m.dia.slice(8, 10)}/{m.dia.slice(5, 7)}</td><td>{m.peso ?? '—'}</td><td>{m.gordura ?? '—'}</td><td>{m.massa_magra ?? '—'}</td><td>{m.cintura ?? '—'}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
+      </Caixa>
+
+      <Caixa titulo="ÚLTIMOS 7 DIAS (XP)">
+        <div className="grafico">
+          {dias.map((d, i) => (
+            <div key={i} className="coluna">
+              <small>{porDia[i] || ''}</small>
+              <div className="coluna-barra" style={{ height: `${(porDia[i] / maxDia) * 80}%` }} />
+              <small>{DIAS_CURTOS[d.getDay()]}</small>
+            </div>
+          ))}
+        </div>
+      </Caixa>
+
+      <Caixa titulo="RECOMPENSA DA SEMANA">
+        {recompensa ? (
+          <>
+            <p className="recompensa-titulo">🎁 {recompensa.titulo}</p>
+            <Barra rotulo="XP" valor={Math.min(xpSemana, recompensa.meta_xp)} max={recompensa.meta_xp} tipo="xp" />
+            {recompensa.resgatada_em ? (
+              <p className="sub-claro">Resgatada! ✔ Defina outra na próxima semana.</p>
+            ) : xpSemana >= recompensa.meta_xp ? (
+              <button className="btn btn-principal" onClick={resgatarRecompensa}>🎁 RESGATAR</button>
+            ) : (
+              <p className="sub-claro">Faltam {recompensa.meta_xp - xpSemana} XP.</p>
+            )}
+            {!recompensa.resgatada_em && (
+              <button className="btn btn-link" onClick={() => { setRecTitulo(recompensa.titulo); setRecMeta(recompensa.meta_xp); setEditRec(true) }}>Editar</button>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="sub-claro">Escolha algo que você realmente quer (um lanche, um jogo, um passeio) e uma meta de XP para esta semana.</p>
+            <button className="btn btn-principal" onClick={() => { setRecTitulo(''); setRecMeta(300); setEditRec(true) }}>Definir recompensa</button>
+          </>
+        )}
+      </Caixa>
+
+      <Caixa titulo="AJUSTES">
+        <button className="btn" onClick={() => setAguaCfg(true)}>💧 Água: copo padrão ({cfg(heroi?.config).copo_ml} ml), meta e lembretes</button>
+        <button className="btn" onClick={() => setRotinas(true)}>⚙ Rotinas fixas, refeições e sono</button>
+        <button className="btn" onClick={() => setAdiarCfg(true)}>⏭ Adiar tarefa (notificação): {OPCOES_ADIAR.find((o) => o.id === cfg(heroi?.config).adiar_para)?.nome}</button>
+        <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
+        <small className="sub-claro">Modo Recuperação: um dia sem cobrança. A sequência não quebra.</small>
+        {perm === 'web' ? (
+          <p className="sub-claro">Os lembretes funcionam no app instalado no celular.</p>
+        ) : perm === 'granted' ? (
+          <p className="sub-claro">🔔 Lembretes ativados.</p>
+        ) : (
+          <>
+            <p className="sub-claro">{perm === 'denied' ? 'Notificações bloqueadas. Libere em Configurações › Apps › LifeGaming › Notificações.' : 'Ative para ser avisado de remédios, refeições, água e compromissos.'}</p>
+            <button className="btn btn-principal" onClick={ativarLembretes}>🔔 Ativar lembretes</button>
+          </>
+        )}
+      </Caixa>
+
+      <button className="btn btn-perigo" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
+      <p className="versao">LifeGaming v4.2</p>
+
+      <Modal aberto={editRec} aoFechar={() => setEditRec(false)} titulo="RECOMPENSA DA SEMANA">
+        <div className="form">
+          <label>Recompensa<input autoFocus maxLength={120} value={recTitulo} onChange={(e) => setRecTitulo(e.target.value)} placeholder="Ex.: Pizza no sábado" /></label>
+          <label>
+            Meta de XP na semana
+            <select value={recMeta} onChange={(e) => setRecMeta(Number(e.target.value))}>
+              {[100, 200, 300, 400, 500, 750, 1000].map((n) => <option key={n} value={n}>{n} XP</option>)}
+            </select>
+          </label>
+          <button className="btn btn-principal" disabled={!recTitulo.trim()} onClick={async () => { await salvarRecompensa(recTitulo.trim(), recMeta); setEditRec(false) }}>▶ SALVAR</button>
+        </div>
+      </Modal>
+      {editHeroi && <EditarHeroi aoFechar={() => setEditHeroi(false)} />}
+      {medir && <MedidasForm aoFechar={() => setMedir(false)} />}
+      {rotinas && <ConfigRotinas aoFechar={() => setRotinas(false)} />}
+      {aguaCfg && <ConfigAgua aoFechar={() => setAguaCfg(false)} />}
+      {adiarCfg && <ConfigAdiar aoFechar={() => setAdiarCfg(false)} />}
+    </div>
+  )
+}
+
+const num = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+
+function EditarHeroi({ aoFechar }: { aoFechar: () => void }) {
+  const { heroi, salvarHeroi } = useStore()
+  const [nome, setNome] = useState(heroi?.nome ?? '')
+  const [classe, setClasse] = useState(heroi?.classe ?? 'arquiteto')
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="EDITAR HERÓI">
+      <div className="form">
+        <label>Nome<input maxLength={24} value={nome} onChange={(e) => setNome(e.target.value)} /></label>
+        <div className="classes">
+          {CLASSES.map((c) => (
+            <button key={c.id} className={`classe ${classe === c.id ? 'escolhida' : ''}`} onClick={() => setClasse(c.id)}>
+              <Sprite classe={c.id} tamanho={56} pulando={classe === c.id} />
+              <strong>{c.nome}</strong>
+              <small>{c.desc}</small>
+            </button>
+          ))}
+        </div>
+        <button className="btn btn-principal" disabled={!nome.trim()} onClick={async () => { await salvarHeroi({ nome: nome.trim(), classe }); aoFechar() }}>▶ SALVAR</button>
+      </div>
+    </Modal>
+  )
+}
+
+function MedidasForm({ aoFechar }: { aoFechar: () => void }) {
+  const { heroi, salvarHeroi, registrarMedidas } = useStore()
+  const [altura, setAltura] = useState(heroi?.altura_cm ? String(heroi.altura_cm) : '')
+  const [v, setV] = useState({ peso: '', gordura: '', massa_magra: '', cintura: '' })
+  const n = (s: string) => (s.trim() ? Number(s.replace(',', '.')) : null)
+  const algum = Object.values(v).some((x) => x.trim())
+
+  async function salvar() {
+    const alt = n(altura)
+    if (alt && alt !== heroi?.altura_cm) await salvarHeroi({ altura_cm: Math.round(alt) })
+    if (algum) await registrarMedidas({ peso: n(v.peso), gordura: n(v.gordura), massa_magra: n(v.massa_magra), cintura: n(v.cintura) })
+    aoFechar()
+  }
+
+  const campo = (k: keyof typeof v, rotulo: string, unid: string) => (
+    <label>{rotulo} ({unid})<input inputMode="decimal" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} /></label>
+  )
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="MEDIDAS DE HOJE">
+      <div className="form">
+        <label>Altura (cm)<input inputMode="numeric" value={altura} onChange={(e) => setAltura(e.target.value)} /></label>
+        <div className="linha">{campo('peso', 'Peso', 'kg')}{campo('cintura', 'Cintura', 'cm')}</div>
+        <div className="linha">{campo('gordura', 'Gordura', '%')}{campo('massa_magra', 'Massa magra', 'kg')}</div>
+        <small className="sub-claro">Preencha só o que você souber. Gordura e massa magra vêm de balança de bioimpedância.</small>
+        <button className="btn btn-principal" disabled={!algum && !altura} onClick={salvar}>▶ SALVAR</button>
+      </div>
+    </Modal>
+  )
+}
+
+function ConfigRotinas({ aoFechar }: { aoFechar: () => void }) {
+  const { heroi, salvarConfig } = useStore()
+  const c = cfg(heroi?.config)
+  const [desl, setDesl] = useState<RotinaFixa[]>(c.desligadas)
+  const [ref, setRef] = useState(c.refeicoes)
+  const [lembRef, setLembRef] = useState(c.lembrar_refeicoes)
+  const [dormir, setDormir] = useState(c.dormir)
+  const [lembDormir, setLembDormir] = useState(c.lembrar_dormir)
+  const [sonoH, setSonoH] = useState(c.meta_sono_h)
+  const [foco, setFoco] = useState(c.meta_foco_min)
+
+  const salvar = async () => {
+    const novo: Config = { ...(heroi?.config ?? {}), desligadas: desl, refeicoes: ref, lembrar_refeicoes: lembRef, dormir, lembrar_dormir: lembDormir, meta_sono_h: sonoH, meta_foco_min: foco }
+    await salvarConfig(novo)
+    aoFechar()
+  }
+
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="ROTINAS FIXAS">
+      <div className="form">
+        <div className="campo">
+          <span>Quais aparecem na tela inicial</span>
+          <div className="liga-desliga">
+            {ROTINAS.map((r) => {
+              const on = !desl.includes(r.id)
+              return <button key={r.id} className={on ? 'on' : ''} onClick={() => setDesl(on ? [...desl, r.id] : desl.filter((x) => x !== r.id))}>{r.icone} {r.nome}</button>
+            })}
+          </div>
+        </div>
+        <div className="campo">
+          <span>Horário das refeições</span>
+          <div className="linha">
+            <label>Café<input type="time" value={ref.cafe} onChange={(e) => setRef({ ...ref, cafe: e.target.value })} /></label>
+            <label>Almoço<input type="time" value={ref.almoco} onChange={(e) => setRef({ ...ref, almoco: e.target.value })} /></label>
+            <label>Jantar<input type="time" value={ref.jantar} onChange={(e) => setRef({ ...ref, jantar: e.target.value })} /></label>
+          </div>
+          <label className="check-linha"><input type="checkbox" checked={lembRef} onChange={(e) => setLembRef(e.target.checked)} /> Lembrar na hora das refeições</label>
+        </div>
+        <div className="campo">
+          <span>Sono</span>
+          <div className="linha">
+            <label>Hora de dormir<input type="time" value={dormir} onChange={(e) => setDormir(e.target.value)} /></label>
+            <label>Meta (horas)<select value={sonoH} onChange={(e) => setSonoH(Number(e.target.value))}>{[6, 7, 8, 9].map((h) => <option key={h} value={h}>{h}h</option>)}</select></label>
+          </div>
+          <label className="check-linha"><input type="checkbox" checked={lembDormir} onChange={(e) => setLembDormir(e.target.checked)} /> Avisar 30 min antes de dormir</label>
+        </div>
+        <label>Meta de foco por dia<select value={foco} onChange={(e) => setFoco(Number(e.target.value))}>{[25, 50, 75, 100, 150].map((m) => <option key={m} value={m}>{m} min ({m / 25} pomodoro{m > 25 ? 's' : ''})</option>)}</select></label>
+        <small className="sub-claro">Meta de água: toque em Água na tela inicial › ⚙ Meta e lembretes.</small>
+        <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
+      </div>
+    </Modal>
+  )
+}
+
+function ConfigAdiar({ aoFechar }: { aoFechar: () => void }) {
+  const { heroi, salvarConfig } = useStore()
+  const [modo, setModo] = useState<ModoAdiar>(cfg(heroi?.config).adiar_para)
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="ADIAR TAREFA">
+      <div className="form">
+        <small>Quando a notificação de uma tarefa aparecer e você tocar em “⏭ Adiar”, ela vai para:</small>
+        <div className="opcoes-adiar">
+          {OPCOES_ADIAR.map((o) => (
+            <button key={o.id} type="button" className={`pilula ${modo === o.id ? 'on' : ''}`} onClick={() => setModo(o.id)}>{o.nome}</button>
+          ))}
+        </div>
+        <small>O horário da tarefa é mantido (menos em “1 hora”). “Dia livre” = primeiro dia sem compromissos nem tarefas na agenda.</small>
+        <button className="btn btn-principal" onClick={async () => { await salvarConfig({ ...(heroi?.config ?? {}), adiar_para: modo }); aoFechar() }}>▶ SALVAR</button>
+      </div>
+    </Modal>
+  )
+}

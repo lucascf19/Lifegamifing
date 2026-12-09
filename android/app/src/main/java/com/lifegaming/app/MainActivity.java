@@ -1,14 +1,14 @@
 package com.lifegaming.app;
 
 import android.os.Bundle;
-import android.webkit.WebView;
+
 import com.getcapacitor.BridgeActivity;
+import com.lifegaming.app.widget.PontePlugin;
 
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(PontePlugin.class);
         super.onCreate(savedInstanceState);
-        // ESTA LINHA LIBERA O CHROME INSPECT
-        WebView.setWebContentsDebuggingEnabled(true);
     }
 }

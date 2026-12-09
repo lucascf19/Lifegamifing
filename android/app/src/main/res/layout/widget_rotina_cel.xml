@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/cel_fundo" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+  android:layout_marginStart="3dp" android:layout_marginEnd="3dp"
+  android:orientation="vertical" android:gravity="center" android:background="@drawable/widget_cel" android:padding="5dp">
+  <TextView android:id="@+id/cel_icone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="22sp"/>
+  <TextView android:id="@+id/cel_texto" android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:textColor="#FFFFFF" android:textSize="10.5sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+  <ProgressBar android:id="@+id/cel_barra" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp"
+    android:layout_marginTop="3dp" android:progressDrawable="@drawable/widget_barra" android:max="100"/>
+  <TextView android:id="@+id/cel_botao" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+    android:background="@drawable/widget_botao" android:paddingStart="9dp" android:paddingEnd="9dp" android:paddingTop="1dp" android:paddingBottom="1dp"
+    android:textColor="#1A1A1A" android:textStyle="bold" android:textSize="11sp" android:maxLines="1"/>
+</LinearLayout>
