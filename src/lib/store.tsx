@@ -57,7 +57,10 @@ interface Store extends Dados {
   salvarMissao: (m: Partial<Missao> & { titulo: string; tipo: Missao['tipo'] }) => Promise<void>
   apagarMissao: (id: string) => Promise<void>
   alternarMissao: (id: string, dia: string) => Promise<void>
-  salvarCompromisso: (c: Partial<Compromisso> & { titulo: string; inicio: string }) => Promise<void>
+  /** `paraParceiro`: evento novo que já nasce no nome do parceiro ("amor, anota pra mim"). */
+  salvarCompromisso: (c: Partial<Compromisso> & { titulo: string; inicio: string }, paraParceiro?: boolean) => Promise<void>
+  /** Agenda do casal: passa o evento para o outro (meu → dele; dele → meu). */
+  transferirEvento: (id: string) => Promise<void>
   apagarCompromisso: (id: string) => Promise<void>
   alternarCompromisso: (id: string, dia: string) => Promise<void>
   salvarEtiqueta: (e: Partial<Etiqueta> & { nome: string }) => Promise<void>
@@ -367,14 +370,19 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         avisar('⚠ ' + (e as Error).message)
       }
     },
-    salvarCompromisso: (c) =>
+    salvarCompromisso: (c, paraParceiro = false) =>
       acao(async () => {
         const { id, user_id: _u, created_at: _c, ...campos } = c
-        const r = id
-          ? await supabase.from('compromissos').update(campos).eq('id', id)
-          : await supabase.from('compromissos').insert(campos)
+        if (id) { falhou((await supabase.from('compromissos').update(campos).eq('id', id)).error); return }
+        const r = await supabase.from('compromissos').insert(campos).select('id').single()
         falhou(r.error)
-      }, c.id ? 'Compromisso atualizado!' : 'Compromisso na agenda!'),
+        if (paraParceiro) falhou((await supabase.rpc('transferir_evento', { p_compromisso: (r.data as { id: string }).id })).error)
+      }, c.id ? 'Evento atualizado!' : paraParceiro ? `Evento anotado para ${d.parceria?.outro_nome ?? 'o parceiro'}!` : 'Evento na agenda!'),
+    transferirEvento: (id) =>
+      acao(async () => {
+        const r = await supabase.rpc('transferir_evento', { p_compromisso: id })
+        falhou(r.error)
+      }, 'Evento passado de nome! ↔'),
     salvarEtiqueta: ({ id, nome, cor, ordem }) =>
       acao(async () => {
         const campos = { nome: nome.trim(), ...(cor ? { cor } : {}), ...(ordem !== undefined ? { ordem } : {}) }
