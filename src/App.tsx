@@ -15,6 +15,8 @@ import { Confete } from './components/Confete'
 import { DoseModal } from './components/DoseModal'
 import { BarraTimer, TimerProvider, useTimer } from './components/Timer'
 import { PonteWidget } from './components/PonteWidget'
+import { Pendencias } from './components/Pendencias'
+import { FeitoAntes } from './components/FeitoAntes'
 import { consumirAcao, ouvirAcoesWidget, ouvirTodas } from './lib/ponte'
 import { META_CASA, META_MOVIMENTO, POMODORO } from './lib/game'
 import { tokenDaUrl } from './lib/publico'
@@ -90,10 +92,12 @@ function Jogo() {
         {aba === 'tarefas' && <Tarefas />}
         {aba === 'heroi' && <Heroi />}
       </main>
+      <Pendencias />
       <HumorModal />
       <DoseModal />
       <Confete />
       <PonteWidget />
+      <FeitoAntes />
       {aviso && <div className="aviso" role="status">{aviso}</div>}
       <Nav aba={aba} mudar={(a) => { setAba(a); window.scrollTo(0, 0) }} />
     </div>

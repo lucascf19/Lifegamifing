@@ -584,3 +584,27 @@ button.chip-compra { cursor: pointer; }
 .chip-mais { font-size: 10px; color: #aaa; text-align: center; font-weight: 800; }
 .titulo-dia { color: #ffd400; font-size: 15px; margin: 0 2px 8px; }
 .topo .modo-cal { position: absolute; right: 0; top: 42px; margin: 0; }
+
+/* ===== Fiz antes (só em atrasados) ===== */
+.feito-antes {
+  position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 8px); z-index: 61;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--tinta); color: #fff;
+  border: 3px solid var(--amarelo); border-radius: 10px; padding: 8px 10px; font-weight: 700; animation: sobe .15s steps(3);
+  max-width: 520px; margin: 0 auto;
+}
+.feito-antes span { flex: 1 1 140px; }
+.feito-antes .btn { flex: 1; padding: 6px 10px; font-size: 13px; color: #1a1a1a; }
+.feito-antes .btn-x { color: #fff; background: transparent; border-color: #fff; }
+.modal .titulo-dia { color: #1a1a1a; }
+
+/* ===== Pendências do dia anterior ===== */
+.pend-lista { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
+.pend-lista li { border: 2px solid #222; border-radius: 10px; padding: 8px 10px; background: #fff; display: flex; flex-direction: column; gap: 6px; color: #1a1a1a; }
+.pend-lista small { display: block; color: #b03a2e; font-weight: 700; }
+.pend-acoes { display: flex; gap: 6px; }
+.pend-acoes .btn { flex: 1; padding: 6px 8px; }
+.pend-rapido { display: flex; gap: 6px; margin: 8px 0; }
+.pend-rapido .btn { flex: 1; padding: 6px 8px; }
+.pend-dia { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 4px; }
+.pend-dia li { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.pend-dia i { width: 6px; height: 16px; border-radius: 2px; flex: none; }

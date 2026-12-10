@@ -4,7 +4,7 @@ import type { Agua, Compromisso, Conclusao, Config, Dose, Missao, MissaoRegra, R
 import { horarioNoDia, rotinaDoDia } from './game'
 import { deIsoDia, isoDia, somaDias } from './dates'
 import {
-  alertas, avaliar, estadoDe, resumoDoDia, saldoEscudos, simularDia, REGRA_PADRAO,
+  alertas, avaliar, estadoDe, limiteDe, resumoDoDia, saldoEscudos, simularDia, REGRA_PADRAO,
   type GanhoPronto, type NivelAjuda, type Ocorrencia, type Regra,
 } from './motor'
 
@@ -36,6 +36,21 @@ export function regraNoDia(m: Missao, dia: string): Regra {
 }
 
 const quando = (feito: string | null | undefined, marcado: string) => new Date(feito ?? marcado)
+
+/** Momento em que a tarefa passa a contar como atrasada (null = sem data, nunca atrasa). */
+export function limiteTarefa(t: Tarefa): Date | null {
+  if (!t.data_limite) return null
+  return limiteDe(t.data_limite, { alvo: t.energia, peso: t.peso ?? 2, horario: t.hora, tolerancia_min: t.tolerancia_min ?? 60 })
+}
+/** Momento em que a rotina daquele dia passa a contar como atrasada. */
+export const limiteMissao = (m: Missao, dia: string): Date => limiteDe(dia, regraNoDia(m, dia))
+/** Sugestão para "fiz antes": o horário marcado (ou meio-dia do dia), nunca no futuro. */
+export function sugestaoFeito(dia: string, horario: string | null | undefined): Date {
+  const [y, mo, d] = dia.split('-').map(Number)
+  const [h, mi] = (horario ?? '12:00').split(':').map(Number)
+  const x = new Date(y, mo - 1, d, h, mi || 0)
+  return x > new Date() ? new Date() : x
+}
 
 /** Todas as ocorrências (rotinas por dia + tarefas com data) entre `de` e `ate`. */
 export function ocorrencias(d: DadosMotor, de: string, ate: string): Ocorrencia[] {
