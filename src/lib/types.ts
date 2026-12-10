@@ -71,6 +71,8 @@ export interface Tarefa {
   tolerancia_min: number
   /** v5: quando foi feita, se diferente de concluida_em ("esqueci de marcar") */
   feito_em: string | null
+  /** v6: pasta da tarefa (uma por tarefa) */
+  etiqueta_id?: string | null
   notas: string | null
   /** "HH:MM:SS" — com data_limite, aparece na agenda */
   hora: string | null
@@ -106,6 +108,23 @@ export interface Medida {
   cintura: number | null
   xp: number
   created_at: string
+}
+
+/** v6: pasta de tarefas */
+export interface Etiqueta {
+  id: string
+  nome: string
+  cor: string
+  ordem: number
+}
+
+/** v6: agenda do casal (uma parceria por conta) */
+export interface Parceria {
+  id: string
+  status: 'pendente' | 'aceita'
+  eu_convidei: boolean
+  outro_id: string
+  outro_nome: string
 }
 
 export interface AgendaLink {

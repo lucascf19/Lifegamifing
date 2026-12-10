@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
-import type { Alvo, Missao, Peso, Prazo, Repete, Tarefa } from '../lib/types'
+import type { Alvo, Etiqueta, Missao, Peso, Prazo, Repete, Tarefa } from '../lib/types'
 import { conflitosEm } from '../lib/agenda'
 import { SeletorAlvo, SeletorDuracao, SeletorPeso, SeletorRepete } from '../components/Campos'
 import { motorLigado } from '../lib/motorApp'
@@ -10,6 +10,7 @@ import { textoDuracao, textoRepete } from '../lib/repete'
 import { rotinaDoDia } from '../lib/game'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { MissaoForm } from './Formularios'
+import { NovoItem } from './NovoItem'
 
 const PRAZOS: { id: Prazo; nome: string; desc: string; xp: number }[] = [
   { id: 'curto', nome: 'Curto', desc: 'Hoje ou nos próximos dias', xp: 10 },
@@ -19,7 +20,10 @@ const PRAZOS: { id: Prazo; nome: string; desc: string; xp: number }[] = [
 const PRIO = { 1: 'Alta', 2: 'Média', 3: 'Baixa' } as const
 
 export function Tarefas() {
-  const { tarefas, missoes, conclusoes, alternarTarefa, alternarMissao } = useStore()
+  const { tarefas, missoes, conclusoes, etiquetas, alternarTarefa, alternarMissao } = useStore()
+  const [pasta, setPasta] = useState<Pasta>('todas')
+  const [gaveta, setGaveta] = useState(false)
+  const [novo, setNovo] = useState(false)
   const [aba, setAba] = useState<'tarefas' | 'habitos'>('tarefas')
   const [busca, setBusca] = useState('')
   const [prazo, setPrazo] = useState<Prazo | 'todas'>('todas')
@@ -33,13 +37,17 @@ export function Tarefas() {
   const termo = normal(busca.trim())
   const passa = (t: Tarefa) =>
     (prazo === 'todas' || t.prazo === prazo) &&
+    (pasta === 'todas' || (pasta === 'sem' ? !t.etiqueta_id : t.etiqueta_id === pasta)) &&
     (!termo || normal(t.titulo + ' ' + (t.notas ?? '')).includes(termo)) &&
     filtros.every((f) => FILTROS.find((x) => x.id === f)!.teste(t, hoje))
   const pendentesTodas = tarefas.filter((t) => !t.concluida_em)
   const pendentes = pendentesTodas.filter(passa).sort(ordem)
   const feitas = tarefas.filter((t) => t.concluida_em && passa(t)).sort((a, b) => b.concluida_em!.localeCompare(a.concluida_em!))
   const grupos = agrupar(pendentes, hoje)
-  const temFiltro = !!termo || prazo !== 'todas' || filtros.length > 0
+  const temFiltro = !!termo || prazo !== 'todas' || filtros.length > 0 || pasta !== 'todas'
+  const etq = (id: string | null | undefined) => etiquetas.find((e) => e.id === id)
+  const pastaAtual = pasta === 'todas' ? null : pasta === 'sem' ? { nome: 'Sem etiqueta', cor: '#999999' } : etq(pasta)
+  const limpar = () => { setBusca(''); setPrazo('todas'); setFiltros([]); setPasta('todas') }
 
   const habitos = missoes.filter((m) => m.tipo === 'rotina')
   const feitosHoje = new Set(conclusoes.filter((c) => c.dia === hoje && c.missao_id).map((c) => c.missao_id))
@@ -59,28 +67,25 @@ export function Tarefas() {
 
       {aba === 'tarefas' ? (
         <>
-          <div className="busca">
-            <span aria-hidden>🔍</span>
-            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar tarefa ou nota…" aria-label="Procurar tarefa" />
-            {busca && <button onClick={() => setBusca('')} aria-label="Limpar busca">✕</button>}
+          <div className="busca-linha">
+            <button className={`btn-gaveta ${pasta !== 'todas' || prazo !== 'todas' || filtros.length ? 'ativo' : ''}`} onClick={() => setGaveta(true)} aria-label="Etiquetas e filtros">⋮</button>
+            <div className="busca">
+              <span aria-hidden>🔍</span>
+              <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Procurar tarefa ou nota…" aria-label="Procurar tarefa" />
+              {busca && <button onClick={() => setBusca('')} aria-label="Limpar busca">✕</button>}
+            </div>
           </div>
-          <div className="pilulas rolavel">
-            {(['todas', ...PRAZOS.map((p) => p.id)] as const).map((p) => (
-              <button key={p} className={`pilula ${prazo === p ? 'on' : ''}`} onClick={() => setPrazo(p)}>
-                {p === 'todas' ? 'Todas' : PRAZOS.find((x) => x.id === p)!.nome + ' prazo'}
-                <small>{p === 'todas' ? pendentesTodas.length : pendentesTodas.filter((t) => t.prazo === p).length}</small>
-              </button>
-            ))}
-          </div>
-          <div className="pilulas rolavel">
-            {FILTROS.map((f) => (
-              <button key={f.id} className={`pilula mini ${filtros.includes(f.id) ? 'on' : ''}`} onClick={() => alterna(f.id)}>{f.nome}</button>
-            ))}
-          </div>
+          {(pastaAtual || prazo !== 'todas' || filtros.length > 0) && (
+            <div className="pilulas rolavel ativos">
+              {pastaAtual && <button className="pilula on etq" onClick={() => setPasta('todas')}><i style={{ background: pastaAtual.cor }} />{pastaAtual.nome} ✕</button>}
+              {prazo !== 'todas' && <button className="pilula mini on" onClick={() => setPrazo('todas')}>{PRAZOS.find((x) => x.id === prazo)!.nome} prazo ✕</button>}
+              {filtros.map((f) => <button key={f} className="pilula mini on" onClick={() => alterna(f)}>{FILTROS.find((x) => x.id === f)!.nome} ✕</button>)}
+            </div>
+          )}
           {temFiltro && (
             <p className="sub-claro filtro-info">
               Mostrando {pendentes.length} de {pendentesTodas.length}
-              <button className="btn-inline" onClick={() => { setBusca(''); setPrazo('todas'); setFiltros([]) }}>limpar filtros</button>
+              <button className="btn-inline" onClick={limpar}>limpar filtros</button>
             </p>
           )}
 
@@ -89,7 +94,7 @@ export function Tarefas() {
           ) : grupos.map((g) => (
             <Caixa key={g.nome} titulo={`${g.nome} (${g.itens.length})`} className={g.classe}>
               <ul className="lista">
-                {g.itens.map((t) => <LinhaTarefa key={t.id} t={t} hoje={hoje} aoAbrir={() => setEditando(t)} aoMarcar={() => alternarTarefa(t.id)} />)}
+                {g.itens.map((t) => <LinhaTarefa key={t.id} t={t} hoje={hoje} etiqueta={pasta === 'todas' ? etq(t.etiqueta_id) : undefined} aoAbrir={() => setEditando(t)} aoMarcar={() => alternarTarefa(t.id)} />)}
               </ul>
             </Caixa>
           ))}
@@ -107,7 +112,7 @@ export function Tarefas() {
               </ul>
             </details>
           )}
-          <button className="fab" onClick={() => setEditando('novo')} aria-label="Nova tarefa">+</button>
+          <button className="fab" onClick={() => setNovo(true)} aria-label="Criar tarefa, hábito ou evento">+</button>
         </>
       ) : (
         <>
@@ -128,13 +133,111 @@ export function Tarefas() {
               </ul>
             )}
           </Caixa>
-          <button className="fab" onClick={() => setEditHabito('novo')} aria-label="Novo hábito">+</button>
+          <button className="fab" onClick={() => setNovo(true)} aria-label="Criar tarefa, hábito ou evento">+</button>
         </>
       )}
 
-      {editando && <TarefaForm tarefa={editando === 'novo' ? null : editando} prazoInicial={prazo === 'todas' ? 'curto' : prazo} aoFechar={() => setEditando(null)} />}
+      {editando && <TarefaForm tarefa={editando === 'novo' ? null : editando} prazoInicial={prazo === 'todas' ? 'curto' : prazo} etiquetaInicial={pasta !== 'todas' && pasta !== 'sem' ? pasta : null} aoFechar={() => setEditando(null)} />}
+      {novo && <NovoItem prazo={prazo === 'todas' ? 'curto' : prazo} etiqueta={pasta !== 'todas' && pasta !== 'sem' ? pasta : null} aoFechar={() => setNovo(false)} />}
+      {gaveta && (
+        <Gaveta
+          pasta={pasta} prazo={prazo} filtros={filtros} pendentes={pendentesTodas}
+          aoPasta={(p) => { setPasta(p); setGaveta(false) }} aoPrazo={setPrazo} aoFiltro={alterna}
+          aoLimpar={limpar} aoFechar={() => setGaveta(false)}
+        />
+      )}
       {editHabito && <MissaoForm missao={editHabito === 'novo' ? null : editHabito} tipoInicial="rotina" aoFechar={() => setEditHabito(null)} />}
     </div>
+  )
+}
+
+type Pasta = 'todas' | 'sem' | string
+
+/** Menu oculto à esquerda: ETIQUETAS (pastas) em cima, FILTROS embaixo, bem separados. */
+function Gaveta({ pasta, prazo, filtros, pendentes, aoPasta, aoPrazo, aoFiltro, aoLimpar, aoFechar }: {
+  pasta: Pasta; prazo: Prazo | 'todas'; filtros: Filtro[]; pendentes: Tarefa[]
+  aoPasta: (p: Pasta) => void; aoPrazo: (p: Prazo | 'todas') => void; aoFiltro: (f: Filtro) => void
+  aoLimpar: () => void; aoFechar: () => void
+}) {
+  const { etiquetas } = useStore()
+  const [editar, setEditar] = useState<Etiqueta | 'nova' | null>(null)
+  const conta = (f: (t: Tarefa) => boolean) => pendentes.filter(f).length
+  const linha = (id: Pasta, nome: string, cor: string | null, n: number, e?: Etiqueta) => (
+    <li key={id} className={`gaveta-pasta ${pasta === id ? 'on' : ''}`}>
+      <button className="gaveta-pasta-nome" onClick={() => aoPasta(id)}>
+        {cor ? <i style={{ background: cor }} /> : <span className="gaveta-ico">{id === 'todas' ? '📥' : '∅'}</span>}
+        <span>{nome}</span><small>{n}</small>
+      </button>
+      {e && <button className="gaveta-editar" onClick={() => setEditar(e)} aria-label={`Editar etiqueta ${e.nome}`}>✎</button>}
+    </li>
+  )
+  return (
+    <div className="gaveta-fundo" onClick={aoFechar}>
+      <aside className="gaveta" onClick={(e) => e.stopPropagation()} aria-label="Etiquetas e filtros">
+        <div className="gaveta-topo">
+          <button className="btn-gaveta" onClick={aoFechar} aria-label="Fechar">✕</button>
+        </div>
+
+        <section className="gaveta-secao">
+          <h2>📁 ETIQUETAS</h2>
+          <ul>
+            {linha('todas', 'Todas', null, pendentes.length)}
+            {etiquetas.map((e) => linha(e.id, e.nome, e.cor, conta((t) => t.etiqueta_id === e.id), e))}
+            {linha('sem', 'Sem etiqueta', null, conta((t) => !t.etiqueta_id))}
+          </ul>
+          <button className="btn btn-link" onClick={() => setEditar('nova')}>＋ Nova etiqueta</button>
+        </section>
+
+        <section className="gaveta-secao filtros">
+          <h2>⚙ FILTROS</h2>
+          <small>Prazo</small>
+          <div className="pilulas">
+            {(['todas', ...PRAZOS.map((p) => p.id)] as const).map((p) => (
+              <button key={p} className={`pilula mini ${prazo === p ? 'on' : ''}`} onClick={() => aoPrazo(p)}>
+                {p === 'todas' ? 'Todos' : PRAZOS.find((x) => x.id === p)!.nome}
+              </button>
+            ))}
+          </div>
+          <small>Mostrar só</small>
+          <div className="pilulas">
+            {FILTROS.map((f) => <button key={f.id} className={`pilula mini ${filtros.includes(f.id) ? 'on' : ''}`} onClick={() => aoFiltro(f.id)}>{f.nome}</button>)}
+          </div>
+          <div className="gaveta-acoes">
+            <button className="btn-inline" onClick={aoLimpar}>limpar tudo</button>
+            <button className="btn btn-principal" onClick={aoFechar}>VER TAREFAS</button>
+          </div>
+        </section>
+      </aside>
+      {editar && <EtiquetaForm etiqueta={editar === 'nova' ? null : editar} aoFechar={() => setEditar(null)} aoApagar={() => pasta === (editar as Etiqueta).id && aoPasta('todas')} />}
+    </div>
+  )
+}
+
+export const CORES_ETIQUETA = ['#e53935', '#fb8c00', '#f2b400', '#3fae5a', '#00897b', '#3b8bd8', '#5e35b1', '#d81b60', '#6d4c41', '#546e7a']
+
+function EtiquetaForm({ etiqueta, aoFechar, aoApagar }: { etiqueta: Etiqueta | null; aoFechar: () => void; aoApagar?: () => void }) {
+  const { etiquetas, salvarEtiqueta, apagarEtiqueta } = useStore()
+  const [nome, setNome] = useState(etiqueta?.nome ?? '')
+  const [cor, setCor] = useState(etiqueta?.cor ?? CORES_ETIQUETA[etiquetas.length % CORES_ETIQUETA.length])
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo={etiqueta ? 'EDITAR ETIQUETA' : 'NOVA ETIQUETA'}>
+      <div className="form">
+        <label>Nome<input autoFocus maxLength={30} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Casa, Trabalho, Contas" /></label>
+        <div className="campo">
+          <span>Cor</span>
+          <div className="cores">
+            {CORES_ETIQUETA.map((c) => <button key={c} type="button" className={`cor ${cor === c ? 'on' : ''}`} style={{ background: c }} onClick={() => setCor(c)} aria-label={`Cor ${c}`} />)}
+          </div>
+        </div>
+        <button className="btn btn-principal" disabled={!nome.trim()} onClick={async () => { await salvarEtiqueta({ id: etiqueta?.id, nome, cor, ordem: etiqueta?.ordem ?? etiquetas.length }); aoFechar() }}>▶ SALVAR</button>
+        {etiqueta && (
+          <button className="btn btn-perigo" onClick={async () => {
+            if (!confirm(`Apagar a etiqueta "${etiqueta.nome}"? As tarefas continuam, só ficam sem etiqueta.`)) return
+            await apagarEtiqueta(etiqueta.id); aoApagar?.(); aoFechar()
+          }}>Apagar etiqueta</button>
+        )}
+      </div>
+    </Modal>
   )
 }
 
@@ -177,7 +280,7 @@ function agrupar(lista: Tarefa[], hoje: string) {
   return g.filter((x) => x.itens.length)
 }
 
-function LinhaTarefa({ t, hoje, aoAbrir, aoMarcar }: { t: Tarefa; hoje: string; aoAbrir: () => void; aoMarcar: () => void }) {
+function LinhaTarefa({ t, hoje, etiqueta, aoAbrir, aoMarcar }: { t: Tarefa; hoje: string; etiqueta?: Etiqueta; aoAbrir: () => void; aoMarcar: () => void }) {
   const atrasada = t.data_limite && t.data_limite < hoje
   const p = PRAZOS.find((x) => x.id === t.prazo)!
   return (
@@ -186,6 +289,7 @@ function LinhaTarefa({ t, hoje, aoAbrir, aoMarcar }: { t: Tarefa; hoje: string; 
       <button className="item-corpo" onClick={aoAbrir}>
         <span className="item-titulo">{t.titulo}</span>
         <small>
+          {etiqueta && <span className="badge-etq" style={{ borderColor: etiqueta.cor, color: etiqueta.cor }}>{etiqueta.nome}</span>}
           <span className={`badge-prazo ${t.prazo}`}>{p.nome}</span>
           {t.data_limite && <span className={atrasada ? 'alerta-estoque' : ''}> {atrasada ? '⚠ ' : ''}{t.data_limite.slice(8, 10)}/{t.data_limite.slice(5, 7)}</span>}
           {t.hora && ` · ${t.hora.slice(0, 5)}`}
@@ -199,7 +303,7 @@ function LinhaTarefa({ t, hoje, aoAbrir, aoMarcar }: { t: Tarefa; hoje: string; 
   )
 }
 
-export function TarefaForm({ tarefa, prazoInicial, aoFechar }: { tarefa: Tarefa | null; prazoInicial: Prazo; aoFechar: () => void }) {
+export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFechar }: { tarefa: Tarefa | null; prazoInicial: Prazo; etiquetaInicial?: string | null; aoFechar: () => void }) {
   const store = useStore()
   const { salvarTarefa, apagarTarefa, avisar } = store
   const [titulo, setTitulo] = useState(tarefa?.titulo ?? '')
@@ -215,6 +319,8 @@ export function TarefaForm({ tarefa, prazoInicial, aoFechar }: { tarefa: Tarefa 
   const [peso, setPeso] = useState<Peso>(tarefa?.peso ?? 2)
   const [tol, setTol] = useState(tarefa?.tolerancia_min ?? 60)
   const [notas, setNotas] = useState(tarefa?.notas ?? '')
+  const [etiqueta, setEtiqueta] = useState<string | null>(tarefa ? tarefa.etiqueta_id ?? null : etiquetaInicial)
+  const [novaEtq, setNovaEtq] = useState(false)
   const [ocupado, setOcupado] = useState(false)
 
   async function salvar() {
@@ -227,6 +333,8 @@ export function TarefaForm({ tarefa, prazoInicial, aoFechar }: { tarefa: Tarefa 
         id: tarefa?.id, titulo: titulo.trim(), prazo, prioridade: prio, data_limite: dataFinal || null, energia, notas: notas.trim() || null,
         hora: dataFinal && hora ? hora : null, duracao_min: dur || null, repete, repete_dias: repete === 'dias' ? dias : [],
         ...(v5 ? { peso, tolerancia_min: tol } : {}),
+        // Só manda a etiqueta se o banco já tem etiquetas (migration v6 aplicada).
+        ...(store.etiquetas.length || tarefa?.etiqueta_id ? { etiqueta_id: etiqueta } : {}),
       })
       if (dataFinal && hora) {
         const [hh, mm] = hora.split(':').map(Number)
@@ -243,6 +351,17 @@ export function TarefaForm({ tarefa, prazoInicial, aoFechar }: { tarefa: Tarefa 
     <Modal aberto aoFechar={aoFechar} titulo={tarefa ? 'EDITAR TAREFA' : 'NOVA TAREFA'}>
       <div className="form">
         <label>O que precisa ser feito?<input autoFocus maxLength={140} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Marcar dentista" /></label>
+        <div className="campo">
+          <span>📁 Etiqueta</span>
+          <div className="pilulas">
+            <button type="button" className={`pilula mini ${!etiqueta ? 'on' : ''}`} onClick={() => setEtiqueta(null)}>Nenhuma</button>
+            {store.etiquetas.map((e) => (
+              <button key={e.id} type="button" className={`pilula mini etq ${etiqueta === e.id ? 'on' : ''}`} onClick={() => setEtiqueta(e.id)}><i style={{ background: e.cor }} />{e.nome}</button>
+            ))}
+            <button type="button" className="pilula mini" onClick={() => setNovaEtq(true)}>＋ nova</button>
+          </div>
+        </div>
+        {novaEtq && <EtiquetaForm etiqueta={null} aoFechar={() => setNovaEtq(false)} />}
         <div className="campo">
           <span>Prazo</span>
           <div className="segmentos">
