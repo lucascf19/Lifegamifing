@@ -317,7 +317,6 @@ body::before {
 .btn-rapido:active { transform: translateY(3px); box-shadow: none; }
 .btn-rapido:disabled { opacity: .35; }
 
-/* cronômetro fixo no topo */
 
 /* humor */
 .humores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

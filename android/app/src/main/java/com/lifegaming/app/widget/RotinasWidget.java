@@ -61,7 +61,6 @@ public class RotinasWidget extends AppWidgetProvider {
         String id = x.optString("id");
         int max = x.optInt("max", 1);
         if (id.equals("agua")) return String.format(Locale.US, "%.1f L", valor / 1000.0).replace('.', ',');
-        if (id.equals("movimento") || id.equals("casa") || id.equals("foco")) return valor + "/" + max + " min";
         if (id.equals("sono")) return valor == 0 ? "—" : (valor / 60) + "h" + String.format(Locale.US, "%02d", valor % 60);
         return valor + "/" + max;
     }
@@ -98,8 +97,7 @@ public class RotinasWidget extends AppWidgetProvider {
                 it.setData(Uri.parse("lifegaming://rotina/" + id));
                 pi = PendingIntent.getBroadcast(c, 9100 + i, it, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             } else {
-                String acao = (id.equals("movimento") || id.equals("casa") || id.equals("foco")) ? "timer:" + id : "rotina:" + id;
-                pi = LG.abrirApp(c, acao, 9200 + i);
+                pi = LG.abrirApp(c, "rotina:" + id, 9200 + i);
             }
             cel.setOnClickPendingIntent(R.id.cel_fundo, pi);
             v.addView(i < porLinha ? R.id.linha1 : R.id.linha2, cel);
@@ -126,7 +124,6 @@ public class RotinasWidget extends AppWidgetProvider {
             }
             case "refeicao": return LG.arr(s, "refeicoesPend").length() > 0 ? "+1" : "›";
             case "higiene": return LG.arr(s, "higienePend").length() > 0 ? "+1" : "›";
-            case "movimento": case "casa": case "foco": return "▶";
         }
         return "›";
     }

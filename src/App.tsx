@@ -60,7 +60,6 @@ function Jogo() {
       else if (a.startsWith('dia:') || a.startsWith('grade:')) setAba('calendario')
       else if (a.startsWith('rotina:')) setAba('inicio')
       else if (a === 'nova_tarefa' || a.startsWith('tarefa:')) setAba('tarefas')
-      else if (a.startsWith('timer:')) { consumirAcao('timer:'); setAba('inicio') } // widget antigo
       window.scrollTo(0, 0)
     })
     const pararNativo = ouvirAcoesWidget()

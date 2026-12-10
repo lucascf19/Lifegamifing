@@ -19,17 +19,14 @@ export interface Heroi {
 
 /** Rotinas fixas do app (cada uma pode ser ligada/desligada). */
 export type RotinaFixa = 'agua' | 'refeicao' | 'remedios' | 'sono' | 'higiene'
-/** Rotinas de cronômetro que saíram (movimento, casa, foco): ficam só no histórico. */
-export type RotinaAntiga = 'movimento' | 'casa' | 'foco'
 
 export interface Config {
-  desligadas?: (RotinaFixa | RotinaAntiga)[]
+  desligadas?: RotinaFixa[]
   refeicoes?: { cafe: string; almoco: string; jantar: string }
   lembrar_refeicoes?: boolean
   dormir?: string
   lembrar_dormir?: boolean
   meta_sono_h?: number
-  meta_foco_min?: number
   /** Copo padrão de água (ml) dos botões rápidos */
   copo_ml?: number
   /** Para quando vai a tarefa ao tocar "Adiar" na notificação */
@@ -44,7 +41,7 @@ export interface Config {
   personagem?: { escuro?: string; claro?: string }
 }
 
-export type TipoRegistro = 'refeicao' | 'higiene' | 'sono' | 'movimento' | 'casa' | 'foco'
+export type TipoRegistro = 'refeicao' | 'higiene' | 'sono'
 
 export interface Registro {
   id: string
@@ -94,7 +91,7 @@ export interface Tarefa {
 }
 
 export type Sentimento = 'feliz' | 'calmo' | 'focado' | 'neutro' | 'cansado' | 'ansioso' | 'triste' | 'irritado'
-export type OrigemHumor = 'diario' | 'tarefa' | 'habito' | 'compromisso' | 'foco'
+export type OrigemHumor = 'diario' | 'tarefa' | 'habito' | 'compromisso'
 
 export interface Humor {
   id: string

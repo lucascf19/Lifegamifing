@@ -7,7 +7,6 @@ const PERGUNTA: Record<string, string> = {
   tarefa: 'Tarefa feita! Como você está se sentindo?',
   habito: 'Hábito cumprido! Como você está?',
   compromisso: 'Compromisso cumprido. Como foi? Como você está?',
-  foco: 'Pomodoro concluído! Como está sua cabeça?',
 }
 
 export function HumorModal() {
