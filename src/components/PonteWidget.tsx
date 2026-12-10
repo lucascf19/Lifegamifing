@@ -4,14 +4,14 @@ import { LifeWidget, nativo } from '../lib/ponte'
 import { ANON, URL } from '../lib/supabase'
 import { cfg, ligada, HIGIENE, REFEICOES, ROTINAS } from '../lib/game'
 import { isoDia, somaDias, deIsoDia, DIAS_NOMES } from '../lib/dates'
-import { chipsDoDia, contarDia, itensDoDia, tarefasDoDia, COR_EVENTO, COR_PARCEIRO, COR_TAREFA } from '../lib/agenda'
+import { chipsDoDia, contarDia, itensDoDia, lembretesDoDia, tarefasDoDia, COR_EVENTO, COR_LEMBRETE, COR_PARCEIRO, COR_TAREFA } from '../lib/agenda'
 import { progressoDia } from '../screens/Rotinas'
 import { dosesDoDia } from '../screens/Alquimia'
 
 /** Monta o "retrato" do dia e entrega aos widgets da tela inicial (só no celular). */
 export function PonteWidget() {
   const st = useStore()
-  const { heroi, agua, registros, remedios, doses, tarefas, compromissos, carregando, compromissosParceiro, missoes, conclusoes, etiquetas, userId } = st
+  const { heroi, agua, registros, remedios, doses, tarefas, compromissos, carregando, compromissosParceiro, missoes, conclusoes, etiquetas, userId, lembretes } = st
 
   useEffect(() => {
     if (!nativo || carregando || !heroi) return
@@ -46,7 +46,7 @@ export function PonteWidget() {
         const dias: Record<string, number> = {}
         for (let i = -45; i <= 120; i++) {
           const d = isoDia(somaDias(new Date(), i))
-          const n = contarDia(d, compromissos, tarefas)
+          const n = contarDia(d, compromissos, tarefas) + lembretesDoDia(d, lembretes).length
           if (n > 0) dias[d] = n
         }
 
@@ -57,7 +57,7 @@ export function PonteWidget() {
         const nChips: Record<string, number> = {}
         for (let i = -45; i <= 120; i++) {
           const d = isoDia(somaDias(new Date(), i))
-          const cs = chipsDoDia(d, todos, tarefas, userId, corEtq).filter((c) => !c.feito)
+          const cs = chipsDoDia(d, todos, tarefas, userId, corEtq, lembretes).filter((c) => !c.feito)
           if (cs.length) { chips[d] = cs.slice(0, 3).map((c) => ({ t: c.titulo, c: c.cor })); nChips[d] = cs.length }
         }
         const hm = (x: Date) => `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`
@@ -70,7 +70,8 @@ export function PonteWidget() {
             c: x.tipo === 'compromisso' ? (x.comp.user_id !== userId ? COR_PARCEIRO : COR_EVENTO) : x.tipo === 'tarefa' ? (corEtq(x.tarefa.etiqueta_id) ?? COR_TAREFA) : x.tipo === 'missao' ? '#3fae5a' : '#9a9a9a',
           }))
           const semHora = tarefasDoDia(d, tarefas).map((t) => ({ h: '', t: t.titulo, f: !!t.concluida_em, k: 'tarefa', c: corEtq(t.etiqueta_id) ?? COR_TAREFA }))
-          if (itens.length || semHora.length) agenda[d] = [...itens, ...semHora]
+          const lem = lembretesDoDia(d, lembretes).map((l) => ({ h: l.hora ? l.hora.slice(0, 5) : '', t: l.titulo, f: false, k: 'lembrete', c: COR_LEMBRETE }))
+          if (itens.length || semHora.length || lem.length) agenda[d] = [...lem, ...itens, ...semHora]
         }
 
         const snap = {
@@ -84,7 +85,7 @@ export function PonteWidget() {
       } catch (e) { console.warn('widget', e) }
     }, 400)
     return () => window.clearTimeout(t)
-  }, [heroi, agua, registros, remedios, doses, tarefas, compromissos, carregando, compromissosParceiro, missoes, conclusoes, etiquetas, userId])
+  }, [heroi, agua, registros, remedios, doses, tarefas, compromissos, carregando, compromissosParceiro, missoes, conclusoes, etiquetas, userId, lembretes])
 
   return null
 }

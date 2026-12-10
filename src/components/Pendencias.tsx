@@ -14,7 +14,7 @@ const curta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
  * Para cada uma: "já fiz" ou escolher nova data numa grade do mês (vendo quais dias estão mais vazios).
  */
 export function Pendencias() {
-  const { userId, tarefas, compromissos, compromissosParceiro, etiquetas, alternarTarefa, salvarTarefa } = useStore()
+  const { userId, tarefas, compromissos, compromissosParceiro, etiquetas, lembretes, alternarTarefa, salvarTarefa } = useStore()
   const [hoje, setHoje] = useState(isoDia())
   const [aberto, setAberto] = useState(false)
   const [escolhendo, setEscolhendo] = useState<Tarefa | null>(null)
@@ -44,7 +44,7 @@ export function Pendencias() {
   if (!aberto || pendentes.length === 0) return null
   const todos = [...compromissos, ...compromissosParceiro]
   const corEtq = (id: string | null | undefined) => etiquetas.find((e) => e.id === id)?.cor
-  const doDia = chipsDoDia(dia, todos, tarefas, userId, corEtq)
+  const doDia = chipsDoDia(dia, todos, tarefas, userId, corEtq, lembretes)
   const amanha = isoDia(somaDias(deIsoDia(hoje), 1))
 
   async function mover(t: Tarefa, para: string | null) {

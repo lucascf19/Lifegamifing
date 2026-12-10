@@ -608,3 +608,10 @@ button.chip-compra { cursor: pointer; }
 .pend-dia { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 4px; }
 .pend-dia li { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .pend-dia i { width: 6px; height: 16px; border-radius: 2px; flex: none; }
+
+/* ===== Lembretes (v8) ===== */
+.novo-tipo.lembrete { background: #f4ecfa; }
+.aviso-lembrete { display: block; background: #f4ecfa; border: 2px solid #8e44ad; border-radius: 8px; padding: 6px 8px; color: #4a2360; font-weight: 600; }
+.lembretes-dia { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.lembrete-item { display: flex; align-items: center; gap: 8px; text-align: left; width: 100%; padding: 8px 10px; border: 2px solid #8e44ad; border-left-width: 8px; border-radius: 8px; background: #f4ecfa; color: #2b1338; font: inherit; cursor: pointer; }
+.lembrete-item small { display: block; color: #6a4a7a; }

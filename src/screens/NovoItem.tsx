@@ -5,12 +5,13 @@ import type { Prazo } from '../lib/types'
 import { Modal } from '../components/ui'
 import { CompromissoForm, MissaoForm } from './Formularios'
 import { TarefaForm } from './Tarefas'
+import { LembreteForm } from './LembreteForm'
 
-export type TipoNovo = 'tarefa' | 'habito' | 'evento'
+export type TipoNovo = 'tarefa' | 'habito' | 'evento' | 'lembrete'
 
 /**
- * O "+" de qualquer aba abre isto: primeiro escolhe O QUE criar (tarefa, hábito ou evento),
- * depois abre o formulário certo. Só eventos são compartilhados com a agenda do casal.
+ * O "+" de qualquer aba abre isto: primeiro escolhe O QUE criar (tarefa, hábito, evento ou lembrete),
+ * depois abre o formulário certo. Eventos e lembretes são compartilhados com a agenda do casal.
  */
 export function NovoItem({ aoFechar, dia, prazo = 'curto', etiqueta = null }: {
   aoFechar: () => void
@@ -24,12 +25,14 @@ export function NovoItem({ aoFechar, dia, prazo = 'curto', etiqueta = null }: {
 
   if (tipo === 'tarefa') return <TarefaForm tarefa={null} prazoInicial={prazo} etiquetaInicial={etiqueta} aoFechar={aoFechar} />
   if (tipo === 'habito') return <MissaoForm missao={null} tipoInicial="rotina" aoFechar={aoFechar} />
+  if (tipo === 'lembrete') return <LembreteForm lembrete={null} diaInicial={dia ?? isoDia()} aoFechar={aoFechar} />
   if (tipo === 'evento') return <CompromissoForm comp={null} diaInicial={dia ?? isoDia()} aoFechar={aoFechar} />
 
   const opcoes: { id: TipoNovo; icone: string; nome: string; desc: string }[] = [
     { id: 'tarefa', icone: '📜', nome: 'Tarefa', desc: 'Algo para fazer uma vez (ou que repete), com pasta/etiqueta. Só sua.' },
     { id: 'habito', icone: '⚔', nome: 'Hábito', desc: 'Rotina que se repete e dá energia (ler, alongar, estudar). Só sua.' },
-    { id: 'evento', icone: '📅', nome: 'Evento', desc: casal ? `Hora marcada na agenda. 👥 ${casal} também vê.` : 'Hora marcada na agenda (consulta, reunião, aniversário).' },
+    { id: 'evento', icone: '📅', nome: 'Evento', desc: casal ? `Hora marcada na agenda. 👥 ${casal} também vê.` : 'Hora marcada na agenda (consulta, reunião, festa).' },
+    { id: 'lembrete', icone: '🔔', nome: 'Lembrete', desc: `Só para lembrar: aniversários, datas. Sem caixinha e sem pontos.${casal ? ` 👥 ${casal} também vê.` : ''}` },
   ]
   return (
     <Modal aberto aoFechar={aoFechar} titulo="O QUE VAI CRIAR?">
