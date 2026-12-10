@@ -55,7 +55,7 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
         run: |
           export VERSION_CODE=$((VERSION_CODE + 100))
-          export VERSION_NAME="4.3.$GITHUB_RUN_NUMBER"
+          export VERSION_NAME="5.0.$GITHUB_RUN_NUMBER"
           cd android
           chmod +x gradlew
           if [ "$TIPO" = release ]; then ./gradlew assembleRelease --no-daemon; cp app/build/outputs/apk/release/app-release.apk ../LifeGaming.apk
@@ -66,6 +66,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           NOTAS="Build $GITHUB_RUN_NUMBER ($TIPO) · commit ${GITHUB_SHA::7} · $(date -u +'%d/%m/%Y %H:%M') UTC"
-          gh release view apk >/dev/null 2>&1 || gh release create apk --title "LifeGaming (APK mais recente)" --notes "$NOTAS" --latest
-          gh release upload apk LifeGaming.apk --clobber
-          gh release edit apk --notes "$NOTAS"
+          # Recria o release a cada build: assim a data na página do GitHub e a tag "apk"
+          # ficam iguais às do APK novo (antes só o arquivo era trocado e a página mostrava a data antiga).
+          gh release delete apk --cleanup-tag --yes >/dev/null 2>&1 || true
+          gh release create apk LifeGaming.apk --title "LifeGaming (APK mais recente)" --notes "$NOTAS" --target "$GITHUB_SHA" --latest

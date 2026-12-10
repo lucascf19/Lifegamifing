@@ -12,6 +12,7 @@ import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { linkAgenda } from '../lib/publico'
 import { CompromissoForm } from './Formularios'
 import { NovoItem } from './NovoItem'
+import { MesGrade } from '../components/MesGrade'
 
 export function Agenda() {
   const [compartilhar, setCompartilhar] = useState(false)
@@ -20,9 +21,12 @@ export function Agenda() {
   const compromissos = useMemo(() => [...meus, ...compromissosParceiro], [meus, compromissosParceiro])
   const nomeOutro = parceria?.outro_nome ?? ''
   const [novo, setNovo] = useState(false)
+  const [modo, setModoRaw] = useState<'lista' | 'grade'>(() => (localStorage.getItem('cal-modo') === 'grade' ? 'grade' : 'lista'))
+  const setModo = (m: 'lista' | 'grade') => { setModoRaw(m); localStorage.setItem('cal-modo', m) }
   const hoje = isoDia()
   const [dia, setDia] = useState(hoje)
   useEffect(() => aoReceberAcao('dia:', (d) => setDia(d)), [])
+  useEffect(() => aoReceberAcao('grade:', (d) => { setModo('grade'); setDia(d) }), [])
   const [inicioFaixa, setInicioFaixa] = useState(0)
   const [editando, setEditando] = useState<Compromisso | null | 'novo'>(null)
   const [editTarefa, setEditTarefa] = useState<Tarefa | null>(null)
@@ -40,9 +44,16 @@ export function Agenda() {
       <header className="topo">
         <h1>CALENDARIO</h1>
         <p className="sub">{dia === hoje ? 'Hoje · ' : ''}{dataBonita(deIsoDia(dia))}</p>
+        <div className="modo-cal" role="group" aria-label="Layout do calendário">
+          <button className={modo === 'lista' ? 'on' : ''} onClick={() => setModo('lista')} aria-label="Ver em lista">☰</button>
+          <button className={modo === 'grade' ? 'on' : ''} onClick={() => setModo('grade')} aria-label="Ver em grade">▦</button>
+        </div>
         <button className="btn-topo" onClick={() => setCompartilhar(true)}>{parceria?.status === 'aceita' ? `👥 ${nomeOutro}` : '🔗 Compartilhar'}</button>
       </header>
 
+      {modo === 'grade' ? (
+        <MesGrade dia={dia} hoje={hoje} aoEscolher={setDia} compromissos={compromissos} tarefas={tarefas} />
+      ) : (
       <div className="faixa-dias">
         <button className="seta" onClick={() => setInicioFaixa((x) => x - 7)} aria-label="Semana anterior">◀</button>
         {faixa.map((d) => {
@@ -58,6 +69,8 @@ export function Agenda() {
         })}
         <button className="seta" onClick={() => setInicioFaixa((x) => x + 7)} aria-label="Próxima semana">▶</button>
       </div>
+      )}
+      {modo === 'grade' && <h2 className="titulo-dia">{dia === hoje ? 'Hoje · ' : ''}{dataBonita(deIsoDia(dia))}</h2>}
       {dia !== hoje && <button className="btn btn-link" onClick={() => { setDia(hoje); setInicioFaixa(0) }}>↺ Voltar para hoje</button>}
 
       <Caixa titulo="COM HORÁRIO">

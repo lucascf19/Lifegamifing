@@ -7,6 +7,8 @@ import { calcularAdiamento, textoData } from './adiar'
 import { cfg } from './game'
 import { pedirAcao } from './ponte'
 import { soltarConfete } from '../components/Confete'
+import { limiteMissao, limiteTarefa, sugestaoFeito } from './motorApp'
+import { horarioNoDia } from './game'
 
 interface Dados {
   carregando: boolean
@@ -80,6 +82,11 @@ interface Store extends Dados {
   salvarTarefa: (t: Partial<Tarefa> & { titulo: string; prazo: Tarefa['prazo'] }) => Promise<void>
   apagarTarefa: (id: string) => Promise<void>
   alternarTarefa: (id: string) => Promise<void>
+  /** Item atrasado que acabou de ser marcado: oferece "fiz antes e esqueci de anotar". */
+  feitoAtrasado: FeitoAtrasado | null
+  fecharFeitoAtrasado: () => void
+  /** Grava quando foi feito de verdade (feito_em). */
+  registrarFeitoAntes: (f: FeitoAtrasado, quando: Date) => Promise<void>
   /** Adia conforme Herói › Ajustes (ou abre a tarefa se for "perguntar") */
   adiarTarefa: (id: string) => Promise<void>
   /** Rotina: "não vou fazer" só nesse dia */
@@ -98,6 +105,8 @@ interface Store extends Dados {
   criarLinkAgenda: (esconder: boolean) => Promise<void>
   apagarLinkAgenda: () => Promise<void>
 }
+
+export interface FeitoAtrasado { tipo: 'tarefa' | 'missao'; id: string; dia: string; titulo: string; sugestao: Date }
 
 const Ctx = createContext<Store | null>(null)
 
@@ -121,6 +130,14 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
   const [doseAberta, setDoseAberta] = useState<{ remedioId: string; dia: string; horario: string } | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [feitoAtrasado, setFeitoAtrasado] = useState<FeitoAtrasado | null>(null)
+  const timerFeito = useRef<number | undefined>(undefined)
+  // Padrão: "fiz agora". Só em item atrasado aparece, por uns segundos, a opção "fiz antes".
+  const oferecerFeitoAntes = useCallback((f: FeitoAtrasado) => {
+    setFeitoAtrasado(f)
+    window.clearTimeout(timerFeito.current)
+    timerFeito.current = window.setTimeout(() => setFeitoAtrasado(null), 12000)
+  }, [])
   const timer = useRef<number | undefined>(undefined)
 
   const avisar = useCallback((t: string, ms = 2600) => {
@@ -364,7 +381,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         const r = await supabase.rpc('alternar_missao', { p_missao: id, p_dia: dia })
         falhou(r.error)
         await recarregar()
-        if (r.data) { avisar('✔ Hábito cumprido!'); pedirHumor('habito', missao?.titulo ?? null) }
+        if (r.data) {
+          avisar('✔ Hábito cumprido!'); pedirHumor('habito', missao?.titulo ?? null)
+          if (missao && new Date() > limiteMissao(missao, dia))
+            oferecerFeitoAntes({ tipo: 'missao', id, dia, titulo: missao.titulo, sugestao: sugestaoFeito(dia, horarioNoDia(missao, dia)) })
+        }
       } catch (e) {
         setD((x) => ({ ...x, conclusoes: antes }))
         avisar('⚠ ' + (e as Error).message)
@@ -410,6 +431,16 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         }
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
     },
+    feitoAtrasado,
+    fecharFeitoAtrasado: () => { window.clearTimeout(timerFeito.current); setFeitoAtrasado(null) },
+    registrarFeitoAntes: (f, quando) =>
+      acao(async () => {
+        window.clearTimeout(timerFeito.current); setFeitoAtrasado(null)
+        const q = (quando > new Date() ? new Date() : quando).toISOString()
+        falhou((f.tipo === 'tarefa'
+          ? await supabase.from('tarefas').update({ feito_em: q }).eq('id', f.id)
+          : await supabase.from('conclusoes').update({ feito_em: q }).eq('missao_id', f.id).eq('dia', f.dia)).error)
+      }, '🕘 Anotado: feito antes. O atraso foi recalculado.'),
     alternarItem: async (tipo, item) => {
       try {
         const r = await supabase.rpc('alternar_item', { p_tipo: tipo, p_item: item, p_dia: isoDia() })
@@ -448,6 +479,9 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         if (r.data) {
           avisar(t?.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : t?.repete ? '✔ Concluída! A próxima já está marcada 🔁' : '✔ Tarefa concluída!')
           pedirHumor('tarefa', t?.titulo ?? null)
+          const lim = t ? limiteTarefa(t) : null
+          if (t && lim && new Date() > lim)
+            oferecerFeitoAntes({ tipo: 'tarefa', id, dia: t.data_limite!, titulo: t.titulo, sugestao: sugestaoFeito(t.data_limite!, t.hora) })
         }
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
     },
@@ -509,7 +543,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         if (!d.recompensa) return
         falhou((await supabase.from('recompensas').update({ resgatada_em: new Date().toISOString() }).eq('id', d.recompensa.id)).error)
       }, '🎁 Recompensa resgatada! Aproveite.'),
-  }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pularDose, doseAberta, pedidoHumor, pedirHumor])
+  }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pularDose, doseAberta, pedidoHumor, pedirHumor, feitoAtrasado, oferecerFeitoAntes])
   itensRef.current = store
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>

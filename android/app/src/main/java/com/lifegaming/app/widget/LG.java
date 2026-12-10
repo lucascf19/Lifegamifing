@@ -59,7 +59,10 @@ public final class LG {
     public static void atualizarTodos(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         RotinasWidget.desenharTodos(c, m, m.getAppWidgetIds(new ComponentName(c, RotinasWidget.class)));
-        CalendarioWidget.desenharTodos(c, m, m.getAppWidgetIds(new ComponentName(c, CalendarioWidget.class)));
+        int[] cal = m.getAppWidgetIds(new ComponentName(c, CalendarioWidget.class));
+        CalendarioWidget.desenharTodos(c, m, cal);
+        if (cal.length > 0) m.notifyAppWidgetViewDataChanged(cal, com.lifegaming.app.R.id.lista_dia);
+        CalendarioGradeWidget.desenharTodos(c, m, m.getAppWidgetIds(new ComponentName(c, CalendarioGradeWidget.class)));
         int[] tarefas = m.getAppWidgetIds(new ComponentName(c, TarefasWidget.class));
         TarefasWidget.desenharTodos(c, m, tarefas);
         if (tarefas.length > 0) m.notifyAppWidgetViewDataChanged(tarefas, com.lifegaming.app.R.id.lista_tarefas);
@@ -73,6 +76,16 @@ public final class LG {
         if (acao != null) i.putExtra(EXTRA_ACAO, acao);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** Igual a abrirApp, mas mutável: serve de modelo para itens de lista (setPendingIntentTemplate). */
+    public static PendingIntent abrirAppMutavel(Context c, String acao, int req) {
+        Intent i = new Intent(c, MainActivity.class);
+        i.setAction(Intent.ACTION_VIEW);
+        i.setData(Uri.parse("lifegaming://acao/" + Uri.encode(acao)));
+        i.putExtra(EXTRA_ACAO, acao);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
     }
 
     // ===== Sessão (a mesma que o app usa; o app guarda aqui via plugin) =====

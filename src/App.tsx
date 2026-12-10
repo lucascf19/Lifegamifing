@@ -15,6 +15,8 @@ import { Confete } from './components/Confete'
 import { DoseModal } from './components/DoseModal'
 import { BarraTimer, TimerProvider, useTimer } from './components/Timer'
 import { PonteWidget } from './components/PonteWidget'
+import { Pendencias } from './components/Pendencias'
+import { FeitoAntes } from './components/FeitoAntes'
 import { consumirAcao, ouvirAcoesWidget, ouvirTodas } from './lib/ponte'
 import { META_CASA, META_MOVIMENTO, POMODORO } from './lib/game'
 import { tokenDaUrl } from './lib/publico'
@@ -56,7 +58,7 @@ function Jogo() {
     if (!pronto) return
     const parar = ouvirTodas((a) => {
       if (a.startsWith('aba:')) { const x = consumirAcao('aba:') as Aba; if (x) setAba(x) }
-      else if (a.startsWith('dia:')) setAba('calendario')
+      else if (a.startsWith('dia:') || a.startsWith('grade:')) setAba('calendario')
       else if (a.startsWith('rotina:')) setAba('inicio')
       else if (a === 'nova_tarefa' || a.startsWith('tarefa:')) setAba('tarefas')
       else if (a.startsWith('timer:')) {
@@ -90,10 +92,12 @@ function Jogo() {
         {aba === 'tarefas' && <Tarefas />}
         {aba === 'heroi' && <Heroi />}
       </main>
+      <Pendencias />
       <HumorModal />
       <DoseModal />
       <Confete />
       <PonteWidget />
+      <FeitoAntes />
       {aviso && <div className="aviso" role="status">{aviso}</div>}
       <Nav aba={aba} mudar={(a) => { setAba(a); window.scrollTo(0, 0) }} />
     </div>

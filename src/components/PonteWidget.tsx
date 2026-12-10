@@ -4,14 +4,14 @@ import { LifeWidget, nativo } from '../lib/ponte'
 import { ANON, URL } from '../lib/supabase'
 import { cfg, ligada, HIGIENE, REFEICOES, ROTINAS } from '../lib/game'
 import { isoDia, somaDias, deIsoDia, DIAS_NOMES } from '../lib/dates'
-import { contarDia } from '../lib/agenda'
+import { chipsDoDia, contarDia, itensDoDia, tarefasDoDia, COR_EVENTO, COR_PARCEIRO, COR_TAREFA } from '../lib/agenda'
 import { progressoDia } from '../screens/Rotinas'
 import { dosesDoDia } from '../screens/Alquimia'
 
 /** Monta o "retrato" do dia e entrega aos widgets da tela inicial (só no celular). */
 export function PonteWidget() {
   const st = useStore()
-  const { heroi, agua, registros, remedios, doses, tarefas, compromissos, carregando } = st
+  const { heroi, agua, registros, remedios, doses, tarefas, compromissos, carregando, compromissosParceiro, missoes, conclusoes, etiquetas, userId } = st
 
   useEffect(() => {
     if (!nativo || carregando || !heroi) return
@@ -50,18 +50,41 @@ export function PonteWidget() {
           if (n > 0) dias[d] = n
         }
 
+        // v8: grade com barrinhas (widget "Calendário em grade") e lista de cada dia (widget "Calendário + dia").
+        const todos = [...compromissos, ...compromissosParceiro]
+        const corEtq = (id: string | null | undefined) => etiquetas.find((e) => e.id === id)?.cor
+        const chips: Record<string, { t: string; c: string }[]> = {}
+        const nChips: Record<string, number> = {}
+        for (let i = -45; i <= 120; i++) {
+          const d = isoDia(somaDias(new Date(), i))
+          const cs = chipsDoDia(d, todos, tarefas, userId, corEtq).filter((c) => !c.feito)
+          if (cs.length) { chips[d] = cs.slice(0, 3).map((c) => ({ t: c.titulo, c: c.cor })); nChips[d] = cs.length }
+        }
+        const hm = (x: Date) => `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`
+        const agenda: Record<string, { h: string; t: string; k: string; c: string; f: boolean }[]> = {}
+        for (let i = -7; i <= 60; i++) {
+          const d = isoDia(somaDias(new Date(), i))
+          const itens = itensDoDia(d, missoes, todos, conclusoes, tarefas, remedios, doses).map((x) => ({
+            h: hm(x.inicio), t: x.titulo, f: x.feito,
+            k: x.tipo === 'compromisso' ? (x.comp.user_id !== userId ? 'parceiro' : 'evento') : x.tipo === 'missao' ? 'habito' : x.tipo,
+            c: x.tipo === 'compromisso' ? (x.comp.user_id !== userId ? COR_PARCEIRO : COR_EVENTO) : x.tipo === 'tarefa' ? (corEtq(x.tarefa.etiqueta_id) ?? COR_TAREFA) : x.tipo === 'missao' ? '#3fae5a' : '#9a9a9a',
+          }))
+          const semHora = tarefasDoDia(d, tarefas).map((t) => ({ h: '', t: t.titulo, f: !!t.concluida_em, k: 'tarefa', c: corEtq(t.etiqueta_id) ?? COR_TAREFA }))
+          if (itens.length || semHora.length) agenda[d] = [...itens, ...semHora]
+        }
+
         const snap = {
           url: URL, anon: ANON, hoje, copo: cfg(heroi.config).copo_ml, rotinas,
           dosesPend, dosesAmanha,
           refeicoesPend: REFEICOES.map((x) => x.id).filter((x) => !fr.has(x)), refeicoesTodas: REFEICOES.map((x) => x.id),
           higienePend: HIGIENE.map((x) => x.id).filter((x) => !fh.has(x)), higieneTodas: HIGIENE.map((x) => x.id),
-          tarefas: lista, dias,
+          tarefas: lista, dias, chips, nChips, agenda,
         }
         LifeWidget.salvar({ json: JSON.stringify(snap) }).catch((e) => console.warn('widget', e))
       } catch (e) { console.warn('widget', e) }
     }, 400)
     return () => window.clearTimeout(t)
-  }, [heroi, agua, registros, remedios, doses, tarefas, compromissos, carregando])
+  }, [heroi, agua, registros, remedios, doses, tarefas, compromissos, carregando, compromissosParceiro, missoes, conclusoes, etiquetas, userId])
 
   return null
 }
