@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
-import type { Energia, Missao, Prazo, Repete, Tarefa } from '../lib/types'
+import type { Alvo, Missao, Peso, Prazo, Repete, Tarefa } from '../lib/types'
 import { conflitosEm } from '../lib/agenda'
-import { SeletorDuracao, SeletorRepete } from '../components/Campos'
+import { SeletorAlvo, SeletorDuracao, SeletorPeso, SeletorRepete } from '../components/Campos'
+import { motorLigado } from '../lib/motorApp'
 import { DIAS_CURTOS, deIsoDia, hora as hora2, isoDia, somaDias } from '../lib/dates'
 import { textoDuracao, textoRepete } from '../lib/repete'
 import { rotinaDoDia } from '../lib/game'
@@ -116,7 +117,7 @@ export function Tarefas() {
               <ul className="lista">
                 {habitos.map((m) => (
                   <li key={m.id} className={`item ${feitosHoje.has(m.id) ? 'feito' : ''}`}>
-                    <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : '✦'}</span>
+                    <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : m.energia === 'ambos' ? '♥✦' : '✦'}</span>
                     <button className="item-corpo" onClick={() => setEditHabito(m)}>
                       <span className="item-titulo">{m.titulo}</span>
                       <small>{m.dias.length ? m.dias.map((d) => DIAS_CURTOS[d]).join(' ') : 'todo dia'}{m.horario ? ` · ${m.horario.slice(0, 5)}` : ''}</small>
@@ -209,7 +210,10 @@ export function TarefaForm({ tarefa, prazoInicial, aoFechar }: { tarefa: Tarefa 
   const [dur, setDur] = useState(tarefa?.duracao_min ?? 0)
   const [repete, setRepete] = useState<Repete>(tarefa?.repete ?? null)
   const [dias, setDias] = useState<number[]>(tarefa?.repete_dias ?? [])
-  const [energia, setEnergia] = useState<Energia>(tarefa?.energia ?? 'mp')
+  const [energia, setEnergia] = useState<Alvo>(tarefa?.energia ?? 'mp')
+  const v5 = motorLigado(store.heroi?.config)
+  const [peso, setPeso] = useState<Peso>(tarefa?.peso ?? 2)
+  const [tol, setTol] = useState(tarefa?.tolerancia_min ?? 60)
   const [notas, setNotas] = useState(tarefa?.notas ?? '')
   const [ocupado, setOcupado] = useState(false)
 
@@ -222,6 +226,7 @@ export function TarefaForm({ tarefa, prazoInicial, aoFechar }: { tarefa: Tarefa 
       await salvarTarefa({
         id: tarefa?.id, titulo: titulo.trim(), prazo, prioridade: prio, data_limite: dataFinal || null, energia, notas: notas.trim() || null,
         hora: dataFinal && hora ? hora : null, duracao_min: dur || null, repete, repete_dias: repete === 'dias' ? dias : [],
+        ...(v5 ? { peso, tolerancia_min: tol } : {}),
       })
       if (dataFinal && hora) {
         const [hh, mm] = hora.split(':').map(Number)
@@ -259,13 +264,20 @@ export function TarefaForm({ tarefa, prazoInicial, aoFechar }: { tarefa: Tarefa 
         <SeletorDuracao minutos={dur} aoMudar={setDur} horaInicio={hora || undefined} opcional />
         <SeletorRepete repete={repete} dias={dias} aoMudar={(r, d) => { setRepete(r); setDias(d) }} />
         {repete && <small className="dica">🔁 Ao concluir, você ganha o XP e a próxima já aparece{repete === 'quinzenal' ? ' (a cada 2 semanas, mesmo dia da semana)' : ''}.{!data ? ' Começa hoje.' : ''}</small>}
-        <div className="campo">
-          <span>Recupera</span>
-          <div className="segmentos">
-            <button className={energia === 'hp' ? 'on hp' : ''} onClick={() => setEnergia('hp')}>♥ HP · corpo</button>
-            <button className={energia === 'mp' ? 'on mp' : ''} onClick={() => setEnergia('mp')}>✦ MP · mente</button>
+        {v5 ? (
+          <>
+            <SeletorAlvo alvo={energia} aoMudar={setEnergia} />
+            {(data || repete) && <SeletorPeso peso={peso} tolerancia={tol} temHorario={!!hora} aoMudar={(p, t) => { setPeso(p); setTol(t) }} />}
+          </>
+        ) : (
+          <div className="campo">
+            <span>Recupera</span>
+            <div className="segmentos">
+              <button className={energia === 'hp' ? 'on hp' : ''} onClick={() => setEnergia('hp')}>♥ HP · corpo</button>
+              <button className={energia === 'mp' ? 'on mp' : ''} onClick={() => setEnergia('mp')}>✦ MP · mente</button>
+            </div>
           </div>
-        </div>
+        )}
         <label>Notas (opcional)<textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
         <button className="btn btn-principal" disabled={!titulo.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>
         {tarefa && <button className="btn btn-perigo" onClick={async () => { if (confirm(`Apagar "${tarefa.titulo}"? O XP dela também sai.`)) { await apagarTarefa(tarefa.id); aoFechar() } }}>Apagar tarefa</button>}

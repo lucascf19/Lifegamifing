@@ -496,3 +496,17 @@ button.chip-compra { cursor: pointer; }
 .pela-frente .hora-item { font-family: inherit; font-weight: 800; min-width: 48px; color: #333; }
 .pela-frente .passou .hora-item { color: #c0392b; }
 .pela-frente-feitos { padding-top: 8px; color: #666; font-weight: 700; font-size: 13px; }
+
+/* v5: motor de peso/tolerância */
+.segmentos.peso button { font-size: 13px; padding-inline: 4px; }
+.segmentos button.on.ambos { background: linear-gradient(90deg, var(--hp) 50%, var(--mp) 50%); color: #fff; }
+.segmentos button.on.peso-4 { background: #e53935; color: #fff; }
+.segmentos button.on.peso-4 small { color: #fff; }
+.chip-exausto { background: #e53935; color: #fff; }
+.dialogo + .dialogo { margin-top: 8px; }
+.dialogo.alerta-tolerancia, .dialogo.alerta-exaustao { color: #ffd400; }
+.linha-check { display: flex; gap: 8px; align-items: center; }
+.tag.ambos { background: linear-gradient(90deg, var(--hp) 50%, var(--mp) 50%); color: #fff; font-size: 10px; }
+.segmentos button.on.hp small, .segmentos button.on.mp small, .segmentos button.on.ambos small { color: #fff; opacity: .9; }
+.form label.linha-check { flex-direction: row; display: flex; align-items: center; gap: 10px; }
+.form label.linha-check input { width: 22px; height: 22px; flex: none; }
