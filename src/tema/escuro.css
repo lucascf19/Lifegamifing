@@ -1,0 +1,119 @@
+/* ===== Tema ESCURO — "RPG de bolso" (amarelo + preto, 8 bits) =====
+   Tema padrão. Cada ficha (--nome) é usada em src/styles.css via var(--nome).
+   Outro tema só precisa redefinir as fichas que mudam, em [data-tema='...']. */
+:root, [data-tema='escuro'] {
+  /* --- Paleta base --- */
+  --fundo: #121212;
+  --fundo2: #1d1d1d;
+  --amarelo: #ffd400;
+  --amarelo-esc: #c9a700;
+  --papel: #fffdf2;
+  --tinta: #1a1a1a;
+  --borda: #2b2b2b;
+  --cinza: #6b6b6b;
+  --hp: #3fae5a;
+  --hp-meio: #f2b400;
+  --hp-baixo: #d83b3b;
+  --mp: #3b8bd8;
+  --xp: #ffd400;
+  --perigo: #d83b3b;
+  --pixel: 'Press Start 2P', monospace;
+  --texto: 'Nunito', system-ui, sans-serif;
+  --nav-h: 84px;
+
+  /* --- Fichas por papel ---
+     tela-*   : fundo do app e o que fica direto sobre ele (títulos, faixa de dias, grade do mês)
+     escuro-* / menu-* : superfícies escuras (menu de baixo, avisos, chips, cronômetro)
+     o resto  : caixas claras (cartões, formulários, listas) */
+  --tela-fundo: var(--fundo);
+  --tela-texto: #fff;
+  --tela-quadriculado: #ffffff08;
+  --tela-destaque: var(--amarelo);
+  --tela-texto-suave: #bdbdbd;
+  --texto-suave: #555;
+  --tinta-texto: var(--tinta);
+  --linha: var(--tinta);
+  --caixa-friso: #b9b29a;
+  --sombra: #000;
+  --tela-fundo2: var(--fundo2);
+  --tela-destaque-esc: var(--amarelo-esc);
+  --escuro-destaque-esc: var(--amarelo-esc);
+  --escuro-fundo: var(--tinta);
+  --escuro-destaque: var(--amarelo);
+  --trilho: #444;
+  --sombra-chao: #0002;
+  --escuro-texto: #fff;
+  --realce: #fff3b0;
+  --texto-medio: #444;
+  --pontilhado: #d9d2b8;
+  --texto-suave2: #666;
+  --texto-feito: #888;
+  --texto-sobre-cor: #fff;
+  --superficie: #fff;
+  --sombra-tinta: var(--tinta);
+  --tela-borda: #333;
+  --tela-texto-fraco: #aaa;
+  --tela-selecao: var(--amarelo);
+  --tela-selecao-texto: var(--tinta);
+  --tela-borda2: #444;
+  --veu: #000a;
+  --escuro-borda: var(--amarelo);
+  --menu-brilho: #2a2a2a;
+  --menu-pontinhos: #ffffff0d;
+  --menu-botao: #262626;
+  --menu-botao-borda: #3a3a3a;
+  --menu-texto: #bdbdbd;
+  --menu-halo: #00000040;
+  --agua: #4fc3f7;
+  --agua-extra: #0277bd;
+  --agua-botao: #e1f5fe;
+  --tela-texto-suave2: #bbb;
+  --escudo: #7ed6a5;
+  --ok-fundo: #eaf8ee;
+  --ok-texto: #1e7b3a;
+  --trilho-claro: #eee;
+  --texto-fraco: #777;
+  --prio-baixa: #ddd;
+  --linha-tabela: #ccc;
+  --texto-desligado: #999;
+  --verde-texto: #2f8f47;
+  --ambar-texto: #b88600;
+  --roxo-texto: #7b4bc4;
+  --alerta-fundo: #fff4f2;
+  --estoque-ok2: #36994e;
+  --estoque-meio2: #d9a200;
+  --estoque-baixo2: #b92f2f;
+  --desligado-fundo: #e8e8e8;
+  --desligado-borda: #bbb;
+  --compra-fundo: #e6f6ea;
+  --atraso-texto: #c0392b;
+  --aviso-amarelo: #fff4c2;
+  --linha-suave: #222;
+  --selecao-dia: #f5c842;
+  --texto-hora: #333;
+  --critico: #e53935;
+  --gaveta-fundo: #fffbe6;
+  --veu-gaveta: rgba(0,0,0,.55);
+  --filtros-fundo: #f1ecd6;
+  --filtros-borda: #b9b294;
+  --tipo-evento: #eaf3ff;
+  --tipo-habito: #eef9ef;
+  --parceiro: #d81b60;
+  --casal-fundo: #fde7ef;
+  --casal-texto: #8a1240;
+  --grade-fundo: #141414;
+  --grade-borda: #2a2a2a;
+  --tela-texto-semana: #9a9a9a;
+  --domingo: #e57373;
+  --sabado: #64b5f6;
+  --grade-linha: #242424;
+  --tela-texto-dia: #eee;
+  --grade-dia-sel: #262626;
+  --grade-hoje-fundo: #fff;
+  --atraso-texto2: #b03a2e;
+  --lembrete-fundo: #f4ecfa;
+  --lembrete-cor: #8e44ad;
+  --lembrete-texto: #4a2360;
+  --lembrete-texto2: #2b1338;
+  --lembrete-texto3: #6a4a7a;
+}

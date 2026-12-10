@@ -92,10 +92,8 @@ export function contarDia(dia: string, compromissos: Compromisso[], tarefas: Tar
 /** Etiqueta curtinha de um dia no calendário em grade (estilo "barrinha colorida"). */
 export interface Chip { id: string; titulo: string; cor: string; hora: string | null; tipo: 'evento' | 'evento_parceiro' | 'tarefa' | 'lembrete'; feito: boolean }
 
-export const COR_EVENTO = '#3b8bd8'
-export const COR_PARCEIRO = '#d81b60'
-export const COR_TAREFA = '#c99a00'
-export const COR_LEMBRETE = '#8e44ad'
+import { COR_EVENTO, COR_LEMBRETE, COR_PARCEIRO, COR_TAREFA } from '../tema/cores'
+export { COR_EVENTO, COR_LEMBRETE, COR_PARCEIRO, COR_TAREFA }
 
 const ultimoDiaMes = (ano: number, mes0: number) => new Date(ano, mes0 + 1, 0).getDate()
 /** O lembrete cai neste dia? Anual: mesmo dia e mês (29/02 vira 28/02 nos anos sem 29). */

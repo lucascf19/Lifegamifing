@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 
 const EVENTO = 'lifegaming-confete'
-const CORES = ['#ffd21f', '#ffe066', '#1a1a1a', '#ff5c5c', '#4dabf7', '#51cf66', '#ffffff']
-const FORMAS = ['★', '✦', '♥']
+import { CONFETE } from '../tema/cores'
+
+const { cores: CORES, formas: FORMAS } = CONFETE.escuro
 
 /** Dispara a chuva de confete (de qualquer lugar do app). */
 export function soltarConfete(forte = false) {
