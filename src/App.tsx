@@ -13,12 +13,10 @@ import { Nav, type Aba } from './components/Nav'
 import { HumorModal } from './components/HumorModal'
 import { Confete } from './components/Confete'
 import { DoseModal } from './components/DoseModal'
-import { BarraTimer, TimerProvider, useTimer } from './components/Timer'
 import { PonteWidget } from './components/PonteWidget'
 import { Pendencias } from './components/Pendencias'
 import { FeitoAntes } from './components/FeitoAntes'
 import { consumirAcao, ouvirAcoesWidget, ouvirTodas } from './lib/ponte'
-import { META_CASA, META_MOVIMENTO, POMODORO } from './lib/game'
 import { tokenDaUrl } from './lib/publico'
 import { aplicarTema, ehTema } from './tema/tema'
 
@@ -41,9 +39,7 @@ function AppLogado() {
   if (!sessao) return <Login />
   return (
     <StoreProvider userId={sessao.user.id} key={sessao.user.id}>
-      <TimerProvider>
         <Jogo />
-      </TimerProvider>
     </StoreProvider>
   )
 }
@@ -51,7 +47,6 @@ function AppLogado() {
 function Jogo() {
   const { carregando, erro, heroi, aviso, recarregar } = useStore()
   const [aba, setAba] = useState<Aba>('inicio')
-  const { timer, iniciar } = useTimer()
   const pronto = !carregando && !!heroi
   // O tema salvo na conta vale em qualquer aparelho (o do aparelho só evita piscar na abertura).
   const temaConta = heroi?.config?.tema
@@ -65,16 +60,12 @@ function Jogo() {
       else if (a.startsWith('dia:') || a.startsWith('grade:')) setAba('calendario')
       else if (a.startsWith('rotina:')) setAba('inicio')
       else if (a === 'nova_tarefa' || a.startsWith('tarefa:')) setAba('tarefas')
-      else if (a.startsWith('timer:')) {
-        const t = consumirAcao('timer:') as 'movimento' | 'casa' | 'foco' | null
-        setAba('inicio')
-        if (t && !timer) iniciar(t, t === 'movimento' ? META_MOVIMENTO : t === 'casa' ? META_CASA : POMODORO)
-      }
+      else if (a.startsWith('timer:')) { consumirAcao('timer:'); setAba('inicio') } // widget antigo
       window.scrollTo(0, 0)
     })
     const pararNativo = ouvirAcoesWidget()
     return () => { parar(); pararNativo() }
-  }, [pronto, timer, iniciar])
+  }, [pronto])
 
   if (carregando) return <Carregando />
   if (erro && !heroi) {
@@ -89,7 +80,6 @@ function Jogo() {
 
   return (
     <div className="app">
-      <BarraTimer />
       <main className="conteudo">
         {aba === 'inicio' && <Inicio irPara={setAba} />}
         {aba === 'calendario' && <Agenda />}

@@ -8,7 +8,7 @@ import { ROTINAS } from './game'
 export const NIVEIS_AJUDA: { id: NivelAjuda; nome: string; desc: string }[] = [
   { id: 'leve', nome: 'Leve', desc: 'Você já cuida do básico sozinho. O app não monta hábitos: só o que você criar.' },
   { id: 'moderado', nome: 'Moderado', desc: 'O app monta o essencial: água, refeições e sono.' },
-  { id: 'intenso', nome: 'Intenso', desc: 'O app monta tudo: água, refeições, sono, remédios, higiene (banho e dentes), movimento, casa e foco.' },
+  { id: 'intenso', nome: 'Intenso', desc: 'O app monta tudo: água, refeições, sono, remédios e higiene (banho e dentes).' },
 ]
 
 /** Rotinas fixas que cada nível deixa ligadas. */

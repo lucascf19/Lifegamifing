@@ -18,10 +18,12 @@ export interface Heroi {
 }
 
 /** Rotinas fixas do app (cada uma pode ser ligada/desligada). */
-export type RotinaFixa = 'agua' | 'refeicao' | 'remedios' | 'movimento' | 'casa' | 'sono' | 'higiene' | 'foco'
+export type RotinaFixa = 'agua' | 'refeicao' | 'remedios' | 'sono' | 'higiene'
+/** Rotinas de cronômetro que saíram (movimento, casa, foco): ficam só no histórico. */
+export type RotinaAntiga = 'movimento' | 'casa' | 'foco'
 
 export interface Config {
-  desligadas?: RotinaFixa[]
+  desligadas?: (RotinaFixa | RotinaAntiga)[]
   refeicoes?: { cafe: string; almoco: string; jantar: string }
   lembrar_refeicoes?: boolean
   dormir?: string

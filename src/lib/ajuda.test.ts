@@ -3,17 +3,17 @@ import { aplicarMudancas, desligadasDoNivel, mudancasDoNivel } from './ajuda'
 
 describe('nível de ajuda', () => {
   it('conta nova: leve desliga tudo, moderado só deixa o essencial, intenso liga tudo', () => {
-    expect(desligadasDoNivel('leve')).toHaveLength(8)
-    expect(desligadasDoNivel('moderado')).toEqual(['remedios', 'movimento', 'casa', 'higiene', 'foco'])
+    expect(desligadasDoNivel('leve')).toHaveLength(5)
+    expect(desligadasDoNivel('moderado')).toEqual(['remedios', 'higiene'])
     expect(desligadasDoNivel('intenso')).toEqual([])
   })
   it('trocar de nível lista o que liga e o que desliga', () => {
-    expect(mudancasDoNivel('moderado', [])).toEqual({ ligar: [], desligar: ['remedios', 'movimento', 'casa', 'higiene', 'foco'] })
-    expect(mudancasDoNivel('intenso', ['higiene', 'foco'])).toEqual({ ligar: ['higiene', 'foco'], desligar: [] })
-    expect(mudancasDoNivel('leve', ['casa'])).toEqual({ ligar: [], desligar: ['agua', 'refeicao', 'remedios', 'movimento', 'sono', 'higiene', 'foco'] })
+    expect(mudancasDoNivel('moderado', [])).toEqual({ ligar: [], desligar: ['remedios', 'higiene'] })
+    expect(mudancasDoNivel('intenso', ['higiene'])).toEqual({ ligar: ['higiene'], desligar: [] })
+    expect(mudancasDoNivel('leve', ['sono'])).toEqual({ ligar: [], desligar: ['agua', 'refeicao', 'remedios', 'higiene'] })
   })
   it('só aplica o que a pessoa deixou marcado', () => {
-    expect(aplicarMudancas(['casa'], [], ['agua'])).toEqual(['agua', 'casa'])
-    expect(aplicarMudancas(['casa', 'foco'], ['foco'], [])).toEqual(['casa'])
+    expect(aplicarMudancas(['sono'], [], ['agua'])).toEqual(['agua', 'sono'])
+    expect(aplicarMudancas(['sono', 'higiene'], ['higiene'], [])).toEqual(['sono'])
   })
 })
