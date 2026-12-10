@@ -156,20 +156,19 @@ describe('escudo', () => {
 })
 
 describe('alertas da tela Início', () => {
-  it('respeitam o nível de ajuda e mostram no máximo 2', () => {
+  it('avisam peso alto/crítico e mostram no máximo 2', () => {
     const agora = t('2026-12-10T08:40')
     const av = [1, 2, 3, 4].map((p) => avaliar(oc({ id: `p${p}`, titulo: `P${p}`, regra: { peso: p as 1, horario: '08:00', tolerancia_min: 60 } }), agora))
     const estado = simularDia('2026-12-10', [], false)
-    expect(alertas(av, estado, 1, 'leve').map((a) => a.ref)).toEqual(['p4'])
-    expect(alertas(av, estado, 1, 'moderado').map((a) => a.ref)).toEqual(['p4', 'p3'])
-    expect(alertas(av, estado, 1, 'intenso', 9).map((a) => a.ref)).toEqual(['p4', 'p3', 'p2'])
+    expect(alertas(av, estado, 1).map((a) => a.ref)).toEqual(['p4', 'p3'])
+    expect(alertas(av, estado, 1, 9).map((a) => a.ref)).toEqual(['p4', 'p3'])
   })
 
   it('sugere o escudo depois de 2 falhas no dia, se houver carga', () => {
     const agora = t('2026-12-10T20:00')
     const av = ['a', 'b'].map((id) => avaliar(oc({ id, regra: { horario: '08:00' } }), agora))
     const estado = simularDia('2026-12-10', [], false)
-    expect(alertas(av, estado, 1, 'moderado').some((a) => a.tipo === 'escudo')).toBe(true)
-    expect(alertas(av, estado, 0, 'moderado').some((a) => a.tipo === 'escudo')).toBe(false)
+    expect(alertas(av, estado, 1).some((a) => a.tipo === 'escudo')).toBe(true)
+    expect(alertas(av, estado, 0).some((a) => a.tipo === 'escudo')).toBe(false)
   })
 })

@@ -119,15 +119,14 @@ export function motorHoje(d: DadosMotor, agora = new Date(), maxAlertas = 2, ini
   const antesDeHoje = saldoEscudos(fechados)
   const comHoje = saldoEscudos([...fechados, resumoDoDia(hoje, avaliacoes, escudos.has(hoje))])
   const saldoParaUsar = escudos.has(hoje) ? comHoje.saldo : antesDeHoje.saldo
-  const nivel = nivelAjuda(d.config)
   return {
-    estado, avaliacoes, nivel,
+    estado, avaliacoes,
     /** Somar ao xp_total do banco para ter o XP do motor v5. */
     xpAjuste: xpMotor - xpGravado,
     /** XP da semana para a Recompensa (dias de escudo não contam). Só se `inicioSemana` vier. */
     xpSemana,
     escudo: { ativo: escudos.has(hoje), saldo: saldoParaUsar, progresso: antesDeHoje.progresso },
-    alertas: alertas(avaliacoes.filter((a) => a.ocorrencia.dia === hoje || a.status === 'pendente'), estado, saldoParaUsar, nivel, maxAlertas),
+    alertas: alertas(avaliacoes.filter((a) => a.ocorrencia.dia === hoje || a.status === 'pendente'), estado, saldoParaUsar, maxAlertas),
     pendentesHoje: avaliacoes.filter((a) => a.status === 'pendente'),
   }
 }
