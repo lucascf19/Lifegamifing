@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
-import { contarDia, itensDoDia, tarefasDoDia } from '../lib/agenda'
+import { contarDia, itensDoDia, lembretesDoDia, tarefasDoDia } from '../lib/agenda'
 import { DIAS_NOMES, dataBonita, deIsoDia, hora, isoDia, somaDias } from '../lib/dates'
 import { horarioNoDia, rotinaDoDia } from '../lib/game'
 import { OpcoesItem, type ItemAberto } from './OpcoesItem'
@@ -13,10 +13,11 @@ import { linkAgenda } from '../lib/publico'
 import { CompromissoForm } from './Formularios'
 import { NovoItem } from './NovoItem'
 import { MesGrade } from '../components/MesGrade'
+import { LembretesDia } from '../components/LembretesDia'
 
 export function Agenda() {
   const [compartilhar, setCompartilhar] = useState(false)
-  const { missoes, compromissos: meus, compromissosParceiro, parceria, userId, conclusoes, tarefas, remedios, doses, alternarCompromisso, alternarMissao, alternarTarefa, alternarDose } = useStore()
+  const { missoes, compromissos: meus, compromissosParceiro, lembretes, parceria, userId, conclusoes, tarefas, remedios, doses, alternarCompromisso, alternarMissao, alternarTarefa, alternarDose } = useStore()
   // Agenda do casal: no Calendário aparecem os meus eventos e os dela/dele (marcados com o nome).
   const compromissos = useMemo(() => [...meus, ...compromissosParceiro], [meus, compromissosParceiro])
   const nomeOutro = parceria?.outro_nome ?? ''
@@ -58,7 +59,7 @@ export function Agenda() {
         <button className="seta" onClick={() => setInicioFaixa((x) => x - 7)} aria-label="Semana anterior">◀</button>
         {faixa.map((d) => {
           const iso = isoDia(d)
-          const n = contarDia(iso, compromissos, tarefas)
+          const n = contarDia(iso, compromissos, tarefas) + lembretesDoDia(iso, lembretes).length
           return (
             <button key={iso} className={`dia ${iso === dia ? 'sel' : ''} ${iso === hoje ? 'hoje' : ''}`} onClick={() => setDia(iso)}>
               <small>{DIAS_NOMES[d.getDay()]}</small>
@@ -72,6 +73,8 @@ export function Agenda() {
       )}
       {modo === 'grade' && <h2 className="titulo-dia">{dia === hoje ? 'Hoje · ' : ''}{dataBonita(deIsoDia(dia))}</h2>}
       {dia !== hoje && <button className="btn btn-link" onClick={() => { setDia(hoje); setInicioFaixa(0) }}>↺ Voltar para hoje</button>}
+
+      <LembretesDia dia={dia} />
 
       <Caixa titulo="COM HORÁRIO">
         {itens.length === 0 ? (
@@ -144,7 +147,7 @@ export function Agenda() {
 
       {rotinaAberta && <OpcoesItem item={rotinaAberta} aoFechar={() => setRotinaAberta(null)} />}
       {compartilhar && <Compartilhar aoFechar={() => setCompartilhar(false)} />}
-      <button className="fab" onClick={() => setNovo(true)} aria-label="Criar tarefa, hábito ou evento">+</button>
+      <button className="fab" onClick={() => setNovo(true)} aria-label="Criar tarefa, hábito, evento ou lembrete">+</button>
       {novo && <NovoItem dia={dia} aoFechar={() => setNovo(false)} />}
       {editTarefa && <TarefaForm tarefa={editTarefa} prazoInicial={editTarefa.prazo} aoFechar={() => setEditTarefa(null)} />}
       {editando && (

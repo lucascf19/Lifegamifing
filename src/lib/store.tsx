@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
+import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
 import { inicioSemana, isoDia, somaDias } from './dates'
 import { limparNotifDose, limparNotifTarefa, ouvirAcoesItens, ouvirAcoesRemedio, reagendarLembretes } from './notify'
 import { calcularAdiamento, textoData } from './adiar'
@@ -34,6 +34,8 @@ interface Dados {
    *  os do parceiro ficam aqui e só aparecem no Calendário. */
   parceria: Parceria | null
   compromissosParceiro: Compromisso[]
+  /** v8: meus lembretes + os do parceiro (agenda do casal) */
+  lembretes: Lembrete[]
 }
 
 export interface PedidoHumor { origem: OrigemHumor; referencia: string | null }
@@ -64,6 +66,8 @@ interface Store extends Dados {
   /** Agenda do casal: passa o evento para o outro (meu → dele; dele → meu). */
   transferirEvento: (id: string) => Promise<void>
   apagarCompromisso: (id: string) => Promise<void>
+  salvarLembrete: (l: Partial<Lembrete> & { titulo: string; dia: string }) => Promise<void>
+  apagarLembrete: (id: string) => Promise<void>
   alternarCompromisso: (id: string, dia: string) => Promise<void>
   salvarEtiqueta: (e: Partial<Etiqueta> & { nome: string }) => Promise<void>
   apagarEtiqueta: (id: string) => Promise<void>
@@ -106,7 +110,7 @@ interface Store extends Dados {
   apagarLinkAgenda: () => Promise<void>
 }
 
-export interface FeitoAtrasado { tipo: 'tarefa' | 'missao'; id: string; dia: string; titulo: string; sugestao: Date }
+export interface FeitoAtrasado { tipo: 'tarefa' | 'missao' | 'compromisso'; id: string; dia: string; titulo: string; sugestao: Date }
 
 const Ctx = createContext<Store | null>(null)
 
@@ -125,7 +129,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     carregando: true, erro: null, heroi: null, missoes: [], compromissos: [],
     conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, recompensa: null,
     registros: [], tarefas: [], humores: [], medidas: [], escudos: [], agendaLink: null,
-    etiquetas: [], parceria: null, compromissosParceiro: [],
+    etiquetas: [], parceria: null, compromissosParceiro: [], lembretes: [],
   })
   const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
   const [doseAberta, setDoseAberta] = useState<{ remedioId: string; dia: string; horario: string } | null>(null)
@@ -158,6 +162,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       // v6: idem para etiquetas e agenda do casal.
       const etqP = supabase.from('etiquetas').select('id,nome,cor,ordem').order('ordem').order('nome')
       const parP = supabase.rpc('minha_parceria')
+      const lemP = supabase.from('lembretes').select('*').order('dia')
       const regrasP = supabase.from('missao_regras').select('missao_id,vale_desde,energia,peso,horario,tolerancia_min')
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
         supabase.from('heroi').select('*').maybeSingle(),
@@ -182,7 +187,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       ])
       const rgr = await regrasP
       const regras = (rgr.error ? [] : rgr.data ?? []) as MissaoRegra[]
-      const [etq, par] = await Promise.all([etqP, parP])
+      const [etq, par, lem] = await Promise.all([etqP, parP, lemP])
       const parceria = ((par.error ? [] : par.data ?? []) as Parceria[])[0] ?? null
       const todosComp = (c.data ?? []) as Compromisso[]
       for (const x of [h, m, c, cc, xp, r, rm, ds, ag, rg, tf, hm, md, es, lk, ex]) falhou(x.error)
@@ -195,6 +200,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         compromissos: todosComp.filter((x) => x.user_id === userId),
         compromissosParceiro: parceria?.status === 'aceita' ? todosComp.filter((x) => x.user_id === parceria.outro_id) : [],
         etiquetas: (etq.error ? [] : etq.data ?? []) as Etiqueta[],
+        lembretes: ((lem.error ? [] : lem.data ?? []) as Lembrete[])
+          .filter((x) => x.user_id === userId || (parceria?.status === 'aceita' && x.user_id === parceria.outro_id)),
         parceria,
         conclusoes: (cc.data ?? []) as Conclusao[],
         xpTotal: (xp.data as number) ?? 0,
@@ -417,6 +424,13 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       acao(async () => falhou((await supabase.rpc('responder_parceria', { p_aceitar: aceitar })).error), aceitar ? '👥 Agenda compartilhada!' : 'Convite recusado.'),
     encerrarParceria: () =>
       acao(async () => falhou((await supabase.rpc('encerrar_parceria')).error), 'Agenda deixou de ser compartilhada.'),
+    salvarLembrete: (l) =>
+      acao(async () => {
+        const campos = { titulo: l.titulo.trim(), dia: l.dia, hora: l.hora || null, repete: l.repete ?? null, notas: l.notas?.trim() || null }
+        falhou((l.id ? await supabase.from('lembretes').update(campos).eq('id', l.id) : await supabase.from('lembretes').insert(campos)).error)
+      }, l.id ? 'Lembrete atualizado!' : '🔔 Lembrete anotado!'),
+    apagarLembrete: (id) =>
+      acao(async () => falhou((await supabase.from('lembretes').delete().eq('id', id)).error), 'Lembrete apagado.'),
     apagarCompromisso: (id) =>
       acao(async () => falhou((await supabase.from('compromissos').delete().eq('id', id)).error), 'Compromisso removido.'),
     alternarCompromisso: async (id, dia) => {
@@ -427,7 +441,17 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         await recarregar()
         if (r.data) {
           avisar('🛡 Compromisso cumprido! +10 XP')
-          pedirHumor('compromisso', d.compromissos.find((c) => c.id === id)?.titulo ?? null)
+          const comp = d.compromissos.find((c) => c.id === id)
+          pedirHumor('compromisso', comp?.titulo ?? null)
+          // Atrasado = passou 1 h do fim do evento naquele dia sem marcar.
+          if (comp) {
+            const h = new Date(comp.inicio)
+            const hhmm = `${String(h.getHours()).padStart(2, '0')}:${String(h.getMinutes()).padStart(2, '0')}`
+            const inicioDia = sugestaoFeito(dia, hhmm)
+            const [y, mo, dd] = dia.split('-').map(Number)
+            const limite = new Date(y, mo - 1, dd, h.getHours(), h.getMinutes() + comp.duracao_min + 60)
+            if (new Date() > limite) oferecerFeitoAntes({ tipo: 'compromisso', id, dia, titulo: comp.titulo, sugestao: inicioDia })
+          }
         }
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
     },
@@ -439,8 +463,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         const q = (quando > new Date() ? new Date() : quando).toISOString()
         falhou((f.tipo === 'tarefa'
           ? await supabase.from('tarefas').update({ feito_em: q }).eq('id', f.id)
-          : await supabase.from('conclusoes').update({ feito_em: q }).eq('missao_id', f.id).eq('dia', f.dia)).error)
-      }, '🕘 Anotado: feito antes. O atraso foi recalculado.'),
+          : await supabase.from('conclusoes').update({ feito_em: q }).eq(f.tipo === 'missao' ? 'missao_id' : 'compromisso_id', f.id).eq('dia', f.dia)).error)
+      }, f.tipo === 'compromisso' ? '🕘 Anotado: feito antes.' : '🕘 Anotado: feito antes. O atraso foi recalculado.'),
     alternarItem: async (tipo, item) => {
       try {
         const r = await supabase.rpc('alternar_item', { p_tipo: tipo, p_item: item, p_dia: isoDia() })

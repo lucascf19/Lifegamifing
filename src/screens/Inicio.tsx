@@ -1,3 +1,4 @@
+import { LembretesDia } from '../components/LembretesDia'
 import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
 import { agoraEProximo, itensDoDia, tarefasDoDia, type ItemAgenda } from '../lib/agenda'
@@ -138,6 +139,8 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
           {hp + mp < 110 && <button className="btn btn-link" onClick={alternarEscudo}>Dia difícil? Ativar 🛡 Modo Recuperação</button>}
         </Caixa>
       )}
+
+      <LembretesDia dia={isoDia()} />
 
       <Caixa titulo="ROTINAS DE HOJE">
         <PainelRotinas />

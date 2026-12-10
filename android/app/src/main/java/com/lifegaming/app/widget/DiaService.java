@@ -48,7 +48,7 @@ public class DiaService extends RemoteViewsService {
             boolean feito = t.optBoolean("f");
             String k = t.optString("k");
             String icone = "evento".equals(k) ? "📅 " : "parceiro".equals(k) ? "👤 " : "tarefa".equals(k) ? "📜 "
-                : "habito".equals(k) ? "⚔ " : "remedio".equals(k) ? "💊 " : "";
+                : "habito".equals(k) ? "⚔ " : "remedio".equals(k) ? "💊 " : "lembrete".equals(k) ? "🔔 " : "";
             String h = t.optString("h");
             v.setTextViewText(R.id.item_hora, h.isEmpty() ? "—" : h);
             v.setTextViewText(R.id.item_texto, (feito ? "✓ " : "") + icone + t.optString("t"));

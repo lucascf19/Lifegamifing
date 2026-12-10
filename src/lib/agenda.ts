@@ -1,4 +1,4 @@
-import type { Compromisso, Conclusao, Dose, Missao, Remedio, Tarefa } from './types'
+import type { Compromisso, Conclusao, Dose, Lembrete, Missao, Remedio, Tarefa } from './types'
 import { deIsoDia, isoDia } from './dates'
 import { horarioNoDia, rotinaDoDia } from './game'
 import { ocorreEm } from './repete'
@@ -90,17 +90,43 @@ export function contarDia(dia: string, compromissos: Compromisso[], tarefas: Tar
 }
 
 /** Etiqueta curtinha de um dia no calendário em grade (estilo "barrinha colorida"). */
-export interface Chip { id: string; titulo: string; cor: string; hora: string | null; tipo: 'evento' | 'evento_parceiro' | 'tarefa'; feito: boolean }
+export interface Chip { id: string; titulo: string; cor: string; hora: string | null; tipo: 'evento' | 'evento_parceiro' | 'tarefa' | 'lembrete'; feito: boolean }
 
 export const COR_EVENTO = '#3b8bd8'
 export const COR_PARCEIRO = '#d81b60'
 export const COR_TAREFA = '#c99a00'
+export const COR_LEMBRETE = '#8e44ad'
+
+const ultimoDiaMes = (ano: number, mes0: number) => new Date(ano, mes0 + 1, 0).getDate()
+/** O lembrete cai neste dia? Anual: mesmo dia e mês (29/02 vira 28/02 nos anos sem 29). */
+export function lembreteEm(l: Pick<Lembrete, 'dia' | 'repete'>, dia: string): boolean {
+  if (dia < l.dia) return false
+  if (!l.repete) return dia === l.dia
+  const a = deIsoDia(l.dia), d = deIsoDia(dia)
+  if (l.repete === 'semanal') return a.getDay() === d.getDay()
+  const diaCerto = Math.min(a.getDate(), ultimoDiaMes(d.getFullYear(), d.getMonth()))
+  if (l.repete === 'mensal') return d.getDate() === diaCerto
+  return d.getMonth() === a.getMonth() && d.getDate() === diaCerto
+}
+/** Lembretes do dia: sem hora primeiro, depois por hora. */
+export function lembretesDoDia(dia: string, lembretes: Lembrete[]): Lembrete[] {
+  return lembretes.filter((l) => lembreteEm(l, dia)).sort((a, b) => (a.hora ?? '').localeCompare(b.hora ?? '') || a.titulo.localeCompare(b.titulo))
+}
+/** Anos desde a data de início (para "faz 30 anos"), só para lembretes anuais com ano no passado. */
+export function anosDesde(l: Pick<Lembrete, 'dia' | 'repete'>, dia: string): number | null {
+  if (l.repete !== 'anual') return null
+  const n = Number(dia.slice(0, 4)) - Number(l.dia.slice(0, 4))
+  return n > 0 ? n : null
+}
 
 /** Eventos (meus e do parceiro) e tarefas com data do dia, por horário. Hábitos e remédios ficam de fora
  *  (repetem todo dia e encheriam a grade); eles aparecem na lista do dia. */
 export function chipsDoDia(dia: string, compromissos: Compromisso[], tarefas: Tarefa[], userId: string,
-  corEtiqueta: (id: string | null | undefined) => string | undefined = () => undefined): Chip[] {
+  corEtiqueta: (id: string | null | undefined) => string | undefined = () => undefined, lembretes: Lembrete[] = []): Chip[] {
   const out: (Chip & { ordem: string })[] = []
+  // Lembretes vêm primeiro (ordem '') e nunca contam como "feito".
+  for (const l of lembretesDoDia(dia, lembretes))
+    out.push({ id: l.id, titulo: '🔔 ' + l.titulo, cor: COR_LEMBRETE, hora: l.hora ? l.hora.slice(0, 5) : null, tipo: 'lembrete', feito: false, ordem: '' })
   for (const c of compromissos) {
     const ini0 = new Date(c.inicio)
     if (!ocorreEm(c.repete, c.repete_dias ?? [], isoDia(ini0), dia)) continue

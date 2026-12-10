@@ -28,7 +28,7 @@ export function FeitoAntes() {
       <Modal aberto={!!aberto} aoFechar={() => setAberto(null)} titulo="QUANDO VOCÊ FEZ?">
         {aberto && (
           <div className="form">
-            <p className="sub-claro"><b>{aberto.titulo}</b><br />Diga quando fez de verdade. Se foi dentro do prazo, o atraso sai da conta.</p>
+            <p className="sub-claro"><b>{aberto.titulo}</b><br />{aberto.tipo === 'compromisso' ? 'Diga quando foi de verdade, para ficar certo no histórico.' : 'Diga quando fez de verdade. Se foi dentro do prazo, o atraso sai da conta.'}</p>
             <label>Feito em
               <input type="datetime-local" value={quando} max={paraCampo(new Date())} onChange={(e) => setQuando(e.target.value)} />
             </label>

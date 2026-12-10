@@ -12,7 +12,7 @@ const MAX_CHIPS = 3
 export function MesGrade({ dia, hoje, aoEscolher, compromissos, tarefas }: {
   dia: string; hoje: string; aoEscolher: (d: string) => void; compromissos: Compromisso[]; tarefas: Tarefa[]
 }) {
-  const { userId, etiquetas } = useStore()
+  const { userId, etiquetas, lembretes } = useStore()
   const sel = deIsoDia(dia)
   const [ref, setRef] = useState({ ano: sel.getFullYear(), mes: sel.getMonth() })
   useEffect(() => { const d = deIsoDia(dia); setRef({ ano: d.getFullYear(), mes: d.getMonth() }) }, [dia])
@@ -34,7 +34,7 @@ export function MesGrade({ dia, hoje, aoEscolher, compromissos, tarefas }: {
         {datas.slice(0, semanas * 7).map((iso, i) => {
           const d = deIsoDia(iso)
           const fora = d.getMonth() !== ref.mes
-          const chips = chipsDoDia(iso, compromissos, tarefas, userId, corEtq)
+          const chips = chipsDoDia(iso, compromissos, tarefas, userId, corEtq, lembretes)
           return (
             <button key={iso} className={`mes-dia ${fora ? 'fora' : ''} ${iso === dia ? 'sel' : ''} ${iso === hoje ? 'hoje' : ''} ${i % 7 === 0 ? 'dom' : i % 7 === 6 ? 'sab' : ''}`}
               onClick={() => aoEscolher(iso)} aria-label={`${d.getDate()}: ${chips.length} itens`}>

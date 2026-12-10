@@ -192,6 +192,19 @@ export interface Compromisso {
   created_at: string
 }
 
+/** v8: só para lembrar (aniversários etc.). Sem caixinha, sem pontos, sem notificação. */
+export type RepeteLembrete = 'anual' | 'mensal' | 'semanal' | null
+export interface Lembrete {
+  id: string
+  user_id: string
+  titulo: string
+  dia: string
+  hora: string | null
+  repete: RepeteLembrete
+  notas: string | null
+  created_at: string
+}
+
 export interface Conclusao {
   id: string
   user_id: string
