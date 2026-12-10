@@ -10,6 +10,8 @@ import { Sprite } from '../components/Sprite'
 import { diaCompleto } from './Rotinas'
 import { ConfigAgua, GerenciarRemedios, RemediosHoje } from './Alquimia'
 import { OPCOES_ADIAR, type ModoAdiar } from '../lib/adiar'
+import { motorLigado, nivelAjuda } from '../lib/motorApp'
+import type { NivelAjuda } from '../lib/types'
 
 export function useCristais() {
   const s = useStore()
@@ -35,6 +37,7 @@ export function Heroi() {
   const [rotinas, setRotinas] = useState(false)
   const [aguaCfg, setAguaCfg] = useState(false)
   const [adiarCfg, setAdiarCfg] = useState(false)
+  const [motorCfg, setMotorCfg] = useState(false)
   const [periodo, setPeriodo] = useState(30)
   const nCristais = useCristais()
 
@@ -202,6 +205,7 @@ export function Heroi() {
         <button className="btn" onClick={() => setAguaCfg(true)}>💧 Água: copo padrão ({cfg(heroi?.config).copo_ml} ml), meta e lembretes</button>
         <button className="btn" onClick={() => setRotinas(true)}>⚙ Rotinas fixas, refeições e sono</button>
         <button className="btn" onClick={() => setAdiarCfg(true)}>⏭ Adiar tarefa (notificação): {OPCOES_ADIAR.find((o) => o.id === cfg(heroi?.config).adiar_para)?.nome}</button>
+        <button className="btn" onClick={() => setMotorCfg(true)}>🎯 Pontuação e ajuda: {motorLigado(heroi?.config) ? `motor v5 · ajuda ${nivelAjuda(heroi?.config)}` : 'clássica'}</button>
         <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
         <small className="sub-claro">Modo Recuperação: um dia sem cobrança. A sequência não quebra.</small>
         {perm === 'web' ? (
@@ -236,6 +240,7 @@ export function Heroi() {
       {rotinas && <ConfigRotinas aoFechar={() => setRotinas(false)} />}
       {aguaCfg && <ConfigAgua aoFechar={() => setAguaCfg(false)} />}
       {adiarCfg && <ConfigAdiar aoFechar={() => setAdiarCfg(false)} />}
+      {motorCfg && <ConfigMotor aoFechar={() => setMotorCfg(false)} />}
     </div>
   )
 }
@@ -343,6 +348,41 @@ function ConfigRotinas({ aoFechar }: { aoFechar: () => void }) {
         </div>
         <label>Meta de foco por dia<select value={foco} onChange={(e) => setFoco(Number(e.target.value))}>{[25, 50, 75, 100, 150].map((m) => <option key={m} value={m}>{m} min ({m / 25} pomodoro{m > 25 ? 's' : ''})</option>)}</select></label>
         <small className="sub-claro">Meta de água: toque em Água na tela inicial › ⚙ Meta e lembretes.</small>
+        <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
+      </div>
+    </Modal>
+  )
+}
+
+const NIVEIS: { id: NivelAjuda; nome: string; desc: string }[] = [
+  { id: 'leve', nome: 'Leve', desc: 'Só lembra das missões críticas. Sem alertas de tolerância.' },
+  { id: 'moderado', nome: 'Moderado', desc: 'Lembra no horário e avisa 30 min antes de estourar a tolerância (peso alto ou crítico).' },
+  { id: 'intenso', nome: 'Intenso', desc: 'Lembra 15 min antes, avisa 1h e 15 min antes de estourar, e destaca mais na tela.' },
+]
+
+function ConfigMotor({ aoFechar }: { aoFechar: () => void }) {
+  const { heroi, salvarConfig } = useStore()
+  const [ligado, setLigado] = useState(motorLigado(heroi?.config))
+  const [nivel, setNivel] = useState<NivelAjuda>(nivelAjuda(heroi?.config))
+  async function salvar() {
+    const base: Config = { ...(heroi?.config ?? {}), ajuda: nivel }
+    if (ligado && !base.motor_v5_desde) base.motor_v5_desde = isoDia(new Date())
+    if (!ligado) delete base.motor_v5_desde
+    await salvarConfig(base)
+    aoFechar()
+  }
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="PONTUAÇÃO E AJUDA">
+      <div className="form">
+        <label className="linha-check"><input type="checkbox" checked={ligado} onChange={(e) => setLigado(e.target.checked)} /> Motor v5 (teste): peso, tolerância, exaustão e escudo</label>
+        <small>Conta a partir de hoje. Antes disso, nada muda. Pode desligar a qualquer momento.</small>
+        <small>Nível de ajuda (só muda lembretes e alertas, nunca a pontuação):</small>
+        <div className="opcoes-adiar">
+          {NIVEIS.map((n) => (
+            <button key={n.id} type="button" className={`pilula ${nivel === n.id ? 'on' : ''}`} onClick={() => setNivel(n.id)}>{n.nome}</button>
+          ))}
+        </div>
+        <small>{NIVEIS.find((n) => n.id === nivel)!.desc}</small>
         <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
       </div>
     </Modal>

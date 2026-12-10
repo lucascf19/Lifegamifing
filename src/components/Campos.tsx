@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import type { Alvo, Peso } from '../lib/motor'
+import { DANO_FALHA, PESO_NOME, XP_POR_PESO } from '../lib/motor'
 import type { Repete } from '../lib/types'
 import { DIAS_CURTOS } from '../lib/dates'
 import { OPCOES_REPETE, textoDuracao } from '../lib/repete'
@@ -61,6 +64,57 @@ export function SeletorDuracao({ minutos, aoMudar, horaInicio, opcional = false 
         <label><input type="number" inputMode="numeric" min={0} max={59} step={5} value={m} onChange={(e) => aoMudar(h * 60 + Math.min(59, Math.max(0, Number(e.target.value) || 0)))} /> min</label>
         {fim && <span className="termina">⏱ termina às <b>{fim}</b></span>}
       </div>
+    </div>
+  )
+}
+
+// ===== v5: atributo, peso e tolerância (escolha em 1 toque; tolerância fica recolhida) =====
+
+const TOLERANCIAS = [0, 15, 30, 60, 120, 180, 360] as const
+export const textoTolerancia = (m: number) => (m === 0 ? 'sem tolerância' : m < 60 ? `${m} min` : `${m / 60} h`)
+
+export function SeletorAlvo({ alvo, aoMudar }: { alvo: Alvo; aoMudar: (a: Alvo) => void }) {
+  return (
+    <div className="campo">
+      <span>Recupera</span>
+      <div className="segmentos">
+        <button type="button" className={alvo === 'hp' ? 'on hp' : ''} onClick={() => aoMudar('hp')}>♥ Corpo<br /><small>HP</small></button>
+        <button type="button" className={alvo === 'mp' ? 'on mp' : ''} onClick={() => aoMudar('mp')}>✦ Mente<br /><small>MP</small></button>
+        <button type="button" className={alvo === 'ambos' ? 'on ambos' : ''} onClick={() => aoMudar('ambos')}>♥✦ Ambos<br /><small>50/50</small></button>
+      </div>
+    </div>
+  )
+}
+
+export function SeletorPeso({ peso, tolerancia, temHorario, aoMudar }: {
+  peso: Peso; tolerancia: number; temHorario: boolean; aoMudar: (p: Peso, tol: number) => void
+}) {
+  const [abrir, setAbrir] = useState(false)
+  return (
+    <div className="campo">
+      <span>Peso</span>
+      <div className="segmentos peso">
+        {([1, 2, 3, 4] as const).map((p) => (
+          <button key={p} type="button" className={peso === p ? `on peso-${p}` : ''} onClick={() => aoMudar(p, tolerancia)}>
+            {PESO_NOME[p]}<br /><small>+{XP_POR_PESO[p]} XP</small>
+          </button>
+        ))}
+      </div>
+      <small className="dica">
+        {peso === 4 ? '🔒 Crítico: o escudo não protege e "não vou hoje" não livra.' : `Se não fizer: −${DANO_FALHA[peso]} de energia.`}{' '}
+        <button type="button" className="btn-inline" onClick={() => setAbrir((x) => !x)}>
+          ⏳ Tolerância: {textoTolerancia(tolerancia)}{temHorario ? ' depois do horário' : ' depois do fim do dia'} {abrir ? '▴' : '▾'}
+        </button>
+      </small>
+      {abrir && (
+        <div className="pilulas">
+          {TOLERANCIAS.map((t) => (
+            <button key={t} type="button" className={`pilula ${tolerancia === t ? 'on' : ''}`} onClick={() => { aoMudar(peso, t); setAbrir(false) }}>
+              {textoTolerancia(t)}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

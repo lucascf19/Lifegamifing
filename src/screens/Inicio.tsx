@@ -9,10 +9,12 @@ import type { Aba } from '../components/Nav'
 import { PainelRotinas } from './Rotinas'
 import { useCristais } from './Heroi'
 import { OpcoesItem, type ItemAberto } from './OpcoesItem'
+import { motorHoje, motorLigado } from '../lib/motorApp'
 
 export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
+  const store = useStore()
   const { heroi, missoes, compromissos, conclusoes, tarefas, humores, escudos, pontos, xpTotal, recompensa, remedios, doses,
-    alternarMissao, alternarCompromisso, alternarTarefa, alternarDose, alternarEscudo, pedirHumor, pedidoHumor } = useStore()
+    alternarMissao, alternarCompromisso, alternarTarefa, alternarDose, alternarEscudo, pedirHumor, pedidoHumor, avisar } = store
   const hoje = isoDia()
   const cristais = useCristais()
   const [aberto, setAberto] = useState<ItemAberto | null>(null)
@@ -26,8 +28,19 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
 
   if (!heroi) return null
   const agora = new Date()
-  const { hp, mp } = energiaHoje(pontos, hoje)
-  const lv = nivelDe(xpTotal)
+  // v5 (Ajustes › Motor v5): HP/MP/XP vêm do motor (peso, tolerância, exaustão, escudo).
+  const semana = isoDia(inicioSemana())
+  const mt = motorLigado(heroi.config)
+    ? motorHoje({ ...store, config: heroi.config }, agora, 2, semana)
+    : null
+  const { hp, mp } = mt ? mt.estado : energiaHoje(pontos, hoje)
+  const lv = nivelDe(xpTotal + (mt?.xpAjuste ?? 0))
+  const pendente = new Map((mt?.pendentesHoje ?? []).map((a) => [a.ocorrencia.id, a]))
+  const avalDe = (i: ItemAgenda) => pendente.get(i.tipo === 'missao' ? `missao:${i.id}:${hoje}` : `tarefa:${i.id}`)
+  const usarEscudo = () => {
+    if (mt && !mt.escudo.ativo && mt.escudo.saldo < 1) { avisar('Sem escudo agora. Você ganha 1 toda segunda e +1 a cada 5 dias consistentes.'); return }
+    alternarEscudo()
+  }
   const h = humor(hp, mp)
   const streak = sequencia(pontos, agora, escudos)
   const buff = buffAtivo(tarefas)
@@ -57,8 +70,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const curtas = tarefas.filter((t) => !t.concluida_em && t.prazo === 'curto')
     .sort((a, b) => a.prioridade - b.prioridade || (a.data_limite ?? '9').localeCompare(b.data_limite ?? '9'))
 
-  const semana = isoDia(inicioSemana())
-  const xpSemana = pontos.filter((c) => c.dia >= semana).reduce((s, c) => s + c.xp, 0)
+  const xpSemana = mt ? mt.xpSemana : pontos.filter((c) => c.dia >= semana).reduce((s, c) => s + c.xp, 0)
 
   return (
     <div className="tela">
@@ -87,11 +99,26 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
           <span className="chip">🔥 {streak} {streak === 1 ? 'dia seguido' : 'dias seguidos'}</span>
           <span className="chip">💎 {cristais}</span>
           {buff && <span className="chip chip-buff">★ +25% XP até {hora(buff)}</span>}
-          {recuperacao && <span className="chip chip-escudo">🛡 Recuperação</span>}
+          {recuperacao && <span className="chip chip-escudo">🛡 {mt ? 'Escudo ativo' : 'Recuperação'}</span>}
+          {mt && !recuperacao && <span className="chip">🛡 {mt.escudo.saldo}</span>}
+          {mt?.estado.exausto && <span className="chip chip-exausto">😵 Exausto</span>}
         </div>
       </Caixa>
 
-      {recuperacao ? (
+      {mt ? (
+        <Caixa escura>
+          {recuperacao ? (
+            <p className="dialogo">🛡 ESCUDO ATIVO. Leve e moderado não tiram energia hoje; alto tira metade; crítico continua valendo. A recompensa da semana pausa hoje.</p>
+          ) : mt.alertas.length ? (
+            mt.alertas.map((a) => <p key={a.texto} className={`dialogo alerta-${a.tipo}`}>{a.texto}</p>)
+          ) : (
+            <p className="dialogo">{heroi.nome.toUpperCase()} {h.frase}</p>
+          )}
+          {recuperacao ? <button className="btn btn-link" onClick={usarEscudo}>Desligar escudo (a carga volta)</button>
+            : mt.escudo.saldo > 0 && (mt.estado.exausto || hp + mp < 110 || mt.alertas.some((a) => a.tipo === 'escudo'))
+              && <button className="btn btn-link" onClick={usarEscudo}>Dia difícil? Usar 🛡 escudo ({mt.escudo.saldo})</button>}
+        </Caixa>
+      ) : recuperacao ? (
         <Caixa escura>
           <p className="dialogo">🛡 MODO RECUPERAÇÃO. Hoje não tem cobrança: faça só o que der. Sua sequência está protegida.</p>
           <button className="btn btn-link" onClick={alternarEscudo}>Desligar</button>
@@ -128,12 +155,16 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
           <ul className="lista">
             {pendentes.map((i) => {
               const passou = i.fim < agora && i.inicio < agora
+              const av = mt ? avalDe(i) : undefined
+              const aviso = !passou ? '' : !mt ? ' · ⚠ passou'
+                : av?.faltamMin != null ? ` · ⏳ tolerância: ${textoTempoCurto(av.faltamMin)}`
+                : i.tipo === 'missao' || i.tipo === 'tarefa' ? ' · ✖ estourou' : ' · ⚠ passou'
               return (
                 <li key={i.tipo + i.id} className={`item ${passou ? 'passou' : ''}`}>
                   <span className="hora-item">{hora(i.inicio)}</span>
                   <button className="item-corpo" onClick={() => abrir(i)} disabled={i.tipo === 'remedio'}>
                     <span className="item-titulo">{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : i.tipo === 'remedio' ? '💊 ' : '📅 '}{i.titulo}</span>
-                    <small>{i.tipo === 'missao' ? 'rotina' : i.tipo === 'tarefa' ? 'tarefa' : i.tipo === 'remedio' ? (i.remedio.dose ?? 'remédio') : 'compromisso'}{passou ? ' · ⚠ passou' : ''}</small>
+                    <small>{i.tipo === 'missao' ? 'rotina' : i.tipo === 'tarefa' ? 'tarefa' : i.tipo === 'remedio' ? (i.remedio.dose ?? 'remédio') : 'compromisso'}{aviso}</small>
                   </button>
                   <Check marcado={false} rotulo={`Concluir ${i.titulo}`} aoClicar={() => marcar(i)} />
                 </li>
@@ -191,7 +222,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
           <ul className="lista">
             {habitos.map((m) => (
               <li key={m.id} className={`item ${feitos.has(m.id) ? 'feito' : ''}`}>
-                <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : '✦'}</span>
+                <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : m.energia === 'ambos' ? '♥✦' : '✦'}</span>
                 <button className="item-corpo" onClick={() => setAberto({ tipo: 'missao', missao: m, dia: hoje })}>
                   <span className="item-titulo">{m.titulo}{horarioNoDia(m, hoje) && <small> · {horarioNoDia(m, hoje)!.slice(0, 5)}</small>}</span>
                 </button>
@@ -230,4 +261,8 @@ function ItemAgora({ titulo, sub, destaque = false, feito, aoMarcar, aoAbrir }: 
 function saudacao(d: Date): string {
   const h = d.getHours()
   return h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
+}
+
+function textoTempoCurto(min: number): string {
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`
 }

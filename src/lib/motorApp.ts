@@ -1,0 +1,120 @@
+// Ponte entre os dados do app (store) e o motor puro (motor.ts).
+// Monta as ocorrências e os ganhos prontos a partir das tabelas; o motor faz o resto.
+import type { Agua, Compromisso, Conclusao, Config, Dose, Missao, MissaoRegra, Registro, Tarefa } from './types'
+import { horarioNoDia, rotinaDoDia } from './game'
+import { deIsoDia, isoDia, somaDias } from './dates'
+import {
+  alertas, avaliar, estadoDe, resumoDoDia, saldoEscudos, simularDia, REGRA_PADRAO,
+  type GanhoPronto, type NivelAjuda, type Ocorrencia, type Regra,
+} from './motor'
+
+export interface DadosMotor {
+  missoes: Missao[]
+  conclusoes: Conclusao[]
+  tarefas: Tarefa[]
+  compromissos: Compromisso[]
+  doses: Dose[]
+  agua: Agua[]
+  registros: Registro[]
+  escudos: string[]
+  config: Config | undefined
+}
+
+export const motorLigado = (c: Config | undefined) => !!c?.motor_v5_desde
+export const nivelAjuda = (c: Config | undefined): NivelAjuda => c?.ajuda ?? 'moderado'
+
+/** Regra que valia num dia: a mais recente com vale_desde <= dia; sem histórico, a atual da missão. */
+export function regraNoDia(m: Missao, dia: string): Regra {
+  const hist = (m.regras ?? []).filter((r) => r.vale_desde <= dia).sort((a, b) => b.vale_desde.localeCompare(a.vale_desde))[0] as MissaoRegra | undefined
+  const base = hist ?? m
+  return {
+    alvo: base.energia ?? REGRA_PADRAO.alvo,
+    peso: base.peso ?? REGRA_PADRAO.peso,
+    horario: horarioNoDia({ ...m, horario: base.horario }, dia),
+    tolerancia_min: base.tolerancia_min ?? REGRA_PADRAO.tolerancia_min,
+  }
+}
+
+const quando = (feito: string | null | undefined, marcado: string) => new Date(feito ?? marcado)
+
+/** Todas as ocorrências (rotinas por dia + tarefas com data) entre `de` e `ate`. */
+export function ocorrencias(d: DadosMotor, de: string, ate: string): Ocorrencia[] {
+  const out: Ocorrencia[] = []
+  for (let dia = de; dia <= ate; dia = isoDia(somaDias(deIsoDia(dia), 1))) {
+    for (const m of d.missoes) {
+      const pulada = (m.excecoes ?? []).some((e) => e.dia === dia && e.novo_dia === null)
+      if (!rotinaDoDia(m, dia) && !pulada) continue
+      const c = d.conclusoes.find((x) => x.missao_id === m.id && x.dia === dia)
+      out.push({ id: `missao:${m.id}:${dia}`, titulo: m.titulo, dia, regra: regraNoDia(m, dia), pulada,
+        feitaEm: c ? quando(c.feito_em, c.created_at) : null })
+    }
+  }
+  for (const t of d.tarefas) {
+    const feitaEm = t.concluida_em ? quando(t.feito_em, t.concluida_em) : null
+    // Com data: avaliada no dia da data. Sem data: só entra quando é concluída (nunca falha).
+    const dia = t.data_limite ?? (feitaEm ? isoDia(feitaEm) : null)
+    if (!dia || dia < de || dia > ate) continue
+    out.push({
+      id: `tarefa:${t.id}`, titulo: t.titulo, dia, pulada: false, feitaEm, ligaBuff: t.prazo === 'longo',
+      regra: t.data_limite
+        ? { alvo: t.energia, peso: t.peso ?? 2, horario: t.hora, tolerancia_min: t.tolerancia_min ?? 60 }
+        : { alvo: t.energia, peso: t.peso ?? 2, horario: null, tolerancia_min: 1440 },
+    })
+  }
+  return out
+}
+
+/** Pontos que já vêm gravados (água, doses, rotinas fixas, compromissos). */
+export function ganhosProntos(d: DadosMotor, de: string): GanhoPronto[] {
+  return [
+    ...d.agua.filter((a) => a.dia >= de).map((a) => ({ id: `agua:${a.id}`, quando: new Date(a.created_at), dia: a.dia, xp: a.xp, hp: a.hp, mp: 0 })),
+    ...d.doses.filter((x) => x.dia >= de && !x.pulada).map((x) => ({ id: `dose:${x.id}`, quando: new Date(x.tomado_em), dia: x.dia, xp: x.xp, hp: x.hp, mp: x.mp })),
+    ...d.registros.filter((r) => r.dia >= de).map((r) => ({ id: `reg:${r.id}`, quando: new Date(r.created_at), dia: r.dia, xp: r.xp, hp: r.hp, mp: r.mp })),
+    ...d.conclusoes.filter((c) => c.compromisso_id && c.dia >= de).map((c) => ({ id: `comp:${c.id}`, quando: new Date(c.created_at), dia: c.dia, xp: c.xp, hp: c.hp, mp: c.mp })),
+  ]
+}
+
+/** Estado de hoje + avaliações + escudos + alertas. Só faz sentido com o motor ligado. */
+export function motorHoje(d: DadosMotor, agora = new Date(), maxAlertas = 2, inicioSemana?: string) {
+  const hoje = isoDia(agora)
+  const desde = d.config?.motor_v5_desde ?? hoje
+  // O app carrega 120 dias; antes disso (ou antes de ligar o v5) valem os pontos já gravados.
+  const limite120 = isoDia(somaDias(agora, -120))
+  const de = desde > hoje ? hoje : desde < limite120 ? limite120 : desde
+  const escudos = new Set(d.escudos)
+  const ocs = ocorrencias(d, de, hoje)
+  const { avaliacoes, estado, lancamentos } = estadoDe(hoje, { ocorrencias: ocs, ganhosProntos: ganhosProntos(d, de), escudos, agora })
+
+  // XP: o total do banco (xp_total) traz o XP gravado pelo cálculo antigo nas missões/tarefas.
+  // Troca, a partir de `de`, o gravado pelo calculado (com peso, bônus e exaustão).
+  let xpMotor = 0, xpSemana = 0
+  for (let x = de; x <= hoje; x = isoDia(somaDias(deIsoDia(x), 1))) {
+    const e = x === hoje ? estado : simularDia(x, lancamentos, escudos.has(x))
+    xpMotor += e.lancamentos.filter((l) => l.ref.startsWith('missao:') || l.ref.startsWith('tarefa:')).reduce((s, l) => s + l.xp, 0)
+    if (inicioSemana && x >= inicioSemana) xpSemana += e.xpRecompensa
+  }
+  const ids = new Set(ocs.map((o) => o.id))
+  const xpGravado =
+    d.conclusoes.filter((c) => c.missao_id && ids.has(`missao:${c.missao_id}:${c.dia}`)).reduce((s, c) => s + c.xp, 0) +
+    d.tarefas.filter((t) => ids.has(`tarefa:${t.id}`)).reduce((s, t) => s + t.xp, 0)
+  // Cargas do escudo: dias fechados antes de hoje + hoje (se o escudo já está ligado, ele conta).
+  const dias: string[] = []
+  for (let x = de; x <= hoje; x = isoDia(somaDias(deIsoDia(x), 1))) dias.push(x)
+  const fechados = dias.filter((x) => x < hoje).map((x) => resumoDoDia(x, avaliacoes, escudos.has(x)))
+  const antesDeHoje = saldoEscudos(fechados)
+  const comHoje = saldoEscudos([...fechados, resumoDoDia(hoje, avaliacoes, escudos.has(hoje))])
+  const saldoParaUsar = escudos.has(hoje) ? comHoje.saldo : antesDeHoje.saldo
+  const nivel = nivelAjuda(d.config)
+  return {
+    estado, avaliacoes, nivel,
+    /** Somar ao xp_total do banco para ter o XP do motor v5. */
+    xpAjuste: xpMotor - xpGravado,
+    /** XP da semana para a Recompensa (dias de escudo não contam). Só se `inicioSemana` vier. */
+    xpSemana,
+    escudo: { ativo: escudos.has(hoje), saldo: saldoParaUsar, progresso: antesDeHoje.progresso },
+    alertas: alertas(avaliacoes.filter((a) => a.ocorrencia.dia === hoje || a.status === 'pendente'), estado, saldoParaUsar, nivel, maxAlertas),
+    pendentesHoje: avaliacoes.filter((a) => a.status === 'pendente'),
+  }
+}
+
+export { avaliar }

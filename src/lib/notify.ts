@@ -5,6 +5,8 @@ import { ocorreEm } from './repete'
 import { isoDia, somaDias } from './dates'
 import { cfg, horarioNoDia, ligada, rotinaDoDia } from './game'
 import { OPCOES_ADIAR } from './adiar'
+import { PLANOS, limiteDe } from './motor'
+import { motorLigado, nivelAjuda, regraNoDia } from './motorApp'
 
 // Lembretes locais (funcionam sem internet, no próprio celular).
 // Toda vez que os dados mudam, apagamos tudo e agendamos de novo — simples e sem duplicatas.
@@ -185,8 +187,12 @@ export async function reagendarLembretes(d: DadosLembrete) {
   // Missões de rotina com horário: uma por dia nos próximos 7 dias, respeitando
   // "não vou hoje" / "mudar só esta vez" e pulando as já feitas.
   const feitasM = new Set((d.conclusoes ?? []).filter((c) => c.missao_id).map((c) => c.missao_id! + c.dia))
+  // Motor v5: o nível de ajuda decide QUAIS missões lembram e QUANDO (nunca muda pontos).
+  const v5 = motorLigado(d.heroi?.config)
+  const plano = PLANOS[nivelAjuda(d.heroi?.config)]
   for (const m of d.missoes) {
     if (m.tipo !== 'rotina' || m.arquivada) continue
+    if (v5 && (m.peso ?? 2) < plano.pesoMinLembrete) continue
     for (let k = 0; k < 7; k++) {
       const dia = somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()), k)
       const iso = isoDia(dia)
@@ -203,6 +209,24 @@ export async function reagendarLembretes(d: DadosLembrete) {
         body: 'Hora da missão de rotina. Bora ganhar XP!',
         schedule: { at, allowWhileIdle: true },
       })
+      if (!v5) continue
+      const regra = regraNoDia(m, iso)
+      const extras: [string, Date, string][] = []
+      for (const min of plano.antesDoHorario) extras.push([`pre${min}`, new Date(at.getTime() - min * 60_000), `Daqui a ${min} min.`])
+      if (regra.peso >= plano.pesoMinAlerta) {
+        const lim = limiteDe(iso, regra)
+        for (const min of plano.antesDoLimite) extras.push([`lim${min}`, new Date(lim.getTime() - min * 60_000), `Faltam ${min} min de tolerância.`])
+      }
+      for (const [k, quando, body] of extras) {
+        if (quando.getTime() <= agora.getTime()) continue
+        lista.push({
+          id: idDe('m' + k + m.id + iso), channelId: CANAL,
+          actionTypeId: TIPO_AGENDA, autoCancel: false,
+          extra: { tipo: 'missao', ref: m.id, dia: iso },
+          title: `⏳ ${m.titulo}`, body,
+          schedule: { at: quando, allowWhileIdle: true },
+        })
+      }
     }
   }
 
@@ -256,7 +280,7 @@ export async function reagendarLembretes(d: DadosLembrete) {
   }
 
   // Refeições e hora de dormir (rotinas fixas)
-  if (h) {
+  if (h && (!v5 || plano.rotinasFixas)) {
     const c = cfg(h.config)
     if (ligada(h.config, 'refeicao') && c.lembrar_refeicoes) {
       const nomes = { cafe: '☕ Café da manhã', almoco: '🍽 Almoço', jantar: '🍲 Jantar' } as const

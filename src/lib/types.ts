@@ -1,4 +1,6 @@
 export type Energia = 'hp' | 'mp'
+import type { Alvo, NivelAjuda, Peso } from './motor'
+export type { Alvo, NivelAjuda, Peso }
 export type TipoMissao = 'rotina' | 'jornada'
 
 export interface Heroi {
@@ -30,6 +32,10 @@ export interface Config {
   copo_ml?: number
   /** Para quando vai a tarefa ao tocar "Adiar" na notificação */
   adiar_para?: '1h' | 'amanha' | 'segunda' | 'sabado' | 'livre' | 'perguntar'
+  /** v5: intensidade dos lembretes e alertas (não mexe no cálculo) */
+  ajuda?: NivelAjuda
+  /** v5: dias a partir desta data usam o motor novo; antes, os pontos já gravados */
+  motor_v5_desde?: string
 }
 
 export type TipoRegistro = 'refeicao' | 'higiene' | 'sono' | 'movimento' | 'casa' | 'foco'
@@ -59,7 +65,12 @@ export interface Tarefa {
   prazo: Prazo
   prioridade: 1 | 2 | 3
   data_limite: string | null
-  energia: Energia
+  energia: Alvo
+  /** v5: 1 Leve · 2 Moderado · 3 Alto · 4 Crítico */
+  peso: Peso
+  tolerancia_min: number
+  /** v5: quando foi feita, se diferente de concluida_em ("esqueci de marcar") */
+  feito_em: string | null
   notas: string | null
   /** "HH:MM:SS" — com data_limite, aparece na agenda */
   hora: string | null
@@ -107,8 +118,12 @@ export interface Missao {
   user_id: string
   titulo: string
   tipo: TipoMissao
-  energia: Energia
+  energia: Alvo
+  /** v4: ainda gravada para o app antigo; o motor v5 usa `peso` */
   dificuldade: 1 | 2 | 3
+  /** v5 */
+  peso: Peso
+  tolerancia_min: number
   /** Rotina: dias da semana (0 = domingo … 6 = sábado). Vazio = todo dia. */
   dias: number[]
   /** Rotina: horário "HH:MM:SS" opcional (vira lembrete diário). */
@@ -121,6 +136,18 @@ export interface Missao {
   created_at: string
   /** Exceções "só naquele dia" (carregadas à parte e anexadas pelo store). */
   excecoes?: MissaoExcecao[]
+  /** v5: regras por data (carregadas à parte). */
+  regras?: MissaoRegra[]
+}
+
+/** v5: regra que valia para a missão a partir de um dia (histórico, não se reescreve). */
+export interface MissaoRegra {
+  missao_id: string
+  vale_desde: string
+  energia: Alvo
+  peso: Peso
+  horario: string | null
+  tolerancia_min: number
 }
 
 /** Rotina pulada (novo_dia null) ou movida só uma vez. */
@@ -156,6 +183,8 @@ export interface Conclusao {
   hp: number
   mp: number
   created_at: string
+  /** v5: quando foi feita de verdade; null = na hora em que marcou (created_at) */
+  feito_em: string | null
 }
 
 export interface Recompensa {

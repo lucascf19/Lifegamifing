@@ -113,7 +113,7 @@ export function Agenda() {
           <ul className="lista">
             {semHorario.map((m) => (
               <li key={m.id} className={`item ${feitosHoje.has(m.id) ? 'feito' : ''}`}>
-                <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : '✦'}</span>
+                <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : m.energia === 'ambos' ? '♥✦' : '✦'}</span>
                 <button className="item-corpo" onClick={() => setRotinaAberta({ tipo: 'missao', missao: m, dia })}><span className="item-titulo">{m.titulo}</span></button>
                 <Check marcado={feitosHoje.has(m.id)} rotulo={`Concluir ${m.titulo}`} aoClicar={() => alternarMissao(m.id, dia)} />
               </li>

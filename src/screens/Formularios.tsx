@@ -1,19 +1,23 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
-import type { Compromisso, Energia, Missao, Repete, TipoMissao } from '../lib/types'
+import type { Alvo, Compromisso, Missao, Peso, Repete, TipoMissao } from '../lib/types'
 import { DIAS_CURTOS, deIsoDia, isoDia, hora, somaDias } from '../lib/dates'
 import { conflitosEm } from '../lib/agenda'
 import { ocorreEm } from '../lib/repete'
-import { SeletorDuracao, SeletorRepete } from '../components/Campos'
+import { SeletorAlvo, SeletorDuracao, SeletorPeso, SeletorRepete } from '../components/Campos'
+import { motorLigado } from '../lib/motorApp'
 import { DIFICULDADE_NOME, XP_POR_DIFICULDADE } from '../lib/game'
 import { Modal } from '../components/ui'
 
 export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao | null; tipoInicial: TipoMissao; aoFechar: () => void }) {
-  const { salvarMissao, apagarMissao } = useStore()
+  const { salvarMissao, apagarMissao, heroi } = useStore()
+  const v5 = motorLigado(heroi?.config)
   const [titulo, setTitulo] = useState(missao?.titulo ?? '')
   const tipo: TipoMissao = missao?.tipo ?? tipoInicial
-  const [energia, setEnergia] = useState<Energia>(missao?.energia ?? 'hp')
+  const [energia, setEnergia] = useState<Alvo>(missao?.energia ?? (v5 ? 'mp' : 'hp'))
   const [dif, setDif] = useState<1 | 2 | 3>(missao?.dificuldade ?? 1)
+  const [peso, setPeso] = useState<Peso>(missao?.peso ?? 2)
+  const [tol, setTol] = useState(missao?.tolerancia_min ?? 60)
   const [dias, setDias] = useState<number[]>(missao?.dias ?? [])
   const [horario, setHorario] = useState(missao?.horario?.slice(0, 5) ?? '')
   const [prazo, setPrazo] = useState(missao?.prazo ?? '')
@@ -30,7 +34,8 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
         titulo: titulo.trim(),
         tipo,
         energia,
-        dificuldade: dif,
+        // v5 grava peso/tolerância; `dificuldade` segue para o cálculo antigo enquanto ele existir.
+        ...(v5 ? { peso, tolerancia_min: tol, dificuldade: Math.min(peso, 3) as 1 | 2 | 3 } : { dificuldade: dif }),
         dias: tipo === 'rotina' ? dias : [],
         horario: tipo === 'rotina' && horario ? horario : null,
         prazo: tipo === 'jornada' && prazo ? prazo : null,
@@ -55,6 +60,12 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
           <input autoFocus maxLength={120} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Ler 10 páginas" />
         </label>
 
+        {v5 ? (
+          <>
+            <SeletorAlvo alvo={energia} aoMudar={setEnergia} />
+            <SeletorPeso peso={peso} tolerancia={tol} temHorario={tipo === 'rotina' && !!horario} aoMudar={(p, t) => { setPeso(p); setTol(t) }} />
+          </>
+        ) : (<>
         <div className="campo">
           <span>Recupera</span>
           <div className="segmentos">
@@ -73,6 +84,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
             ))}
           </div>
         </div>
+        </>)}
 
         {tipo === 'rotina' ? (
           <>
