@@ -316,14 +316,8 @@ body::before {
 .btn-rapido { flex: none; width: 54px; height: 44px; border: 2px solid var(--linha); border-radius: calc(8px * var(--raio)); background: var(--amarelo); color: var(--tinta-texto); font-weight: 900; font-size: 14px; box-shadow: 0 3px 0 var(--sombra); display: grid; place-items: center; }
 .btn-rapido:active { transform: translateY(3px); box-shadow: none; }
 .btn-rapido:disabled { opacity: .35; }
-.btn-rapido.rodando { background: var(--escuro-fundo); color: var(--escuro-destaque); font-size: 11px; box-shadow: none; }
 
 /* cronômetro fixo no topo */
-.barra-timer { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; background: var(--escuro-fundo); border-bottom: 3px solid var(--escuro-borda); overflow: hidden; }
-.barra-timer-fundo { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--escuro-destaque); transition: width 1s linear; }
-.barra-timer-nome { flex: 1; font-weight: 800; }
-.barra-timer-tempo { font-family: var(--pixel); color: var(--escuro-destaque); font-size: calc(16px * var(--pixel-escala)); }
-.barra-timer button { border: 2px solid var(--escuro-borda); background: transparent; color: var(--escuro-destaque); border-radius: calc(6px * var(--raio)); padding: 6px 8px; font-weight: 800; }
 
 /* humor */
 .humores { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

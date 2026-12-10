@@ -118,11 +118,8 @@ export const ROTINAS: { id: RotinaFixa; icone: string; nome: string }[] = [
   { id: 'agua', icone: '💧', nome: 'Água' },
   { id: 'refeicao', icone: '🍽', nome: 'Refeições' },
   { id: 'remedios', icone: '💊', nome: 'Remédios' },
-  { id: 'movimento', icone: '🏃', nome: 'Movimento' },
-  { id: 'casa', icone: '🧹', nome: 'Organizar a casa' },
   { id: 'sono', icone: '🌙', nome: 'Sono' },
   { id: 'higiene', icone: '🪥', nome: 'Higiene' },
-  { id: 'foco', icone: '🎯', nome: 'Foco' },
 ]
 
 export const REFEICOES = [
@@ -137,20 +134,16 @@ export const HIGIENE = [
   { id: 'dentes_noite', nome: 'Dentes (noite)' },
 ] as const
 
-export const META_MOVIMENTO = 30
-export const META_CASA = 10
-export const POMODORO = 25
-export const PAUSA = 5
 
 export function cfg(c: Config | undefined) {
   return {
-    desligadas: c?.desligadas ?? [],
+    // Só as rotinas que existem hoje (as de cronômetro saíram e ficam no histórico).
+    desligadas: (c?.desligadas ?? []).filter((x): x is RotinaFixa => ROTINAS.some((r) => r.id === x)),
     refeicoes: c?.refeicoes ?? { cafe: '08:00', almoco: '12:30', jantar: '19:30' },
     lembrar_refeicoes: c?.lembrar_refeicoes ?? true,
     dormir: c?.dormir ?? '23:00',
     lembrar_dormir: c?.lembrar_dormir ?? true,
     meta_sono_h: c?.meta_sono_h ?? 8,
-    meta_foco_min: c?.meta_foco_min ?? 50,
     copo_ml: c?.copo_ml ?? 250,
     adiar_para: c?.adiar_para ?? 'amanha',
   }

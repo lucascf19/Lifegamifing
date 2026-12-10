@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
-import { cfg, ligada, HIGIENE, META_CASA, META_MOVIMENTO, POMODORO, REFEICOES, ROTINAS } from '../lib/game'
+import { cfg, ligada, HIGIENE, REFEICOES, ROTINAS } from '../lib/game'
 import { hora, isoDia, somaDias } from '../lib/dates'
 import type { RotinaFixa } from '../lib/types'
 import { Barra, Check, Modal, Vazio } from '../components/ui'
-import { useTimer, mmss } from '../components/Timer'
 import { CartaoAgua, GerenciarRemedios, RemediosHoje, dosesDoDia } from './Alquimia'
 
 // ===== Progresso de cada rotina fixa no dia =====
@@ -16,20 +15,19 @@ export function useProgresso() {
   return progressoDia(useStore(), isoDia())
 }
 
-/** Dia completo = água + remédios em dia + pelo menos 4 rotinas fixas cumpridas. */
+/** Dia completo = água + remédios em dia + pelo menos 3 rotinas fixas cumpridas. */
 export function diaCompleto(d: DadosDia, dia: string) {
   const p = progressoDia(d, dia)
   const ativas = ROTINAS.filter((r) => ligada(d.heroi?.config, r.id))
   const n = ativas.filter((r) => p[r.id].max > 0 && rotinaCompleta(r.id, p[r.id])).length
   const okAgua = !ligada(d.heroi?.config, 'agua') || rotinaCompleta('agua', p.agua)
   const okRem = !ligada(d.heroi?.config, 'remedios') || rotinaCompleta('remedios', p.remedios)
-  return okAgua && okRem && n >= Math.min(4, ativas.length)
+  return okAgua && okRem && n >= Math.min(3, ativas.length)
 }
 
 export function progressoDia({ heroi, agua, registros, remedios, doses }: DadosDia, hoje: string) {
   const c = cfg(heroi?.config)
   const regHoje = registros.filter((r) => r.dia === hoje)
-  const min = (t: string) => regHoje.filter((r) => r.tipo === t).reduce((s, r) => s + (r.minutos ?? 0), 0)
   const itens = (t: string) => new Set(regHoje.filter((r) => r.tipo === t).map((r) => r.item))
   const ml = agua.filter((a) => a.dia === hoje).reduce((s, a) => s + a.ml, 0)
   const ds = dosesDoDia(remedios, doses, hoje)
@@ -39,11 +37,8 @@ export function progressoDia({ heroi, agua, registros, remedios, doses }: DadosD
     agua: { valor: ml, max: heroi?.meta_agua_ml ?? 2000, texto: `${(ml / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} L` },
     refeicao: { valor: itens('refeicao').size, max: 3, texto: `${itens('refeicao').size}/3` },
     remedios: { valor: ds.filter((x) => x.tomada || x.pulada).length, max: ds.length, texto: ds.length ? `${ds.filter((x) => x.tomada).length}/${ds.length}` : '—' },
-    movimento: { valor: min('movimento'), max: META_MOVIMENTO, texto: `${min('movimento')}/${META_MOVIMENTO} min` },
-    casa: { valor: min('casa'), max: META_CASA, texto: `${min('casa')}/${META_CASA} min` },
     sono: { valor: sono?.minutos ?? 0, max: c.meta_sono_h * 60, texto: sono ? horasMin(sono.minutos ?? 0) : '—' },
     higiene: { valor: itens('higiene').size, max: 3, texto: `${itens('higiene').size}/3` },
-    foco: { valor: min('foco'), max: c.meta_foco_min, texto: `${min('foco')}/${c.meta_foco_min} min` },
   }
   return p
 }
@@ -61,7 +56,6 @@ export function rotinaCompleta(r: RotinaFixa, x: { valor: number; max: number })
 
 export function PainelRotinas() {
   const { heroi, beberAgua } = useStore()
-  const { timer, restanteS, iniciar } = useTimer()
   const [aberta, setAberta] = useState<RotinaFixa | null>(null)
   useEffect(() => aoReceberAcao('rotina:', (r) => setAberta(r as RotinaFixa)), [])
   const p = useProgresso()
@@ -70,10 +64,6 @@ export function PainelRotinas() {
 
   const rapido = (r: RotinaFixa) => {
     if (r === 'agua') { const copo = cfg(heroi?.config).copo_ml; return <button className="btn-rapido" onClick={() => beberAgua(copo)}>+{copo}</button> }
-    if (r === 'movimento' || r === 'casa' || r === 'foco') {
-      if (timer?.tipo === r) return <span className="btn-rapido rodando">{mmss(restanteS)}</span>
-      return <button className="btn-rapido" disabled={!!timer} onClick={() => iniciar(r, r === 'movimento' ? META_MOVIMENTO : r === 'casa' ? META_CASA : POMODORO)}>▶</button>
-    }
     return <button className="btn-rapido" onClick={() => setAberta(r)}>›</button>
   }
 
@@ -110,7 +100,6 @@ function PainelRotina({ rotina, aoFechar }: { rotina: RotinaFixa; aoFechar: () =
       {rotina === 'remedios' && <><RemediosHoje /><GerenciarRemedios /></>}
       {rotina === 'refeicao' && <Itens tipo="refeicao" />}
       {rotina === 'higiene' && <Itens tipo="higiene" />}
-      {(rotina === 'movimento' || rotina === 'casa' || rotina === 'foco') && <Tempo tipo={rotina} aoFechar={aoFechar} />}
       {rotina === 'sono' && <Sono />}
     </Modal>
   )
@@ -134,46 +123,6 @@ function Itens({ tipo }: { tipo: 'refeicao' | 'higiene' }) {
       </ul>
       <p className="sub-claro">{tipo === 'refeicao' ? 'Cada refeição: +8 HP e +5 XP. Horários dos lembretes: aba Herói › Rotinas.' : 'Cada item: +4 HP e +3 XP.'}</p>
     </>
-  )
-}
-
-function Tempo({ tipo, aoFechar }: { tipo: 'movimento' | 'casa' | 'foco'; aoFechar: () => void }) {
-  const { registros, registrarTempo, apagarRegistro } = useStore()
-  const { timer, iniciar } = useTimer()
-  const hoje = registros.filter((r) => r.dia === isoDia() && r.tipo === tipo)
-  const padrao = tipo === 'movimento' ? META_MOVIMENTO : tipo === 'casa' ? META_CASA : POMODORO
-  const textos = {
-    movimento: 'Caminhar, alongar, dançar, academia… qualquer coisa que mexa o corpo. 30 min por dia. Cada minuto: +0,5 HP.',
-    casa: 'Só 10 minutos. Escolha um cantinho (pia, mesa, cama) e pare quando o tempo acabar. Cada minuto: +1 MP.',
-    foco: 'Pomodoro: 25 min de foco, 5 de pausa. Deixe o celular longe. Cada minuto: +0,4 MP.',
-  }
-  return (
-    <div className="form">
-      <p className="sub-claro">{textos[tipo]}</p>
-      {timer ? (
-        <p className="msg">{timer.tipo === tipo ? 'O cronômetro já está rodando (barra no topo).' : 'Já tem outro cronômetro rodando. Termine ele primeiro.'}</p>
-      ) : (
-        <button className="btn btn-principal" onClick={() => { iniciar(tipo, padrao); aoFechar() }}>▶ COMEÇAR {padrao} MIN</button>
-      )}
-      <div className="campo">
-        <span>Já fiz sem cronômetro:</span>
-        <div className="segmentos">
-          {(tipo === 'casa' ? [5, 10, 20, 30] : tipo === 'foco' ? [25, 50, 90] : [10, 20, 30, 60]).map((m) => (
-            <button key={m} onClick={() => registrarTempo(tipo, m)}>+{m} min</button>
-          ))}
-        </div>
-      </div>
-      {hoje.length > 0 && (
-        <ul className="lista">
-          {hoje.map((r) => (
-            <li key={r.id} className="item">
-              <span className="item-titulo">{r.minutos} min <small>· {hora(r.created_at)} · +{r.xp} XP</small></span>
-              <button className="btn-x" onClick={() => confirm('Apagar este registro?') && apagarRegistro(r.id)} aria-label="Apagar">✕</button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   )
 }
 

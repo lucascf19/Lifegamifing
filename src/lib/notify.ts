@@ -137,8 +137,8 @@ export async function reagendarLembretes(d: DadosLembrete) {
   const pend = await LocalNotifications.getPending()
   // Mantém os "adiados"/sonecas (um remédio adiado 30 min não pode sumir).
   const apagar = pend.notifications.filter((n) => {
-    const x = (n.extra ?? {}) as { adiado?: boolean; timer?: boolean; soneca?: boolean }
-    return !(x.adiado || x.timer || x.soneca) && !visiveis.has(n.id)
+    const x = (n.extra ?? {}) as { adiado?: boolean; soneca?: boolean }
+    return !(x.adiado || x.soneca) && !visiveis.has(n.id)
   })
   if (apagar.length) await LocalNotifications.cancel({ notifications: apagar.map((n) => ({ id: n.id })) })
 
@@ -364,22 +364,4 @@ export async function ouvirAcoesRemedio(aoAgir: (remedioId: string, dia: string,
     }
   })
   return () => { h.remove() }
-}
-
-const ID_TIMER = 1_999_999_001
-
-/** Avisa quando o cronômetro (movimento, casa, foco) termina, mesmo com o app fechado. */
-export async function agendarFimTimer(fim: Date, titulo: string, corpo: string) {
-  if (!nativo()) return
-  if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
-  await preparar()
-  await LocalNotifications.cancel({ notifications: [{ id: ID_TIMER }] }).catch(() => {})
-  await LocalNotifications.schedule({
-    notifications: [{ id: ID_TIMER, channelId: CANAL, title: titulo, body: corpo, extra: { timer: true }, schedule: { at: fim, allowWhileIdle: true } }],
-  })
-}
-
-export async function cancelarFimTimer() {
-  if (!nativo()) return
-  await LocalNotifications.cancel({ notifications: [{ id: ID_TIMER }] }).catch(() => {})
 }

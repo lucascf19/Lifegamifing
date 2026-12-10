@@ -80,7 +80,6 @@ interface Store extends Dados {
   avisar: (t: string, ms?: number) => void
   // v3
   alternarItem: (tipo: 'refeicao' | 'higiene', item: string) => Promise<void>
-  registrarTempo: (tipo: 'movimento' | 'casa' | 'foco', minutos: number) => Promise<void>
   registrarSono: (inicio: Date, fim: Date) => Promise<void>
   apagarRegistro: (id: string) => Promise<void>
   salvarTarefa: (t: Partial<Tarefa> & { titulo: string; prazo: Tarefa['prazo'] }) => Promise<void>
@@ -472,11 +471,6 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         await recarregar()
         if (r.data) avisar(tipo === 'refeicao' ? '🍽 Refeição registrada! +8 HP' : '🪥 Feito! +4 HP')
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
-    },
-    registrarTempo: async (tipo, minutos) => {
-      await acao(async () => falhou((await supabase.rpc('registrar_tempo', { p_tipo: tipo, p_minutos: Math.round(minutos), p_dia: isoDia() })).error),
-        `${tipo === 'movimento' ? '🏃' : tipo === 'casa' ? '🧹' : '🎯'} ${Math.round(minutos)} min registrados!`)
-      if (tipo === 'foco') pedirHumor('foco', null)
     },
     registrarSono: (inicio, fim) =>
       acao(async () => falhou((await supabase.rpc('registrar_sono', { p_inicio: inicio.toISOString(), p_fim: fim.toISOString(), p_dia: isoDia(fim) })).error), '🌙 Sono registrado!'),

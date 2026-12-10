@@ -318,10 +318,9 @@ function ConfigRotinas({ aoFechar }: { aoFechar: () => void }) {
   const [dormir, setDormir] = useState(c.dormir)
   const [lembDormir, setLembDormir] = useState(c.lembrar_dormir)
   const [sonoH, setSonoH] = useState(c.meta_sono_h)
-  const [foco, setFoco] = useState(c.meta_foco_min)
 
   const salvar = async () => {
-    const novo: Config = { ...(heroi?.config ?? {}), desligadas: desl, refeicoes: ref, lembrar_refeicoes: lembRef, dormir, lembrar_dormir: lembDormir, meta_sono_h: sonoH, meta_foco_min: foco }
+    const novo: Config = { ...(heroi?.config ?? {}), desligadas: desl, refeicoes: ref, lembrar_refeicoes: lembRef, dormir, lembrar_dormir: lembDormir, meta_sono_h: sonoH }
     await salvarConfig(novo)
     aoFechar()
   }
@@ -355,7 +354,6 @@ function ConfigRotinas({ aoFechar }: { aoFechar: () => void }) {
           </div>
           <label className="check-linha"><input type="checkbox" checked={lembDormir} onChange={(e) => setLembDormir(e.target.checked)} /> Avisar 30 min antes de dormir</label>
         </div>
-        <label>Meta de foco por dia<select value={foco} onChange={(e) => setFoco(Number(e.target.value))}>{[25, 50, 75, 100, 150].map((m) => <option key={m} value={m}>{m} min ({m / 25} pomodoro{m > 25 ? 's' : ''})</option>)}</select></label>
         <small className="sub-claro">Meta de água: toque em Água na tela inicial › ⚙ Meta e lembretes.</small>
         <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
       </div>
