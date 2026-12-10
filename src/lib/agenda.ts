@@ -88,3 +88,38 @@ export function tarefasDoDia(dia: string, tarefas: Tarefa[]): Tarefa[] {
 export function contarDia(dia: string, compromissos: Compromisso[], tarefas: Tarefa[]): number {
   return itensDoDia(dia, [], compromissos, [], tarefas).length + tarefasDoDia(dia, tarefas).filter((t) => !t.concluida_em).length
 }
+
+/** Etiqueta curtinha de um dia no calendário em grade (estilo "barrinha colorida"). */
+export interface Chip { id: string; titulo: string; cor: string; hora: string | null; tipo: 'evento' | 'evento_parceiro' | 'tarefa'; feito: boolean }
+
+export const COR_EVENTO = '#3b8bd8'
+export const COR_PARCEIRO = '#d81b60'
+export const COR_TAREFA = '#c99a00'
+
+/** Eventos (meus e do parceiro) e tarefas com data do dia, por horário. Hábitos e remédios ficam de fora
+ *  (repetem todo dia e encheriam a grade); eles aparecem na lista do dia. */
+export function chipsDoDia(dia: string, compromissos: Compromisso[], tarefas: Tarefa[], userId: string,
+  corEtiqueta: (id: string | null | undefined) => string | undefined = () => undefined): Chip[] {
+  const out: (Chip & { ordem: string })[] = []
+  for (const c of compromissos) {
+    const ini0 = new Date(c.inicio)
+    if (!ocorreEm(c.repete, c.repete_dias ?? [], isoDia(ini0), dia)) continue
+    const hora = `${String(ini0.getHours()).padStart(2, '0')}:${String(ini0.getMinutes()).padStart(2, '0')}`
+    const dele = c.user_id !== userId
+    out.push({ id: c.id, titulo: c.titulo, cor: dele ? COR_PARCEIRO : COR_EVENTO, hora, tipo: dele ? 'evento_parceiro' : 'evento', feito: false, ordem: hora })
+  }
+  for (const t of tarefas) {
+    if (t.data_limite !== dia) continue
+    const hora = t.hora ? t.hora.slice(0, 5) : null
+    out.push({ id: t.id, titulo: t.titulo, cor: corEtiqueta(t.etiqueta_id) ?? COR_TAREFA, hora, tipo: 'tarefa', feito: !!t.concluida_em, ordem: hora ?? '99' })
+  }
+  // Não feitos primeiro; depois por horário (sem hora vai pro fim)
+  return out.sort((a, b) => Number(a.feito) - Number(b.feito) || a.ordem.localeCompare(b.ordem)).map(({ ordem: _o, ...c }) => c)
+}
+
+/** As 42 datas (6 semanas, começando no domingo) da grade do mês que contém `ref`. */
+export function gradeDoMes(ano: number, mes: number): string[] {
+  const primeiro = new Date(ano, mes, 1)
+  const ini = new Date(ano, mes, 1 - primeiro.getDay())
+  return Array.from({ length: 42 }, (_, i) => isoDia(new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + i)))
+}

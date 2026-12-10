@@ -56,7 +56,7 @@ function Jogo() {
     if (!pronto) return
     const parar = ouvirTodas((a) => {
       if (a.startsWith('aba:')) { const x = consumirAcao('aba:') as Aba; if (x) setAba(x) }
-      else if (a.startsWith('dia:')) setAba('calendario')
+      else if (a.startsWith('dia:') || a.startsWith('grade:')) setAba('calendario')
       else if (a.startsWith('rotina:')) setAba('inicio')
       else if (a === 'nova_tarefa' || a.startsWith('tarefa:')) setAba('tarefas')
       else if (a.startsWith('timer:')) {

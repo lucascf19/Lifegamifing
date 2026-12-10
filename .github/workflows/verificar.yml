@@ -1,0 +1,37 @@
+# Compila o APK (debug) em branches de trabalho e PRs, SEM publicar.
+# Serve para pegar erro de Java/Android antes de juntar no main.
+name: Verificar build
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+
+concurrency:
+  group: verificar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Web + testes + Capacitor
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npx cap sync android
+      - name: Gradle (debug, sem publicar)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon

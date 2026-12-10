@@ -560,3 +560,27 @@ button.chip-compra { cursor: pointer; }
 .gaveta, .gaveta h2, .gaveta button, .gaveta .btn-link, .gaveta .btn-inline, .btn-gaveta { color: #1a1a1a; }
 .gaveta .btn-principal { color: #1a1a1a; }
 .gaveta-secao.filtros small { color: #555; }
+
+/* v8: calendário em grade (estilo barrinhas) */
+.topo .modo-cal { display: inline-flex; border: 2px solid #ffd400; border-radius: 10px; overflow: hidden; margin-right: 6px; }
+.modo-cal button { background: transparent; color: #ffd400; border: 0; font-size: 18px; width: 40px; height: 34px; cursor: pointer; }
+.modo-cal button.on { background: #ffd400; color: #1a1a1a; }
+.mes-grade { background: #141414; border: 3px solid #2a2a2a; border-radius: 14px; padding: 8px 4px 6px; margin-bottom: 12px; }
+.mes-topo { display: flex; align-items: center; gap: 6px; padding: 0 4px 6px; }
+.mes-topo strong { flex: 1; text-align: center; color: #fff; font-size: 17px; }
+.mes-topo .seta { background: none; border: 0; color: #ffd400; font-size: 18px; width: 34px; height: 34px; cursor: pointer; }
+.btn-hoje { background: #ffd400; color: #1a1a1a; border: 0; border-radius: 999px; font-weight: 800; padding: 4px 12px; cursor: pointer; }
+.mes-semana { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; color: #9a9a9a; font-size: 12px; padding-bottom: 4px; border-bottom: 1px solid #2a2a2a; }
+.mes-semana .dom { color: #e57373; } .mes-semana .sab { color: #64b5f6; }
+.mes-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.mes-dia { min-height: 86px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 3px 1px 4px; background: none; border: 0; border-bottom: 1px solid #242424; color: #eee; font: inherit; cursor: pointer; text-align: left; overflow: hidden; }
+.mes-dia.fora { opacity: .35; }
+.mes-dia.sel { background: #262626; }
+.mes-num { align-self: center; font-size: 13px; font-weight: 800; width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; }
+.mes-dia.dom .mes-num { color: #e57373; } .mes-dia.sab .mes-num { color: #64b5f6; }
+.mes-dia.hoje .mes-num { background: #fff; color: #1a1a1a; }
+.chip-dia { display: block; font-size: 10.5px; font-weight: 800; color: #fff; border-radius: 4px; padding: 1px 3px; white-space: nowrap; overflow: hidden; text-overflow: clip; line-height: 1.35; }
+.chip-dia.feito { opacity: .45; text-decoration: line-through; }
+.chip-mais { font-size: 10px; color: #aaa; text-align: center; font-weight: 800; }
+.titulo-dia { color: #ffd400; font-size: 15px; margin: 0 2px 8px; }
+.topo .modo-cal { position: absolute; right: 0; top: 42px; margin: 0; }
