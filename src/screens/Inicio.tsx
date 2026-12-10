@@ -105,6 +105,15 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         </div>
       </Caixa>
 
+      {store.parceria?.status === 'pendente' && !store.parceria.eu_convidei && (
+        <Caixa escura>
+          <p className="dialogo">💌 {store.parceria.outro_nome.toUpperCase()} quer compartilhar a agenda com você. Vocês vão ver os eventos um do outro (tarefas e hábitos continuam só seus).</p>
+          <div className="linha">
+            <button className="btn btn-principal" onClick={() => store.responderParceria(true)}>✔ Aceitar</button>
+            <button className="btn" onClick={() => store.responderParceria(false)}>Recusar</button>
+          </div>
+        </Caixa>
+      )}
       {mt ? (
         <Caixa escura>
           {recuperacao ? (

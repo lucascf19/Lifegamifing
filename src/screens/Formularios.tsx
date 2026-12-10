@@ -122,7 +122,9 @@ const LEMBRETES = [
 
 export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromisso | null; diaInicial: string; aoFechar: () => void }) {
   const store = useStore()
-  const { salvarCompromisso, apagarCompromisso, avisar } = store
+  const { salvarCompromisso, apagarCompromisso, avisar, parceria, userId } = store
+  const casal = parceria?.status === 'aceita' ? parceria : null
+  const doParceiro = !!comp && comp.user_id !== userId
   const ini = comp ? new Date(comp.inicio) : null
   const [titulo, setTitulo] = useState(comp?.titulo ?? '')
   const [dia, setDia] = useState(ini ? isoDia(ini) : diaInicial)
@@ -177,8 +179,13 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
   }
 
   return (
-    <Modal aberto aoFechar={aoFechar} titulo={comp ? 'EDITAR COMPROMISSO' : 'NOVO COMPROMISSO'}>
+    <Modal aberto aoFechar={aoFechar} titulo={doParceiro ? `EVENTO DE ${casal?.outro_nome.toUpperCase() ?? 'PARCEIRO'}` : comp ? 'EDITAR EVENTO' : 'NOVO EVENTO'}>
       <div className="form">
+        {casal && (
+          <small className="aviso-casal">👥 {doParceiro
+            ? `Evento de ${casal.outro_nome}. Você pode ajustar; só ${casal.outro_nome} pode apagar.`
+            : `${casal.outro_nome} também vê e pode ajustar este evento.`}</small>
+        )}
         <label>
           O quê?
           <input autoFocus maxLength={120} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Consulta no dentista" />
@@ -198,7 +205,7 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
         <label>Onde? (opcional)<input maxLength={120} value={local} onChange={(e) => setLocal(e.target.value)} /></label>
         <label>Notas (opcional)<textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
         <button className="btn btn-principal" disabled={!titulo.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>
-        {comp && <button className="btn btn-perigo" onClick={apagar}>Apagar compromisso</button>}
+        {comp && !doParceiro && <button className="btn btn-perigo" onClick={apagar}>Apagar evento</button>}
       </div>
     </Modal>
   )

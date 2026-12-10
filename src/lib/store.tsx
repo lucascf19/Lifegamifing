@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Heroi, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
+import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
 import { inicioSemana, isoDia, somaDias } from './dates'
 import { limparNotifDose, limparNotifTarefa, ouvirAcoesItens, ouvirAcoesRemedio, reagendarLembretes } from './notify'
 import { calcularAdiamento, textoData } from './adiar'
@@ -26,6 +26,12 @@ interface Dados {
   medidas: Medida[]
   escudos: string[]
   agendaLink: AgendaLink | null
+  /** v6: pastas das tarefas */
+  etiquetas: Etiqueta[]
+  /** v6: agenda do casal. `compromissos` são só os MEUS (Início, lembretes, XP, conflitos);
+   *  os do parceiro ficam aqui e só aparecem no Calendário. */
+  parceria: Parceria | null
+  compromissosParceiro: Compromisso[]
 }
 
 export interface PedidoHumor { origem: OrigemHumor; referencia: string | null }
@@ -54,6 +60,11 @@ interface Store extends Dados {
   salvarCompromisso: (c: Partial<Compromisso> & { titulo: string; inicio: string }) => Promise<void>
   apagarCompromisso: (id: string) => Promise<void>
   alternarCompromisso: (id: string, dia: string) => Promise<void>
+  salvarEtiqueta: (e: Partial<Etiqueta> & { nome: string }) => Promise<void>
+  apagarEtiqueta: (id: string) => Promise<void>
+  convidarParceiro: (email: string) => Promise<void>
+  responderParceria: (aceitar: boolean) => Promise<void>
+  encerrarParceria: () => Promise<void>
   salvarRecompensa: (titulo: string, meta: number) => Promise<void>
   resgatarRecompensa: () => Promise<void>
   aviso: string | null
@@ -102,6 +113,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     carregando: true, erro: null, heroi: null, missoes: [], compromissos: [],
     conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, recompensa: null,
     registros: [], tarefas: [], humores: [], medidas: [], escudos: [], agendaLink: null,
+    etiquetas: [], parceria: null, compromissosParceiro: [],
   })
   const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
   const [doseAberta, setDoseAberta] = useState<{ remedioId: string; dia: string; horario: string } | null>(null)
@@ -123,6 +135,9 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const semana = isoDia(inicioSemana(hoje))
 
       // v5: histórico de regras. Se a migração v5 ainda não rodou, a tabela não existe: segue sem ela.
+      // v6: idem para etiquetas e agenda do casal.
+      const etqP = supabase.from('etiquetas').select('id,nome,cor,ordem').order('ordem').order('nome')
+      const parP = supabase.rpc('minha_parceria')
       const regrasP = supabase.from('missao_regras').select('missao_id,vale_desde,energia,peso,horario,tolerancia_min')
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
         supabase.from('heroi').select('*').maybeSingle(),
@@ -147,6 +162,9 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       ])
       const rgr = await regrasP
       const regras = (rgr.error ? [] : rgr.data ?? []) as MissaoRegra[]
+      const [etq, par] = await Promise.all([etqP, parP])
+      const parceria = ((par.error ? [] : par.data ?? []) as Parceria[])[0] ?? null
+      const todosComp = (c.data ?? []) as Compromisso[]
       for (const x of [h, m, c, cc, xp, r, rm, ds, ag, rg, tf, hm, md, es, lk, ex]) falhou(x.error)
       const excecoes = (ex.data ?? []) as MissaoExcecao[]
 
@@ -154,7 +172,10 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         carregando: false, erro: null,
         heroi: h.data as Heroi | null,
         missoes: ((m.data ?? []) as Missao[]).map((mi) => ({ ...mi, excecoes: excecoes.filter((e) => e.missao_id === mi.id), regras: regras.filter((r) => r.missao_id === mi.id) })),
-        compromissos: (c.data ?? []) as Compromisso[],
+        compromissos: todosComp.filter((x) => x.user_id === userId),
+        compromissosParceiro: parceria?.status === 'aceita' ? todosComp.filter((x) => x.user_id === parceria.outro_id) : [],
+        etiquetas: (etq.error ? [] : etq.data ?? []) as Etiqueta[],
+        parceria,
         conclusoes: (cc.data ?? []) as Conclusao[],
         xpTotal: (xp.data as number) ?? 0,
         recompensa: r.data as Recompensa | null,
@@ -173,7 +194,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     } catch (e) {
       setD((x) => ({ ...x, carregando: false, erro: (e as Error).message }))
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     recarregar()
@@ -354,6 +375,19 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
           : await supabase.from('compromissos').insert(campos)
         falhou(r.error)
       }, c.id ? 'Compromisso atualizado!' : 'Compromisso na agenda!'),
+    salvarEtiqueta: ({ id, nome, cor, ordem }) =>
+      acao(async () => {
+        const campos = { nome: nome.trim(), ...(cor ? { cor } : {}), ...(ordem !== undefined ? { ordem } : {}) }
+        falhou((id ? await supabase.from('etiquetas').update(campos).eq('id', id) : await supabase.from('etiquetas').insert(campos)).error)
+      }),
+    apagarEtiqueta: (id) =>
+      acao(async () => falhou((await supabase.from('etiquetas').delete().eq('id', id)).error), 'Etiqueta apagada. As tarefas ficaram sem etiqueta.'),
+    convidarParceiro: (email) =>
+      acao(async () => falhou((await supabase.rpc('convidar_parceiro', { p_email: email })).error), 'Convite enviado! Ele aparece quando a pessoa abrir o app.'),
+    responderParceria: (aceitar) =>
+      acao(async () => falhou((await supabase.rpc('responder_parceria', { p_aceitar: aceitar })).error), aceitar ? '👥 Agenda compartilhada!' : 'Convite recusado.'),
+    encerrarParceria: () =>
+      acao(async () => falhou((await supabase.rpc('encerrar_parceria')).error), 'Agenda deixou de ser compartilhada.'),
     apagarCompromisso: (id) =>
       acao(async () => falhou((await supabase.from('compromissos').delete().eq('id', id)).error), 'Compromisso removido.'),
     alternarCompromisso: async (id, dia) => {

@@ -510,3 +510,53 @@ button.chip-compra { cursor: pointer; }
 .segmentos button.on.hp small, .segmentos button.on.mp small, .segmentos button.on.ambos small { color: #fff; opacity: .9; }
 .form label.linha-check { flex-direction: row; display: flex; align-items: center; gap: 10px; }
 .form label.linha-check input { width: 22px; height: 22px; flex: none; }
+
+/* v6: gaveta de etiquetas/filtros (Tarefas) */
+.busca-linha { display: flex; gap: 8px; align-items: stretch; }
+.busca-linha .busca { flex: 1; margin: 0; }
+.btn-gaveta { min-width: 44px; border: 3px solid #1a1a1a; border-radius: 10px; background: #fffbe6; font-size: 22px; font-weight: 900; line-height: 1; cursor: pointer; }
+.btn-gaveta.ativo { background: #ffd400; }
+.pilulas.ativos { margin-top: 8px; }
+.pilula.etq i, .pilula.etq i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.gaveta-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 60; display: flex; animation: gaveta-fade .15s ease-out; }
+.gaveta { width: min(82vw, 330px); height: 100%; overflow-y: auto; background: #fffbe6; border-right: 4px solid #1a1a1a; padding: 12px 14px 90px; display: flex; flex-direction: column; gap: 14px; animation: gaveta-entra .18s ease-out; }
+@keyframes gaveta-entra { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes gaveta-fade { from { opacity: 0; } to { opacity: 1; } }
+.gaveta-topo { display: flex; justify-content: flex-end; }
+.gaveta-secao h2 { font-family: 'Press Start 2P', monospace; font-size: 11px; margin: 0 0 8px; }
+.gaveta-secao ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gaveta-secao.filtros { background: #f1ecd6; border: 2px dashed #b9b294; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.gaveta-secao.filtros small { font-weight: 800; color: #555; }
+.gaveta-pasta { display: flex; align-items: center; border-radius: 10px; }
+.gaveta-pasta.on { background: #ffd400; }
+.gaveta-pasta-nome { flex: 1; display: flex; align-items: center; gap: 10px; padding: 10px 8px; background: none; border: 0; font: inherit; font-weight: 800; text-align: left; cursor: pointer; }
+.gaveta-pasta-nome span { flex: 1; }
+.gaveta-pasta-nome small { color: #666; }
+.gaveta-pasta-nome i { width: 14px; height: 14px; border-radius: 4px; border: 2px solid #1a1a1a; flex: none; }
+.gaveta-ico { width: 14px; text-align: center; flex: none !important; }
+.gaveta-editar { background: none; border: 0; font-size: 16px; padding: 8px; cursor: pointer; }
+.gaveta-acoes { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+.gaveta-acoes .btn { flex: 1; }
+.badge-etq { border: 2px solid; border-radius: 6px; padding: 0 5px; margin-right: 4px; font-weight: 800; font-size: 11px; }
+.cores { display: flex; flex-wrap: wrap; gap: 8px; }
+.cor { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #1a1a1a; cursor: pointer; }
+.cor.on { box-shadow: 0 0 0 4px #1a1a1a; }
+
+/* v6: escolher o que criar */
+.novo-tipos { display: flex; flex-direction: column; gap: 10px; }
+.novo-tipo { display: flex; gap: 12px; align-items: center; text-align: left; padding: 14px; border: 3px solid #1a1a1a; border-radius: 12px; background: #fff; font: inherit; cursor: pointer; box-shadow: 0 4px 0 #1a1a1a; }
+.novo-tipo strong { display: block; font-size: 17px; }
+.novo-tipo small { display: block; color: #555; margin-top: 2px; }
+.novo-icone { font-size: 30px; }
+.novo-tipo.evento { background: #eaf3ff; }
+.novo-tipo.habito { background: #eef9ef; }
+
+/* v6: agenda do casal */
+.evento.parceiro .evento-corpo { border-left: 4px dashed #d81b60; padding-left: 8px; }
+.marca-parceiro { display: inline-block; font-size: 12px; font-weight: 800; color: #d81b60; margin-left: 2px; }
+.check-vazio { width: 44px; flex: none; }
+.aviso-casal { background: #fde7ef; border-radius: 8px; padding: 8px 10px; color: #8a1240; font-weight: 700; }
+.form-secao { font-family: 'Press Start 2P', monospace; font-size: 11px; margin: 6px 0 0; }
+.gaveta, .gaveta h2, .gaveta button, .gaveta .btn-link, .gaveta .btn-inline, .btn-gaveta { color: #1a1a1a; }
+.gaveta .btn-principal { color: #1a1a1a; }
+.gaveta-secao.filtros small { color: #555; }

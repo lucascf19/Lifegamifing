@@ -11,10 +11,15 @@ import { TarefaForm } from './Tarefas'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { linkAgenda } from '../lib/publico'
 import { CompromissoForm } from './Formularios'
+import { NovoItem } from './NovoItem'
 
 export function Agenda() {
   const [compartilhar, setCompartilhar] = useState(false)
-  const { missoes, compromissos, conclusoes, tarefas, remedios, doses, alternarCompromisso, alternarMissao, alternarTarefa, alternarDose } = useStore()
+  const { missoes, compromissos: meus, compromissosParceiro, parceria, userId, conclusoes, tarefas, remedios, doses, alternarCompromisso, alternarMissao, alternarTarefa, alternarDose } = useStore()
+  // Agenda do casal: no Calendário aparecem os meus eventos e os dela/dele (marcados com o nome).
+  const compromissos = useMemo(() => [...meus, ...compromissosParceiro], [meus, compromissosParceiro])
+  const nomeOutro = parceria?.outro_nome ?? ''
+  const [novo, setNovo] = useState(false)
   const hoje = isoDia()
   const [dia, setDia] = useState(hoje)
   useEffect(() => aoReceberAcao('dia:', (d) => setDia(d)), [])
@@ -35,7 +40,7 @@ export function Agenda() {
       <header className="topo">
         <h1>CALENDARIO</h1>
         <p className="sub">{dia === hoje ? 'Hoje · ' : ''}{dataBonita(deIsoDia(dia))}</p>
-        <button className="btn-topo" onClick={() => setCompartilhar(true)}>🔗 Compartilhar</button>
+        <button className="btn-topo" onClick={() => setCompartilhar(true)}>{parceria?.status === 'aceita' ? `👥 ${nomeOutro}` : '🔗 Compartilhar'}</button>
       </header>
 
       <div className="faixa-dias">
@@ -63,11 +68,13 @@ export function Agenda() {
             {itens.map((i) => {
               const passou = i.fim < agora
               const agoraMesmo = i.inicio <= agora && i.fim > agora
+              const dele = i.tipo === 'compromisso' && i.comp.user_id !== userId
               return (
-                <li key={i.tipo + i.id} className={`evento ${i.tipo} ${i.feito ? 'feito' : ''} ${passou && !i.feito ? 'passou' : ''} ${agoraMesmo ? 'agora' : ''}`}>
+                <li key={i.tipo + i.id} className={`evento ${i.tipo} ${dele ? 'parceiro' : ''} ${i.feito ? 'feito' : ''} ${passou && !i.feito ? 'passou' : ''} ${agoraMesmo ? 'agora' : ''}`}>
                   <span className="evento-hora">{hora(i.inicio)}</span>
                   <button className="evento-corpo" onClick={() => i.tipo === 'compromisso' ? setEditando(i.comp) : i.tipo === 'tarefa' ? setEditTarefa(i.tarefa) : i.tipo === 'missao' ? setRotinaAberta({ tipo: 'missao', missao: i.missao, dia }) : undefined}>
                     <strong>{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : i.tipo === 'remedio' ? '💊 ' : ''}{i.titulo}</strong>
+                    {dele && <span className="marca-parceiro">👤 {nomeOutro}</span>}
                     <small>
                       {i.tipo === 'compromisso'
                         ? `${i.fim > i.inicio ? `até ${hora(i.fim)} · ${textoDuracao(i.comp.duracao_min)}` : 'sem duração'}${i.comp.repete ? ' · 🔁 ' + textoRepete(i.comp.repete, i.comp.repete_dias) : ''}${i.comp.local ? ' · ' + i.comp.local : ''}`
@@ -79,11 +86,11 @@ export function Agenda() {
                       {agoraMesmo && ' · AGORA'}
                     </small>
                   </button>
-                  <Check
+                  {dele ? <span className="check-vazio" aria-hidden /> : <Check
                     marcado={i.feito}
                     rotulo={`Concluir ${i.titulo}`}
                     aoClicar={() => (i.tipo === 'compromisso' ? alternarCompromisso(i.id, dia) : i.tipo === 'tarefa' ? alternarTarefa(i.id) : i.tipo === 'remedio' ? alternarDose(i.remedio.id, dia, i.horario) : alternarMissao(i.id, dia))}
-                  />
+                  />}
                 </li>
               )
             })}
@@ -124,7 +131,8 @@ export function Agenda() {
 
       {rotinaAberta && <OpcoesItem item={rotinaAberta} aoFechar={() => setRotinaAberta(null)} />}
       {compartilhar && <Compartilhar aoFechar={() => setCompartilhar(false)} />}
-      <button className="fab" onClick={() => setEditando('novo')} aria-label="Novo compromisso">+</button>
+      <button className="fab" onClick={() => setNovo(true)} aria-label="Criar tarefa, hábito ou evento">+</button>
+      {novo && <NovoItem dia={dia} aoFechar={() => setNovo(false)} />}
       {editTarefa && <TarefaForm tarefa={editTarefa} prazoInicial={editTarefa.prazo} aoFechar={() => setEditTarefa(null)} />}
       {editando && (
         <CompromissoForm comp={editando === 'novo' ? null : editando} diaInicial={dia} aoFechar={() => setEditando(null)} />
@@ -135,7 +143,8 @@ export function Agenda() {
 
 
 function Compartilhar({ aoFechar }: { aoFechar: () => void }) {
-  const { agendaLink, criarLinkAgenda, apagarLinkAgenda, avisar } = useStore()
+  const { agendaLink, criarLinkAgenda, apagarLinkAgenda, avisar, parceria, convidarParceiro, responderParceria, encerrarParceria } = useStore()
+  const [email, setEmail] = useState('')
   const [esconder, setEsconder] = useState(agendaLink?.esconder_titulos ?? false)
   const url = agendaLink ? linkAgenda(agendaLink.token) : null
 
@@ -150,6 +159,32 @@ function Compartilhar({ aoFechar }: { aoFechar: () => void }) {
   return (
     <Modal aberto aoFechar={aoFechar} titulo="COMPARTILHAR AGENDA">
       <div className="form">
+        <h3 className="form-secao">👥 AGENDA DO CASAL</h3>
+        {!parceria ? (
+          <>
+            <p className="sub-claro">Com outra conta do LifeGaming: cada um vê <b>todos</b> os eventos do outro, pode criar os seus e ajustar os do outro (apagar, só quem criou). Tarefas, hábitos, remédios e humor nunca são compartilhados.</p>
+            <label>E-mail da conta da outra pessoa<input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@exemplo.com" /></label>
+            <button className="btn btn-principal" disabled={!/.+@.+\..+/.test(email.trim())} onClick={async () => { await convidarParceiro(email.trim()); setEmail('') }}>💌 CONVIDAR</button>
+          </>
+        ) : parceria.status === 'aceita' ? (
+          <>
+            <p className="sub-claro">Sua agenda está compartilhada com <b>{parceria.outro_nome}</b>. Os eventos de {parceria.outro_nome} aparecem no Calendário com 👤.</p>
+            <button className="btn btn-perigo" onClick={() => confirm(`Parar de compartilhar com ${parceria.outro_nome}? Cada um fica com os próprios eventos.`) && encerrarParceria()}>Parar de compartilhar</button>
+          </>
+        ) : parceria.eu_convidei ? (
+          <>
+            <p className="sub-claro">Convite enviado para <b>{parceria.outro_nome}</b>. Falta aceitar no app dela/dele (aba Calendário › 🔗 Compartilhar, ou o aviso no Início).</p>
+            <button className="btn" onClick={() => encerrarParceria()}>Cancelar convite</button>
+          </>
+        ) : (
+          <>
+            <p className="sub-claro"><b>{parceria.outro_nome}</b> quer compartilhar a agenda com você.</p>
+            <button className="btn btn-principal" onClick={() => responderParceria(true)}>✔ ACEITAR</button>
+            <button className="btn" onClick={() => responderParceria(false)}>Recusar</button>
+          </>
+        )}
+
+        <h3 className="form-secao">🔗 LINK SÓ PARA VER</h3>
         <p className="sub-claro">Quem tiver o link vê seus compromissos, inclusive os que se repetem (de ontem aos próximos 60 dias), <b>só para ler</b>. Tarefas, remédios, humor e medidas nunca aparecem.</p>
         <label className="check-linha">
           <input type="checkbox" checked={esconder} onChange={(e) => setEsconder(e.target.checked)} />
