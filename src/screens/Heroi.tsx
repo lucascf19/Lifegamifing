@@ -13,6 +13,7 @@ import { diaCompleto } from './Rotinas'
 import { ConfigAgua, GerenciarRemedios, RemediosHoje } from './Alquimia'
 import { OPCOES_ADIAR, type ModoAdiar } from '../lib/adiar'
 import { motorLigado, nivelAjuda } from '../lib/motorApp'
+import { NIVEIS_AJUDA, aplicarMudancas, mudancasDoNivel } from '../lib/ajuda'
 import type { NivelAjuda } from '../lib/types'
 
 export function useCristais() {
@@ -40,6 +41,7 @@ export function Heroi() {
   const [aguaCfg, setAguaCfg] = useState(false)
   const [adiarCfg, setAdiarCfg] = useState(false)
   const [motorCfg, setMotorCfg] = useState(false)
+  const [ajudaCfg, setAjudaCfg] = useState(false)
   const [visualCfg, setVisualCfg] = useState(false)
   const [periodo, setPeriodo] = useState(30)
   const nCristais = useCristais()
@@ -209,7 +211,8 @@ export function Heroi() {
         <button className="btn" onClick={() => setAguaCfg(true)}>💧 Água: copo padrão ({cfg(heroi?.config).copo_ml} ml), meta e lembretes</button>
         <button className="btn" onClick={() => setRotinas(true)}>⚙ Rotinas fixas, refeições e sono</button>
         <button className="btn" onClick={() => setAdiarCfg(true)}>⏭ Adiar tarefa (notificação): {OPCOES_ADIAR.find((o) => o.id === cfg(heroi?.config).adiar_para)?.nome}</button>
-        <button className="btn" onClick={() => setMotorCfg(true)}>🎯 Pontuação e ajuda: {motorLigado(heroi?.config) ? `motor v5 · ajuda ${nivelAjuda(heroi?.config)}` : 'clássica'}</button>
+        <button className="btn" onClick={() => setAjudaCfg(true)}>🧠 Nível de ajuda: {NIVEIS_AJUDA.find((n) => n.id === nivelAjuda(heroi?.config))?.nome}</button>
+        <button className="btn" onClick={() => setMotorCfg(true)}>🎯 Pontuação: {motorLigado(heroi?.config) ? 'motor v5' : 'clássica'}</button>
         <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
         <small className="sub-claro">Modo Recuperação: um dia sem cobrança. A sequência não quebra.</small>
         {perm === 'web' ? (
@@ -245,6 +248,7 @@ export function Heroi() {
       {aguaCfg && <ConfigAgua aoFechar={() => setAguaCfg(false)} />}
       {adiarCfg && <ConfigAdiar aoFechar={() => setAdiarCfg(false)} />}
       {motorCfg && <ConfigMotor aoFechar={() => setMotorCfg(false)} />}
+      {ajudaCfg && <ConfigAjuda aoFechar={() => setAjudaCfg(false)} />}
       {visualCfg && <ConfigVisual aoFechar={() => setVisualCfg(false)} />}
     </div>
   )
@@ -359,11 +363,6 @@ function ConfigRotinas({ aoFechar }: { aoFechar: () => void }) {
   )
 }
 
-const NIVEIS: { id: NivelAjuda; nome: string; desc: string }[] = [
-  { id: 'leve', nome: 'Leve', desc: 'Só lembra das missões críticas. Sem alertas de tolerância.' },
-  { id: 'moderado', nome: 'Moderado', desc: 'Lembra no horário e avisa 30 min antes de estourar a tolerância (peso alto ou crítico).' },
-  { id: 'intenso', nome: 'Intenso', desc: 'Lembra 15 min antes, avisa 1h e 15 min antes de estourar, e destaca mais na tela.' },
-]
 
 /** Máscara visual + personagem. Só aparência: pontos, textos e regras não mudam. */
 function ConfigVisual({ aoFechar }: { aoFechar: () => void }) {
@@ -412,26 +411,62 @@ function ConfigVisual({ aoFechar }: { aoFechar: () => void }) {
 function ConfigMotor({ aoFechar }: { aoFechar: () => void }) {
   const { heroi, salvarConfig } = useStore()
   const [ligado, setLigado] = useState(motorLigado(heroi?.config))
-  const [nivel, setNivel] = useState<NivelAjuda>(nivelAjuda(heroi?.config))
   async function salvar() {
-    const base: Config = { ...(heroi?.config ?? {}), ajuda: nivel }
+    const base: Config = { ...(heroi?.config ?? {}) }
     if (ligado && !base.motor_v5_desde) base.motor_v5_desde = isoDia(new Date())
     if (!ligado) delete base.motor_v5_desde
     await salvarConfig(base)
     aoFechar()
   }
   return (
-    <Modal aberto aoFechar={aoFechar} titulo="PONTUAÇÃO E AJUDA">
+    <Modal aberto aoFechar={aoFechar} titulo="PONTUAÇÃO">
       <div className="form">
         <label className="linha-check"><input type="checkbox" checked={ligado} onChange={(e) => setLigado(e.target.checked)} /> Motor v5 (teste): peso, tolerância, exaustão e escudo</label>
         <small>Conta a partir de hoje. Antes disso, nada muda. Pode desligar a qualquer momento.</small>
-        <small>Nível de ajuda (só muda lembretes e alertas, nunca a pontuação):</small>
+        <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
+      </div>
+    </Modal>
+  )
+}
+
+/** Nível de ajuda com o TDAH: quais hábitos básicos o app monta. Pergunta antes de mudar qualquer rotina. */
+function ConfigAjuda({ aoFechar }: { aoFechar: () => void }) {
+  const { heroi, salvarConfig } = useStore()
+  const atual = nivelAjuda(heroi?.config)
+  const desligadas = cfg(heroi?.config).desligadas
+  const [nivel, setNivel] = useState<NivelAjuda>(atual)
+  const mud = useMemo(() => mudancasDoNivel(nivel, desligadas), [nivel, desligadas])
+  // Tudo vem marcado; a pessoa desmarca o que não quer mudar.
+  const [pular, setPular] = useState<Set<RotinaFixa>>(new Set())
+  const alternar = (r: RotinaFixa) => setPular((x) => { const n = new Set(x); if (n.has(r)) n.delete(r); else n.add(r); return n })
+  const nomeDe = (r: RotinaFixa) => { const x = ROTINAS.find((y) => y.id === r)!; return `${x.icone} ${x.nome}` }
+  async function salvar() {
+    const novas = aplicarMudancas(desligadas, mud.ligar.filter((r) => !pular.has(r)), mud.desligar.filter((r) => !pular.has(r)))
+    await salvarConfig({ ...(heroi?.config ?? {}), ajuda: nivel, desligadas: novas })
+    aoFechar()
+  }
+  const lista = (titulo: string, rs: RotinaFixa[]) => rs.length > 0 && (
+    <>
+      <span className="campo"><span>{titulo}</span></span>
+      {rs.map((r) => (
+        <label key={r} className="linha-check"><input type="checkbox" checked={!pular.has(r)} onChange={() => alternar(r)} /> {nomeDe(r)}</label>
+      ))}
+    </>
+  )
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="NÍVEL DE AJUDA">
+      <div className="form">
+        <small>Quanto o app monta de hábitos básicos para você. Não muda pontos nem notificações.</small>
         <div className="opcoes-adiar">
-          {NIVEIS.map((n) => (
-            <button key={n.id} type="button" className={`pilula ${nivel === n.id ? 'on' : ''}`} onClick={() => setNivel(n.id)}>{n.nome}</button>
+          {NIVEIS_AJUDA.map((n) => (
+            <button key={n.id} type="button" className={`pilula ${nivel === n.id ? 'on' : ''}`} onClick={() => { setNivel(n.id); setPular(new Set()) }}>{n.nome}</button>
           ))}
         </div>
-        <small>{NIVEIS.find((n) => n.id === nivel)!.desc}</small>
+        <small>{NIVEIS_AJUDA.find((n) => n.id === nivel)!.desc}</small>
+        {lista('Vai ligar', mud.ligar)}
+        {lista('Vai desligar (o histórico e os pontos ficam)', mud.desligar)}
+        {mud.ligar.length + mud.desligar.length === 0 && <small>Suas rotinas já batem com este nível. Nada muda.</small>}
+        <small>Dá para ligar ou desligar cada uma depois em “Rotinas fixas, refeições e sono”.</small>
         <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
       </div>
     </Modal>

@@ -5,8 +5,8 @@ import { ocorreEm } from './repete'
 import { isoDia, somaDias } from './dates'
 import { cfg, horarioNoDia, ligada, rotinaDoDia } from './game'
 import { OPCOES_ADIAR } from './adiar'
-import { PLANOS, limiteDe } from './motor'
-import { motorLigado, nivelAjuda, regraNoDia } from './motorApp'
+import { AVISOS, limiteDe } from './motor'
+import { motorLigado, regraNoDia } from './motorApp'
 
 // Lembretes locais (funcionam sem internet, no próprio celular).
 // Toda vez que os dados mudam, apagamos tudo e agendamos de novo — simples e sem duplicatas.
@@ -187,12 +187,10 @@ export async function reagendarLembretes(d: DadosLembrete) {
   // Missões de rotina com horário: uma por dia nos próximos 7 dias, respeitando
   // "não vou hoje" / "mudar só esta vez" e pulando as já feitas.
   const feitasM = new Set((d.conclusoes ?? []).filter((c) => c.missao_id).map((c) => c.missao_id! + c.dia))
-  // Motor v5: o nível de ajuda decide QUAIS missões lembram e QUANDO (nunca muda pontos).
+  // Toda missão com horário lembra na hora. Motor v5: também avisa a tolerância acabando.
   const v5 = motorLigado(d.heroi?.config)
-  const plano = PLANOS[nivelAjuda(d.heroi?.config)]
   for (const m of d.missoes) {
     if (m.tipo !== 'rotina' || m.arquivada) continue
-    if (v5 && (m.peso ?? 2) < plano.pesoMinLembrete) continue
     for (let k = 0; k < 7; k++) {
       const dia = somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()), k)
       const iso = isoDia(dia)
@@ -212,10 +210,9 @@ export async function reagendarLembretes(d: DadosLembrete) {
       if (!v5) continue
       const regra = regraNoDia(m, iso)
       const extras: [string, Date, string][] = []
-      for (const min of plano.antesDoHorario) extras.push([`pre${min}`, new Date(at.getTime() - min * 60_000), `Daqui a ${min} min.`])
-      if (regra.peso >= plano.pesoMinAlerta) {
+      if (regra.peso >= AVISOS.pesoMinAlerta) {
         const lim = limiteDe(iso, regra)
-        for (const min of plano.antesDoLimite) extras.push([`lim${min}`, new Date(lim.getTime() - min * 60_000), `Faltam ${min} min de tolerância.`])
+        for (const min of AVISOS.antesDoLimite) extras.push([`lim${min}`, new Date(lim.getTime() - min * 60_000), `Faltam ${min} min de tolerância.`])
       }
       for (const [k, quando, body] of extras) {
         if (quando.getTime() <= agora.getTime()) continue
@@ -259,7 +256,7 @@ export async function reagendarLembretes(d: DadosLembrete) {
   // Água: a cada N horas entre início e fim, nos próximos 3 dias.
   // Hoje: só se a meta ainda não foi batida.
   const h = d.heroi
-  if (h && h.agua_lembrete_h > 0) {
+  if (h && h.agua_lembrete_h > 0 && ligada(h.config, 'agua')) {
     const bebidoHoje = d.agua.filter((a) => a.dia === isoDia()).reduce((s, a) => s + a.ml, 0)
     const [ih, im] = h.agua_inicio.split(':').map(Number)
     const [fh, fm] = h.agua_fim.split(':').map(Number)
@@ -280,7 +277,7 @@ export async function reagendarLembretes(d: DadosLembrete) {
   }
 
   // Refeições e hora de dormir (rotinas fixas)
-  if (h && (!v5 || plano.rotinasFixas)) {
+  if (h) {
     const c = cfg(h.config)
     if (ligada(h.config, 'refeicao') && c.lembrar_refeicoes) {
       const nomes = { cafe: '☕ Café da manhã', almoco: '🍽 Almoço', jantar: '🍲 Jantar' } as const

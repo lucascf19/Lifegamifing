@@ -287,27 +287,14 @@ export function resumoDoDia(dia: string, avaliacoes: readonly Avaliacao[], escud
   return { dia, consistente: algoNoPrazo && !falhaGrave, escudo }
 }
 
-// ---------- Nível de ajuda: o que lembrar e quando alertar ----------
+// ---------- Avisos (iguais para todos; o nível de ajuda não mexe nisso) ----------
 
-export interface PlanoAjuda {
-  /** Peso mínimo de missão que gera lembrete no horário. */
-  pesoMinLembrete: Peso
-  /** Minutos ANTES do horário para lembretes extras (além do lembrete no horário). */
-  antesDoHorario: number[]
+/** Quando avisar que a tolerância de uma missão vai estourar. */
+export const AVISOS = {
   /** Minutos antes de estourar a tolerância para avisar. */
-  antesDoLimite: number[]
-  /** Peso mínimo para alertas de tolerância. */
-  pesoMinAlerta: Peso
-  /** Lembretes de água e refeições (rotinas fixas). */
-  rotinasFixas: boolean
-  /** Destaques visuais na tela (cartões pulsando, contador grande). */
-  reforcoVisual: boolean
-}
-
-export const PLANOS: Record<NivelAjuda, PlanoAjuda> = {
-  leve: { pesoMinLembrete: 4, antesDoHorario: [], antesDoLimite: [], pesoMinAlerta: 4, rotinasFixas: false, reforcoVisual: false },
-  moderado: { pesoMinLembrete: 1, antesDoHorario: [], antesDoLimite: [30], pesoMinAlerta: 3, rotinasFixas: true, reforcoVisual: false },
-  intenso: { pesoMinLembrete: 1, antesDoHorario: [15], antesDoLimite: [60, 15], pesoMinAlerta: 2, rotinasFixas: true, reforcoVisual: true },
+  antesDoLimite: [30] as number[],
+  /** Peso mínimo da missão para esse aviso. */
+  pesoMinAlerta: 3 as Peso,
 }
 
 export type TipoAlerta = 'tolerancia' | 'falhou' | 'exaustao' | 'escudo'
@@ -318,14 +305,13 @@ export interface Alerta { tipo: TipoAlerta; texto: string; ref?: string; urgenci
  * (o resto fica em "ver tudo"), para não poluir.
  */
 export function alertas(
-  avaliacoes: readonly Avaliacao[], estado: EstadoDia, saldo: number, nivel: NivelAjuda, max = 2,
+  avaliacoes: readonly Avaliacao[], estado: EstadoDia, saldo: number, max = 2,
 ): Alerta[] {
-  const plano = PLANOS[nivel]
-  const janela = Math.max(30, ...plano.antesDoLimite) * 2
+  const janela = Math.max(30, ...AVISOS.antesDoLimite) * 2
   const out: Alerta[] = []
   for (const a of avaliacoes) {
     const p = a.ocorrencia.regra.peso
-    if (a.status === 'pendente' && p >= plano.pesoMinAlerta && a.faltamMin !== null && a.faltamMin <= janela) {
+    if (a.status === 'pendente' && p >= AVISOS.pesoMinAlerta && a.faltamMin !== null && a.faltamMin <= janela) {
       out.push({ tipo: 'tolerancia', ref: a.ocorrencia.id, urgencia: 100 + p * 10 - Math.min(a.faltamMin, 99),
         texto: `⏳ ${a.ocorrencia.titulo}: faltam ${a.faltamMin} min de tolerância` })
     }

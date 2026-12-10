@@ -57,7 +57,7 @@ interface Store extends Dados {
   fecharDose: () => void
   reporEstoque: (remedio: string, qtd: number) => Promise<void>
   recarregar: () => Promise<void>
-  criarHeroi: (nome: string, classe: string) => Promise<void>
+  criarHeroi: (nome: string, classe: string, config?: Config) => Promise<void>
   salvarMissao: (m: Partial<Missao> & { titulo: string; tipo: Missao['tipo'] }) => Promise<void>
   apagarMissao: (id: string) => Promise<void>
   alternarMissao: (id: string, dia: string) => Promise<void>
@@ -350,8 +350,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     aviso,
     avisar,
     recarregar,
-    criarHeroi: (nome, classe) =>
-      acao(async () => falhou((await supabase.from('heroi').insert({ user_id: userId, nome, classe })).error)),
+    criarHeroi: (nome, classe, config) =>
+      acao(async () => falhou((await supabase.from('heroi').insert({ user_id: userId, nome, classe, ...(config ? { config } : {}) })).error)),
     salvarMissao: (m) =>
       acao(async () => {
         const { id, user_id: _u, created_at: _c, excecoes: _e, regras: _r, ...campos } = m
