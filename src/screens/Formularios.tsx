@@ -122,7 +122,7 @@ const LEMBRETES = [
 
 export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromisso | null; diaInicial: string; aoFechar: () => void }) {
   const store = useStore()
-  const { salvarCompromisso, apagarCompromisso, avisar, parceria, userId } = store
+  const { salvarCompromisso, apagarCompromisso, transferirEvento, avisar, parceria, userId } = store
   const casal = parceria?.status === 'aceita' ? parceria : null
   const doParceiro = !!comp && comp.user_id !== userId
   const ini = comp ? new Date(comp.inicio) : null
@@ -136,6 +136,7 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
   const [local, setLocal] = useState(comp?.local ?? '')
   const [notas, setNotas] = useState(comp?.notas ?? '')
   const [ocupado, setOcupado] = useState(false)
+  const [doOutro, setDoOutro] = useState(false)
 
   async function salvar() {
     if (!titulo.trim() || !dia || !hr) return
@@ -154,7 +155,7 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
         notas: notas.trim() || null,
         repete,
         repete_dias: repDias,
-      })
+      }, !comp && !!casal && doOutro)
       // Aviso de conflito (não impede): olha a data e, se repete, as próximas 8 semanas
       const conflitos: string[] = []
       for (let k = 0; k < (repete ? 60 : 1) && conflitos.length < 3; k++) {
@@ -165,7 +166,7 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
         for (const c of conflitosEm(iso, ini, new Date(ini.getTime() + dur * 60_000), comp?.id, store))
           conflitos.push(`${c.titulo} (${iso.slice(8, 10)}/${iso.slice(5, 7)} ${hora(c.inicio)}–${hora(c.fim)})`)
       }
-      if (conflitos.length) avisar(`⚠ Horário cruza com: ${conflitos.slice(0, 3).join(', ')}. Salvei mesmo assim.`, 6000)
+      if (conflitos.length && !doParceiro && !doOutro) avisar(`⚠ Horário cruza com: ${conflitos.slice(0, 3).join(', ')}. Salvei mesmo assim.`, 6000)
       aoFechar()
     } finally {
       setOcupado(false)
@@ -204,7 +205,24 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
         </label>
         <label>Onde? (opcional)<input maxLength={120} value={local} onChange={(e) => setLocal(e.target.value)} /></label>
         <label>Notas (opcional)<textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
+        {casal && !comp && (
+          <div className="campo">
+            <span>É de quem?</span>
+            <div className="segmentos">
+              <button type="button" className={!doOutro ? 'on' : ''} onClick={() => setDoOutro(false)}>Meu</button>
+              <button type="button" className={doOutro ? 'on' : ''} onClick={() => setDoOutro(true)}>👤 {casal.outro_nome}</button>
+            </div>
+            {doOutro && <small>Fica na agenda de {casal.outro_nome}, com o lembrete e o XP para {casal.outro_nome}.</small>}
+          </div>
+        )}
         <button className="btn btn-principal" disabled={!titulo.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>
+        {comp && casal && (
+          <button className="btn" disabled={ocupado} onClick={async () => {
+            const msg = doParceiro ? `Passar "${comp.titulo}" para o seu nome? Ele vira seu (lembrete e XP).` : `Passar "${comp.titulo}" para ${casal.outro_nome}?`
+            if (!confirm(msg)) return
+            await transferirEvento(comp.id); aoFechar()
+          }}>↔ {doParceiro ? 'Passar para meu nome' : `Passar para ${casal.outro_nome}`}</button>
+        )}
         {comp && !doParceiro && <button className="btn btn-perigo" onClick={apagar}>Apagar evento</button>}
       </div>
     </Modal>
