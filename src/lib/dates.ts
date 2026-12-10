@@ -57,8 +57,10 @@ export function textoTempo(min: number): string {
   return dias === 1 ? 'amanhã' : `em ${dias} dias`
 }
 
-/** A fonte pixelada não tem todas as letras acentuadas: tira acentos (mantém Ç). */
+/** A fonte pixelada não tem todas as letras acentuadas: tira acentos (mantém Ç).
+ *  No tema claro a fonte é outra (tem acentos), então o texto fica como está. */
 export function px(t: string): string {
+  if (typeof document !== 'undefined' && document.documentElement.dataset.tema === 'claro') return t
   return t.replace(/[ÇçÁÀÂÃÉÊÍÓÔÕÚáàâãéêíóôõú]/g, (c) =>
     /[Çç]/.test(c) ? c : c.normalize('NFD').replace(/[̀-ͯ]/g, ''),
   )

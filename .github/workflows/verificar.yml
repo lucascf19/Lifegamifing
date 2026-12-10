@@ -24,6 +24,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Guarda as bibliotecas do Android entre um build e outro: menos downloads do
+          # Maven Central (que às vezes recusa com "429 Too Many Requests").
+          cache: gradle
       - name: Web + testes + Capacitor
         run: |
           npm ci
@@ -34,4 +37,5 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          g() { ./gradlew "$@" --no-daemon || { echo "::warning::Gradle falhou; tentando de novo em 60 s (o Maven Central às vezes limita downloads)"; sleep 60; ./gradlew "$@" --no-daemon; }; }
+          g assembleDebug

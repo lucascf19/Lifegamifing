@@ -1,0 +1,114 @@
+/* ===== Tema CLARO — "fofinho" (pastel, cantos redondos, bichinhos) =====
+   Só redefine as fichas que mudam; o resto vem de escuro.css.
+   Regra da casa: TEXTO SEMPRE ESCURO (#1a1a1a ou cinzas escuros) para ler bem.
+   O que é cor de destaque fica em fundos, bordas e enfeites, nunca no texto. */
+[data-tema='claro'] {
+  /* --- Paleta base --- */
+  --fundo: #fff4ec;          /* pêssego bem clarinho */
+  --fundo2: #ffffff;
+  --amarelo: #ffb5c8;        /* destaque principal: rosa algodão-doce */
+  --amarelo-esc: #f48fab;
+  --papel: #ffffff;
+  --tinta: #1a1a1a;          /* texto continua preto */
+  --borda: #f3c9d6;
+  --cinza: #6b6b6b;
+  --hp: #4cbf7f;
+  --hp-meio: #f2b400;
+  --hp-baixo: #e5486a;
+  --mp: #5b9df0;
+  --xp: #ffcf5c;
+  --perigo: #d93a5e;
+  --pixel: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --pixel-escala: 1.5;       /* a Fredoka é mais estreita que a fonte 8 bits */
+  --raio: 1.7;               /* cantos bem redondos */
+
+  /* --- Fundo do app e o que fica direto nele --- */
+  --tela-fundo: var(--fundo);
+  --tela-fundo2: #ffffff;
+  --tela-texto: #1a1a1a;
+  --tela-texto-suave: #5a4a50;
+  --tela-texto-suave2: #5a4a50;
+  --tela-texto-fraco: #6b5a60;
+  --tela-texto-semana: #6b5a60;
+  --tela-texto-dia: #1a1a1a;
+  --tela-quadriculado: #f7c6d426;
+  --tela-destaque: #1a1a1a;          /* títulos e setas: texto, então preto */
+  --tela-destaque-esc: #f48fab;
+  --tela-borda: #f3c9d6;
+  --tela-borda2: #f3c9d6;
+  --tela-selecao: #ffd6e2;
+  --tela-selecao-texto: #1a1a1a;
+  --grade-fundo: #ffffff;
+  --grade-borda: #f6d5df;
+  --grade-linha: #f8e6ec;
+  --grade-dia-sel: #ffeef3;
+  --grade-hoje-fundo: #ffb5c8;
+  --domingo: #c2334f;
+  --sabado: #2f6fb0;
+  --veu: #5a3a4a66;
+  --veu-gaveta: #5a3a4a66;
+
+  /* --- Superfícies que eram escuras (menu, avisos, chips, cronômetro) --- */
+  --escuro-fundo: #ffe3ec;
+  --escuro-texto: #1a1a1a;
+  --escuro-destaque: #1a1a1a;
+  --escuro-destaque-esc: #7a3a50;
+  --escuro-borda: #f48fab;
+  --menu-botao: #ffffff;
+  --menu-botao-borda: #f3c9d6;
+  --menu-texto: #5a4a50;
+  --menu-brilho: #ffffff;
+  --menu-pontinhos: #ffffff00;
+  --menu-halo: #f48fab55;
+
+  /* --- Caixas claras --- */
+  --linha: #e7a9bb;          /* bordas: rosinha em vez de preto grosso */
+  --linha-suave: #ecbccb;
+  --sombra: #e7a3b666;
+  --sombra-tinta: #eab3c3;
+  --sombra-chao: #e7a3b633;
+  --caixa-friso: #ffe3ec;
+  --superficie: #ffffff;
+  --realce: #fff1c9;
+  --selecionado: #ffe0ea;
+  --pontilhado: #f3d3dd;
+  --trilho: #f6e3ea;
+  --trilho-claro: #f8ecf0;
+  --gaveta-fundo: #fff7fa;
+  --filtros-fundo: #fff0f5;
+  --filtros-borda: #eab4c4;
+  --aviso-amarelo: #fff1c9;
+  --selecao-dia: #ffd6e2;
+  --texto-hora: #1a1a1a;
+
+  color-scheme: light;
+}
+
+/* Fundo com patinhas bem clarinhas no lugar do quadriculado */
+[data-tema='claro'] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='%23f7c6d4' fill-opacity='.35'%3E%3Cellipse cx='18' cy='22' rx='6' ry='5'/%3E%3Ccircle cx='11' cy='14' r='2.4'/%3E%3Ccircle cx='16' cy='11' r='2.4'/%3E%3Ccircle cx='21' cy='11' r='2.4'/%3E%3Ccircle cx='26' cy='14' r='2.4'/%3E%3Cellipse cx='52' cy='58' rx='6' ry='5'/%3E%3Ccircle cx='45' cy='50' r='2.4'/%3E%3Ccircle cx='50' cy='47' r='2.4'/%3E%3Ccircle cx='55' cy='47' r='2.4'/%3E%3Ccircle cx='60' cy='50' r='2.4'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+/* Sombras macias no lugar das sombras "duras" de 8 bits */
+[data-tema='claro'] .caixa { border-width: 2px; box-shadow: 0 6px 18px #e7a3b633, inset 0 0 0 4px var(--caixa-friso); }
+[data-tema='claro'] .caixa-escura { border-color: var(--borda); box-shadow: 0 6px 18px #e7a3b633; }
+[data-tema='claro'] .btn { border-width: 2px; box-shadow: 0 4px 0 var(--sombra); }
+[data-tema='claro'] .btn-principal { font-weight: 600; letter-spacing: .3px; }
+[data-tema='claro'] .fab { border-width: 2px; border-radius: 50%; box-shadow: 0 6px 14px #e7a3b680; }
+[data-tema='claro'] .nav { border-top: 2px solid var(--borda); box-shadow: 0 -6px 18px #e7a3b633; background-image: none; background: #fffafc; }
+[data-tema='claro'] .nav-item { box-shadow: 0 3px 0 var(--sombra); }
+[data-tema='claro'] .nav-item.ativo { border-color: var(--amarelo-esc); box-shadow: 0 5px 12px #e7a3b680; }
+[data-tema='claro'] .nav-item.ativo::before { content: '♥'; color: #f48fab; text-shadow: none; }
+[data-tema='claro'] .nav-item.ativo::after { box-shadow: none; }
+[data-tema='claro'] .topo h1 { letter-spacing: .5px; }
+[data-tema='claro'] .btn-topo, [data-tema='claro'] .topo .modo-cal { border-color: var(--amarelo-esc); }
+[data-tema='claro'] .modo-cal button.on, [data-tema='claro'] .btn-hoje { background: var(--amarelo); }
+[data-tema='claro'] .mes-grade { box-shadow: 0 6px 18px #e7a3b633; }
+[data-tema='claro'] .mes-dia.fora { opacity: .45; }
+[data-tema='claro'] .dia.sel { border-color: var(--amarelo-esc); }
+[data-tema='claro'] .logo-gaming { text-shadow: 2px 2px 0 var(--amarelo); }
+[data-tema='claro'] .aviso { box-shadow: 0 6px 18px #e7a3b666; }
+[data-tema='claro'] .barra-trilho { border-width: 0; }
+[data-tema='claro'] .check { border-width: 2px; }
+[data-tema='claro'] .status-sprite::after { background: #f7c6d455; }
