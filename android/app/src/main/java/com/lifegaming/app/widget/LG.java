@@ -68,7 +68,7 @@ public final class LG {
         if (tarefas.length > 0) m.notifyAppWidgetViewDataChanged(tarefas, com.lifegaming.app.R.id.lista_tarefas);
     }
 
-    /** Abre o app já pedindo uma ação (ex.: "dia:2026-12-10", "timer:movimento"). */
+    /** Abre o app já pedindo uma ação (ex.: "dia:2026-12-10", "rotina:agua"). */
     public static PendingIntent abrirApp(Context c, String acao, int req) {
         Intent i = new Intent(c, MainActivity.class);
         i.setAction(Intent.ACTION_VIEW);

@@ -26,7 +26,7 @@
 
   /* --- Fichas por papel ---
      tela-*   : fundo do app e o que fica direto sobre ele (títulos, faixa de dias, grade do mês)
-     escuro-* / menu-* : superfícies escuras (menu de baixo, avisos, chips, cronômetro)
+     escuro-* / menu-* : superfícies escuras (menu de baixo, avisos, chips)
      o resto  : caixas claras (cartões, formulários, listas) */
   --tela-fundo: var(--fundo);
   --tela-texto: #fff;

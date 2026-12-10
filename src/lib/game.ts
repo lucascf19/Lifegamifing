@@ -106,10 +106,10 @@ export function excecaoDoDia(m: Missao, dia: string) {
 }
 
 export const CLASSES = [
-  { id: 'hiperfocado', nome: 'O Hiperfocado', desc: '+20% de XP no Foco (pomodoro).' },
+  { id: 'hiperfocado', nome: 'O Hiperfocado', desc: 'Bônus em revisão.' },
   { id: 'caos', nome: 'Explorador do Caos', desc: '15% de chance de XP em dobro nas rotinas.' },
   { id: 'sentinela', nome: 'Sentinela da Ordem', desc: 'Cristais em dobro com 3+ dias de sequência.' },
-  { id: 'arquiteto', nome: 'O Arquiteto de Fluxos', desc: 'Equilíbrio: +10% XP no Foco e +1 cristal em dia completo.' },
+  { id: 'arquiteto', nome: 'O Arquiteto de Fluxos', desc: '+1 cristal em dia completo (bônus de XP em revisão).' },
 ] as const
 
 // ===== Rotinas fixas =====
@@ -137,8 +137,7 @@ export const HIGIENE = [
 
 export function cfg(c: Config | undefined) {
   return {
-    // Só as rotinas que existem hoje (as de cronômetro saíram e ficam no histórico).
-    desligadas: (c?.desligadas ?? []).filter((x): x is RotinaFixa => ROTINAS.some((r) => r.id === x)),
+    desligadas: c?.desligadas ?? [],
     refeicoes: c?.refeicoes ?? { cafe: '08:00', almoco: '12:30', jantar: '19:30' },
     lembrar_refeicoes: c?.lembrar_refeicoes ?? true,
     dormir: c?.dormir ?? '23:00',

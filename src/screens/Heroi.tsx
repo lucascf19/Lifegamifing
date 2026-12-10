@@ -27,7 +27,7 @@ export function useCristais() {
   }, [s.heroi, s.pontos, s.agua, s.registros, s.remedios, s.doses])
 }
 
-const ORIGEM: Record<string, string> = { diario: 'do dia', tarefa: 'após tarefa', habito: 'após hábito', compromisso: 'após compromisso', foco: 'após foco' }
+const ORIGEM: Record<string, string> = { diario: 'do dia', tarefa: 'após tarefa', habito: 'após hábito', compromisso: 'após compromisso' }
 
 export function Heroi() {
   const { heroi, pontos, xpTotal, escudos, humores, medidas, recompensa, salvarRecompensa, resgatarRecompensa, recarregar, avisar, alternarEscudo, pedirHumor } = useStore()

@@ -38,7 +38,7 @@ export const armazenamentoNativo = {
   },
 }
 
-// ===== Ações vindas do widget (abrir aba, dia, timer, rotina, nova tarefa) =====
+// ===== Ações vindas do widget (abrir aba, dia, rotina, nova tarefa) =====
 
 let pendente: string | null = null
 const EV = 'lifegaming-acao'
