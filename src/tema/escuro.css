@@ -20,6 +20,9 @@
   --pixel: 'Press Start 2P', monospace;
   --texto: 'Nunito', system-ui, sans-serif;
   --nav-h: 84px;
+  /* forma: multiplicadores (1 = como foi desenhado) */
+  --pixel-escala: 1;
+  --raio: 1;
 
   /* --- Fichas por papel ---
      tela-*   : fundo do app e o que fica direto sobre ele (títulos, faixa de dias, grade do mês)
@@ -44,6 +47,7 @@
   --sombra-chao: #0002;
   --escuro-texto: #fff;
   --realce: #fff3b0;
+  --selecionado: var(--realce);
   --texto-medio: #444;
   --pontilhado: #d9d2b8;
   --texto-suave2: #666;

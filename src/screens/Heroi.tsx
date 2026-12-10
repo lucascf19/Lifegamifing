@@ -7,6 +7,8 @@ import { permissaoAtual, pedirPermissao } from '../lib/notify'
 import type { Config, RotinaFixa } from '../lib/types'
 import { Barra, Caixa, Modal, Vazio } from '../components/ui'
 import { Sprite } from '../components/Sprite'
+import { DesenhoPersonagem, Personagem, PERSONAGENS, personagemDe } from '../components/Personagem'
+import { TEMAS, aplicarTema, temaAtual, type Tema } from '../tema/tema'
 import { diaCompleto } from './Rotinas'
 import { ConfigAgua, GerenciarRemedios, RemediosHoje } from './Alquimia'
 import { OPCOES_ADIAR, type ModoAdiar } from '../lib/adiar'
@@ -38,6 +40,7 @@ export function Heroi() {
   const [aguaCfg, setAguaCfg] = useState(false)
   const [adiarCfg, setAdiarCfg] = useState(false)
   const [motorCfg, setMotorCfg] = useState(false)
+  const [visualCfg, setVisualCfg] = useState(false)
   const [periodo, setPeriodo] = useState(30)
   const nCristais = useCristais()
 
@@ -75,7 +78,7 @@ export function Heroi() {
       <header className="topo"><h1>HEROI</h1></header>
 
       <Caixa className="cartao-heroi">
-        <Sprite classe={heroi.classe} tamanho={104} pulando />
+        <Personagem config={heroi.config} classe={heroi.classe} tamanho={104} pulando />
         <div style={{ flex: 1 }}>
           <p className="nome-grande">{px(heroi.nome)}</p>
           <p className="sub-claro">{classe?.nome ?? heroi.classe} · Nível {lv.nivel}</p>
@@ -202,6 +205,7 @@ export function Heroi() {
       </Caixa>
 
       <Caixa titulo="AJUSTES">
+        <button className="btn" onClick={() => setVisualCfg(true)}>🎨 Visual e personagem: {TEMAS.find((t) => t.id === temaAtual())?.nome}</button>
         <button className="btn" onClick={() => setAguaCfg(true)}>💧 Água: copo padrão ({cfg(heroi?.config).copo_ml} ml), meta e lembretes</button>
         <button className="btn" onClick={() => setRotinas(true)}>⚙ Rotinas fixas, refeições e sono</button>
         <button className="btn" onClick={() => setAdiarCfg(true)}>⏭ Adiar tarefa (notificação): {OPCOES_ADIAR.find((o) => o.id === cfg(heroi?.config).adiar_para)?.nome}</button>
@@ -241,6 +245,7 @@ export function Heroi() {
       {aguaCfg && <ConfigAgua aoFechar={() => setAguaCfg(false)} />}
       {adiarCfg && <ConfigAdiar aoFechar={() => setAdiarCfg(false)} />}
       {motorCfg && <ConfigMotor aoFechar={() => setMotorCfg(false)} />}
+      {visualCfg && <ConfigVisual aoFechar={() => setVisualCfg(false)} />}
     </div>
   )
 }
@@ -359,6 +364,50 @@ const NIVEIS: { id: NivelAjuda; nome: string; desc: string }[] = [
   { id: 'moderado', nome: 'Moderado', desc: 'Lembra no horário e avisa 30 min antes de estourar a tolerância (peso alto ou crítico).' },
   { id: 'intenso', nome: 'Intenso', desc: 'Lembra 15 min antes, avisa 1h e 15 min antes de estourar, e destaca mais na tela.' },
 ]
+
+/** Máscara visual + personagem. Só aparência: pontos, textos e regras não mudam. */
+function ConfigVisual({ aoFechar }: { aoFechar: () => void }) {
+  const { heroi, salvarConfig } = useStore()
+  const [original] = useState<Tema>(temaAtual) // lido uma vez só: a prévia muda o tema da página
+  const [tema, setTema] = useState<Tema>(original)
+  const [escolha, setEscolha] = useState<Record<Tema, string>>(() => ({
+    escuro: personagemDe(heroi?.config, heroi?.classe ?? 'explorador', 'escuro'),
+    claro: personagemDe(heroi?.config, heroi?.classe ?? 'explorador', 'claro'),
+  }))
+  const trocarTema = (t: Tema) => { setTema(t); aplicarTema(t) } // prévia na hora
+  const cancelar = () => { aplicarTema(original); aoFechar() }
+  async function salvar() {
+    await salvarConfig({ ...(heroi?.config ?? {}), tema, personagem: { ...(heroi?.config?.personagem ?? {}), ...escolha } })
+    aoFechar()
+  }
+  return (
+    <Modal aberto aoFechar={cancelar} titulo="VISUAL E PERSONAGEM">
+      <div className="form">
+        <small>Só muda a aparência. Pontos, tarefas e agenda continuam iguais. Os widgets da tela inicial seguem no visual escuro.</small>
+        <div className="temas">
+          {TEMAS.map((t) => (
+            <button key={t.id} type="button" className={`tema-card ${tema === t.id ? 'on' : ''}`} onClick={() => trocarTema(t.id)} aria-pressed={tema === t.id}>
+              <span className="tema-amostra" aria-hidden>{t.amostra.map((c) => <i key={c} style={{ background: c }} />)}</span>
+              <strong>{t.nome}</strong>
+              <small>{t.desc}</small>
+            </button>
+          ))}
+        </div>
+        <span className="campo"><span>Personagem neste visual</span></span>
+        <div className="personagens">
+          {PERSONAGENS[tema].map((p) => (
+            <button key={p.id} type="button" className={`personagem ${escolha[tema] === p.id ? 'on' : ''}`} onClick={() => setEscolha((e) => ({ ...e, [tema]: p.id }))} aria-pressed={escolha[tema] === p.id}>
+              <DesenhoPersonagem id={p.id} tamanho={64} pulando={escolha[tema] === p.id} />
+              <small>{p.nome}</small>
+            </button>
+          ))}
+        </div>
+        <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
+        <button className="btn" onClick={cancelar}>Cancelar</button>
+      </div>
+    </Modal>
+  )
+}
 
 function ConfigMotor({ aoFechar }: { aoFechar: () => void }) {
   const { heroi, salvarConfig } = useStore()

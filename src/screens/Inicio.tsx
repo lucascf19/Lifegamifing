@@ -5,7 +5,7 @@ import { agoraEProximo, itensDoDia, tarefasDoDia, type ItemAgenda } from '../lib
 import { buffAtivo, energiaHoje, horarioNoDia, humor, nivelDe, rotinaDoDia, sentimento, sequencia, ENERGIA_MAX } from '../lib/game'
 import { px, hora, inicioSemana, isoDia, minutosAte, textoTempo, dataBonita } from '../lib/dates'
 import { Barra, Caixa, Check, Vazio } from '../components/ui'
-import { Sprite } from '../components/Sprite'
+import { Personagem } from '../components/Personagem'
 import type { Aba } from '../components/Nav'
 import { PainelRotinas } from './Rotinas'
 import { useCristais } from './Heroi'
@@ -92,7 +92,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
             <Barra rotulo="XP" valor={lv.xpNoNivel} max={lv.xpNecessario} tipo="xp" />
           </div>
           <div className="status-sprite">
-            <Sprite classe={heroi.classe} tamanho={84} pulando={!recuperacao} />
+            <Personagem config={heroi.config} classe={heroi.classe} tamanho={84} pulando={!recuperacao} />
             <span className="humor">{humorHoje ? sentimento(humorHoje.sentimento).emoji : h.emoji}</span>
           </div>
         </div>

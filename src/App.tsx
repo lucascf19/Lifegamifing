@@ -20,6 +20,7 @@ import { FeitoAntes } from './components/FeitoAntes'
 import { consumirAcao, ouvirAcoesWidget, ouvirTodas } from './lib/ponte'
 import { META_CASA, META_MOVIMENTO, POMODORO } from './lib/game'
 import { tokenDaUrl } from './lib/publico'
+import { aplicarTema, ehTema } from './tema/tema'
 
 export function App() {
   const token = tokenDaUrl()
@@ -52,6 +53,9 @@ function Jogo() {
   const [aba, setAba] = useState<Aba>('inicio')
   const { timer, iniciar } = useTimer()
   const pronto = !carregando && !!heroi
+  // O tema salvo na conta vale em qualquer aparelho (o do aparelho só evita piscar na abertura).
+  const temaConta = heroi?.config?.tema
+  useEffect(() => { if (ehTema(temaConta)) aplicarTema(temaConta) }, [temaConta])
 
   // Toques nos widgets da tela inicial chegam aqui
   useEffect(() => {
