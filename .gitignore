@@ -10,3 +10,11 @@ android/local.properties
 *.apk
 *.bundle
 *.tsbuildinfo
+
+# Supabase local (nunca subir)
+supabase/.temp
+supabase/.branches
+supabase/signing_keys.json
+supabase/functions/.env
+dist-pages
+/deno.lock
