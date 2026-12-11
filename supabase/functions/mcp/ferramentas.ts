@@ -1,0 +1,302 @@
+// Ferramentas que a IA (Claude, Gemini…) pode usar no LifeGaming.
+// Tudo roda com o cliente Supabase DA PESSOA que fez login: as regras RLS do banco
+// valem do mesmo jeito que no app. XP, HP e MP saem das mesmas funções do banco
+// que o app usa (alternar_tarefa, alternar_missao, alternar_compromisso).
+import { z } from 'npm:zod@^4.3.6'
+import { diaDaSemana, diaEm, horaEm, instante, lembreteOcorreEm, ocorreEm } from './datas.ts'
+
+// deno-lint-ignore no-explicit-any
+type Cliente = any
+type Resposta = { content: { type: 'text'; text: string }[]; isError?: boolean }
+
+const ok = (dados: unknown): Resposta => ({ content: [{ type: 'text', text: JSON.stringify(dados) }] })
+const erro = (msg: string): Resposta => ({ content: [{ type: 'text', text: msg }], isError: true })
+function falhou(e: { message: string } | null) {
+  if (e) throw new Error(e.message)
+}
+
+// ---------- Campos comuns ----------
+const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD')
+const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'use HH:MM (24 h)')
+const diasSemana = z.array(z.number().int().min(0).max(6)).max(7)
+const energia = z.enum(['hp', 'mp', 'ambos'])
+  .describe('hp = corpo (físico), mp = mente (cognitivo/emocional), ambos. Padrão: mp.')
+const peso = z.number().int().min(1).max(4)
+  .describe('Peso: 1 Leve, 2 Moderado (padrão), 3 Alto, 4 Crítico.')
+const repete = z.enum(['semanal', 'quinzenal', 'mensal', 'dias'])
+  .describe('Repetição. "dias" usa repete_dias (dias da semana).')
+
+const DIA_SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+
+export const ferramentas = {
+  ver_dia: {
+    titulo: 'Ver o dia',
+    descricao:
+      'Mostra o que a pessoa tem num dia (padrão: hoje, horário de Brasília): tarefas, hábitos, eventos e lembretes, ' +
+      'com os ids e se já foram feitos. Também lista tarefas atrasadas e tarefas sem data. Use antes de concluir algo.',
+    entrada: z.object({ dia: data.optional().describe('AAAA-MM-DD. Padrão: hoje.') }),
+    somenteLeitura: true,
+    async rodar(sb: Cliente, { dia }: { dia?: string }, eu: string): Promise<Resposta> {
+      const hoje = diaEm()
+      const d = dia ?? hoje
+      const dow = diaDaSemana(d)
+      const [tar, mis, exc, comp, conc, lem] = await Promise.all([
+        sb.from('tarefas').select('id,titulo,data_limite,hora,prazo,prioridade,concluida_em,repete').eq('user_id', eu)
+          .or(`concluida_em.is.null,data_limite.eq.${d}`).order('created_at').limit(500),
+        sb.from('missoes').select('id,titulo,dias,horario').eq('user_id', eu).eq('tipo', 'rotina').eq('arquivada', false).order('created_at'),
+        sb.from('missao_excecoes').select('missao_id,dia,novo_dia,novo_horario').eq('user_id', eu).or(`dia.eq.${d},novo_dia.eq.${d}`),
+        sb.from('compromissos').select('id,titulo,inicio,duracao_min,local,repete,repete_dias').eq('user_id', eu).order('inicio').limit(1000),
+        sb.from('conclusoes').select('missao_id,compromisso_id').eq('user_id', eu).eq('dia', d),
+        sb.from('lembretes').select('titulo,dia,hora,repete,notas').eq('user_id', eu),
+      ])
+      for (const r of [tar, mis, exc, comp, conc, lem]) falhou(r.error)
+      const feitasMissao = new Set(conc.data.map((c: { missao_id: string | null }) => c.missao_id).filter(Boolean))
+      const feitosComp = new Set(conc.data.map((c: { compromisso_id: string | null }) => c.compromisso_id).filter(Boolean))
+
+      // deno-lint-ignore no-explicit-any
+      const tarefas = tar.data as any[]
+      const doDia = tarefas.filter((t) => t.data_limite === d)
+        .map((t) => ({ id: t.id, titulo: t.titulo, hora: t.hora?.slice(0, 5) ?? null, feita: !!t.concluida_em }))
+      const atrasadas = d === hoje
+        ? tarefas.filter((t) => !t.concluida_em && t.data_limite && t.data_limite < hoje)
+          .map((t) => ({ id: t.id, titulo: t.titulo, data: t.data_limite }))
+        : []
+      const semData = tarefas.filter((t) => !t.concluida_em && !t.data_limite)
+        .map((t) => ({ id: t.id, titulo: t.titulo }))
+
+      // deno-lint-ignore no-explicit-any
+      const excecoes = exc.data as any[]
+      // deno-lint-ignore no-explicit-any
+      const habitos = (mis.data as any[]).filter((m) => {
+        const minhas = excecoes.filter((e) => e.missao_id === m.id)
+        if (minhas.some((e) => e.novo_dia === d && e.dia !== d)) return true // movida para este dia
+        if (minhas.some((e) => e.dia === d && e.novo_dia !== d)) return false // pulada ou movida daqui
+        return !m.dias?.length || m.dias.includes(dow)
+      }).map((m) => {
+        const mov = excecoes.find((e) => e.missao_id === m.id && e.novo_dia === d)
+        const h = mov?.novo_horario ?? m.horario
+        return { id: m.id, titulo: m.titulo, horario: h?.slice(0, 5) ?? null, feito: feitasMissao.has(m.id) }
+      })
+
+      // deno-lint-ignore no-explicit-any
+      const eventos = (comp.data as any[]).filter((c) => ocorreEm(c.repete, c.repete_dias ?? [], diaEm(new Date(c.inicio)), d))
+        .map((c) => ({
+          id: c.id, titulo: c.titulo, hora: horaEm(new Date(c.inicio)), duracao_min: c.duracao_min,
+          local: c.local, feito: feitosComp.has(c.id),
+        }))
+        .sort((a, b) => a.hora.localeCompare(b.hora))
+
+      // deno-lint-ignore no-explicit-any
+      const lembretes = (lem.data as any[]).filter((l) => lembreteOcorreEm(l.repete, l.dia, d))
+        .map((l) => ({ titulo: l.titulo, hora: l.hora?.slice(0, 5) ?? null, notas: l.notas }))
+
+      return ok({
+        dia: d, dia_da_semana: DIA_SEM[dow], hoje,
+        tarefas: doDia, tarefas_atrasadas: atrasadas, tarefas_sem_data: semData,
+        habitos, eventos, lembretes,
+      })
+    },
+  },
+
+  buscar: {
+    titulo: 'Buscar itens',
+    descricao:
+      'Procura tarefas, hábitos, eventos e lembretes pelo nome (parte do texto). Use para achar o id antes de concluir.',
+    entrada: z.object({ texto: z.string().trim().min(2).max(80) }),
+    somenteLeitura: true,
+    async rodar(sb: Cliente, { texto }: { texto: string }, eu: string): Promise<Resposta> {
+      const padrao = `%${texto.replace(/[%_\\]/g, (c) => '\\' + c)}%`
+      const [tar, mis, comp, lem] = await Promise.all([
+        sb.from('tarefas').select('id,titulo,data_limite,hora,concluida_em').eq('user_id', eu).ilike('titulo', padrao)
+          .order('concluida_em', { ascending: false, nullsFirst: true }).limit(15),
+        sb.from('missoes').select('id,titulo,dias,horario').eq('user_id', eu).eq('tipo', 'rotina').eq('arquivada', false).ilike('titulo', padrao).limit(15),
+        sb.from('compromissos').select('id,titulo,inicio,repete').eq('user_id', eu).ilike('titulo', padrao).order('inicio', { ascending: false }).limit(15),
+        sb.from('lembretes').select('id,titulo,dia,hora,repete').eq('user_id', eu).ilike('titulo', padrao).limit(15),
+      ])
+      for (const r of [tar, mis, comp, lem]) falhou(r.error)
+      return ok({
+        // deno-lint-ignore no-explicit-any
+        tarefas: tar.data.map((t: any) => ({ id: t.id, titulo: t.titulo, data: t.data_limite, hora: t.hora?.slice(0, 5) ?? null, feita: !!t.concluida_em })),
+        // deno-lint-ignore no-explicit-any
+        habitos: mis.data.map((m: any) => ({ id: m.id, titulo: m.titulo, dias: m.dias?.length ? m.dias.map((x: number) => DIA_SEM[x]) : 'todo dia', horario: m.horario?.slice(0, 5) ?? null })),
+        // deno-lint-ignore no-explicit-any
+        eventos: comp.data.map((c: any) => ({ id: c.id, titulo: c.titulo, data: diaEm(new Date(c.inicio)), hora: horaEm(new Date(c.inicio)), repete: c.repete })),
+        // deno-lint-ignore no-explicit-any
+        lembretes: lem.data.map((l: any) => ({ id: l.id, titulo: l.titulo, data: l.dia, hora: l.hora?.slice(0, 5) ?? null, repete: l.repete })),
+      })
+    },
+  },
+
+  criar_tarefa: {
+    titulo: 'Criar tarefa',
+    descricao:
+      'Cria uma tarefa (coisa para fazer uma vez, ou que repete). Sem data, fica em "sem data". ' +
+      'Com data e hora, aparece na agenda daquele horário. Datas no horário de Brasília.',
+    entrada: z.object({
+      titulo: z.string().trim().min(1).max(140),
+      data: data.optional().describe('Prazo, AAAA-MM-DD.'),
+      hora: hora.optional().describe('Só vale junto com data.'),
+      duracao_min: z.number().int().min(0).max(1440).optional(),
+      prazo: z.enum(['curto', 'medio', 'longo']).default('curto')
+        .describe('Tamanho: curto (rápida, padrão), medio, longo (projeto grande).'),
+      prioridade: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(2).describe('1 alta, 2 média (padrão), 3 baixa.'),
+      peso: peso.optional(),
+      energia: energia.optional(),
+      notas: z.string().max(2000).optional(),
+      repete: repete.optional(),
+      repete_dias: diasSemana.optional().describe('0 = domingo … 6 = sábado. Só com repete = "dias".'),
+    }),
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any): Promise<Resposta> {
+      if (a.hora && !a.data) return erro('Hora sem data: diga também o dia da tarefa.')
+      if (a.repete === 'dias' && !a.repete_dias?.length) return erro('Repetir em "dias" precisa de repete_dias.')
+      const dataFinal = a.data ?? (a.repete ? diaEm() : null) // repete sem data: começa hoje (igual ao app)
+      const r = await sb.from('tarefas').insert({
+        titulo: a.titulo, prazo: a.prazo, prioridade: a.prioridade, data_limite: dataFinal,
+        hora: dataFinal && a.hora ? a.hora : null, duracao_min: a.duracao_min || null,
+        energia: a.energia ?? 'mp', notas: a.notas?.trim() || null,
+        repete: a.repete ?? null, repete_dias: a.repete === 'dias' ? a.repete_dias : [],
+        ...(a.peso ? { peso: a.peso } : {}),
+      }).select('id,titulo,data_limite,hora').single()
+      falhou(r.error)
+      return ok({ criada: 'tarefa', ...r.data, hora: r.data.hora?.slice(0, 5) ?? null })
+    },
+  },
+
+  criar_habito: {
+    titulo: 'Criar hábito',
+    descricao:
+      'Cria um hábito (rotina que se repete, ex.: "ler 10 min"). Sem dias = todo dia. ' +
+      'Não crie hábitos de água, refeições, remédios, sono ou higiene: o app já tem rotinas próprias para isso.',
+    entrada: z.object({
+      titulo: z.string().trim().min(1).max(120),
+      dias: diasSemana.optional().describe('Dias da semana (0 = domingo … 6 = sábado). Vazio = todo dia.'),
+      horario: hora.optional(),
+      peso: peso.optional(),
+      energia: energia.optional(),
+      tolerancia_min: z.number().int().min(0).max(1440).optional()
+        .describe('Quantos minutos depois do horário ainda conta como no horário. Padrão 60.'),
+    }),
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any): Promise<Resposta> {
+      const p = a.peso ?? 2
+      const r = await sb.from('missoes').insert({
+        titulo: a.titulo, tipo: 'rotina', energia: a.energia ?? 'mp',
+        // Igual ao app: `dificuldade` ainda é gravada para o cálculo antigo.
+        peso: p, dificuldade: Math.min(p, 3), tolerancia_min: a.tolerancia_min ?? 60,
+        dias: [...new Set(a.dias ?? [])].sort(), horario: a.horario ?? null, prazo: null,
+      }).select('id,titulo,dias,horario').single()
+      falhou(r.error)
+      return ok({ criado: 'hábito', ...r.data, horario: r.data.horario?.slice(0, 5) ?? null })
+    },
+  },
+
+  criar_evento: {
+    titulo: 'Criar evento',
+    descricao:
+      'Cria um evento na agenda (compromisso com dia e hora, ex.: consulta, reunião). Horário de Brasília.',
+    entrada: z.object({
+      titulo: z.string().trim().min(1).max(120),
+      data,
+      hora,
+      duracao_min: z.number().int().min(0).max(1440).default(60),
+      lembrete_min: z.number().int().min(0).max(10080).default(15).describe('Avisar quantos minutos antes.'),
+      local: z.string().max(200).optional(),
+      notas: z.string().max(2000).optional(),
+      repete: repete.optional(),
+      repete_dias: diasSemana.optional().describe('0 = domingo … 6 = sábado. Só com repete = "dias".'),
+    }),
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any): Promise<Resposta> {
+      if (a.repete === 'dias' && !a.repete_dias?.length) return erro('Repetir em "dias" precisa de repete_dias.')
+      const r = await sb.from('compromissos').insert({
+        titulo: a.titulo, inicio: instante(a.data, a.hora), duracao_min: a.duracao_min, lembrete_min: a.lembrete_min,
+        local: a.local?.trim() || null, notas: a.notas?.trim() || null,
+        repete: a.repete ?? null, repete_dias: a.repete === 'dias' ? a.repete_dias : [],
+      }).select('id,titulo,inicio').single()
+      falhou(r.error)
+      const ini = new Date(r.data.inicio)
+      return ok({ criado: 'evento', id: r.data.id, titulo: r.data.titulo, data: diaEm(ini), hora: horaEm(ini) })
+    },
+  },
+
+  criar_lembrete: {
+    titulo: 'Criar lembrete',
+    descricao:
+      'Cria um lembrete: só para lembrar (aniversário, data importante). Não tem caixinha, não dá pontos e não toca notificação.',
+    entrada: z.object({
+      titulo: z.string().trim().min(1).max(120),
+      data: data.describe('AAAA-MM-DD. Para aniversário anual, pode ser a data de nascimento.'),
+      hora: hora.optional(),
+      repete: z.enum(['anual', 'mensal', 'semanal']).optional(),
+      notas: z.string().max(2000).optional(),
+    }),
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any): Promise<Resposta> {
+      const r = await sb.from('lembretes').insert({
+        titulo: a.titulo, dia: a.data, hora: a.hora ?? null, repete: a.repete ?? null, notas: a.notas?.trim() || null,
+      }).select('id,titulo,dia,repete').single()
+      falhou(r.error)
+      return ok({ criado: 'lembrete', ...r.data })
+    },
+  },
+
+  concluir: {
+    titulo: 'Concluir item',
+    descricao:
+      'Marca como feito uma tarefa, um hábito ou um evento (dá o XP de sempre). Use o id de ver_dia ou buscar. ' +
+      'Se já estava feito, não muda nada. Lembretes não se concluem.',
+    entrada: z.object({
+      tipo: z.enum(['tarefa', 'habito', 'evento']),
+      id: z.string().uuid(),
+      dia: data.optional().describe('Para hábito ou evento que repete: o dia que foi feito. Padrão: hoje. Não pode ser no futuro.'),
+    }),
+    idempotente: true,
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any, eu: string): Promise<Resposta> {
+      const hoje = diaEm()
+      if (a.dia && a.dia > hoje) return erro('Não dá para concluir no futuro.')
+
+      if (a.tipo === 'tarefa') {
+        const t = await sb.from('tarefas').select('titulo,concluida_em').eq('user_id', eu).eq('id', a.id).maybeSingle()
+        falhou(t.error)
+        if (!t.data) return erro('Tarefa não encontrada.')
+        if (t.data.concluida_em) return ok({ ja_estava_feita: true, titulo: t.data.titulo })
+        const r = await sb.rpc('alternar_tarefa', { p_tarefa: a.id })
+        falhou(r.error)
+        const depois = await sb.from('tarefas').select('xp').eq('user_id', eu).eq('id', a.id).single()
+        return ok({ concluida: 'tarefa', titulo: t.data.titulo, xp: depois.data?.xp ?? null })
+      }
+
+      if (a.tipo === 'habito') {
+        const dia = a.dia ?? hoje
+        const m = await sb.from('missoes').select('titulo').eq('user_id', eu).eq('id', a.id).maybeSingle()
+        falhou(m.error)
+        if (!m.data) return erro('Hábito não encontrado.')
+        const ja = await sb.from('conclusoes').select('id').eq('user_id', eu).eq('missao_id', a.id).eq('dia', dia).limit(1)
+        falhou(ja.error)
+        if (ja.data.length) return ok({ ja_estava_feito: true, titulo: m.data.titulo, dia })
+        const r = await sb.rpc('alternar_missao', { p_missao: a.id, p_dia: dia })
+        falhou(r.error)
+        return ok({ concluido: 'hábito', titulo: m.data.titulo, dia })
+      }
+
+      // evento
+      const c = await sb.from('compromissos').select('titulo,inicio,repete,repete_dias').eq('user_id', eu).eq('id', a.id).maybeSingle()
+      falhou(c.error)
+      if (!c.data) return erro('Evento não encontrado.')
+      const diaEvento = diaEm(new Date(c.data.inicio))
+      const dia = a.dia ?? (c.data.repete ? hoje : diaEvento)
+      if (dia > hoje) return erro('Esse evento ainda não aconteceu.')
+      if (!ocorreEm(c.data.repete, c.data.repete_dias ?? [], diaEvento, dia)) return erro(`Esse evento não acontece em ${dia}.`)
+      const ja = await sb.from('conclusoes').select('id').eq('user_id', eu).eq('compromisso_id', a.id).eq('dia', dia).limit(1)
+      falhou(ja.error)
+      if (ja.data.length) return ok({ ja_estava_feito: true, titulo: c.data.titulo, dia })
+      const r = await sb.rpc('alternar_compromisso', { p_compromisso: a.id, p_dia: dia })
+      falhou(r.error)
+      return ok({ concluido: 'evento', titulo: c.data.titulo, dia })
+    },
+  },
+} as const
+
+export { erro }

@@ -1,0 +1,45 @@
+# Publica a página de login das IAs no GitHub Pages:
+# https://lucascf19.github.io/Lifegamifing/oauth/consent
+# Precisa uma vez: Settings › Pages › Source = "GitHub Actions".
+name: Página de login (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pagina-login/**'
+      - 'src/lib/projeto.ts'
+      - 'vite.pagina.config.ts'
+      - 'package-lock.json'
+      - '.github/workflows/pagina.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pagina
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run pagina
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-pages
+      - id: deploy
+        uses: actions/deploy-pages@v4

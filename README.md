@@ -24,3 +24,17 @@ npm run android        # build + copia para o projeto Android
 cd android && ./gradlew assembleDebug   # gera android/app/build/outputs/apk/debug/app-debug.apk
 ```
 Banco: migrações em `supabase/migrations/`.
+
+## Conector de IA (Claude, Gemini…)
+A IA anota e conclui itens no LifeGaming por um servidor MCP: `supabase/functions/mcp/`
+(Edge Function do Supabase). Ferramentas: `ver_dia`, `buscar`, `criar_tarefa`, `criar_habito`,
+`criar_evento`, `criar_lembrete`, `concluir`. Tudo roda com o login da pessoa (OAuth 2.1 do
+Supabase Auth), então as regras RLS e o cálculo de XP são os mesmos do app.
+
+- Endereço para colar na IA: `https://jvcxkriotebdqadjeysg.supabase.co/functions/v1/mcp`
+- Página de autorização: `pagina-login/` → GitHub Pages (`npm run pagina` gera `dist-pages/`).
+- Supabase (uma vez): Authentication › OAuth Server ligado, *Authorization Path* `/oauth/consent`,
+  *Allow Dynamic OAuth Apps* ligado; Site URL `https://lucascf19.github.io/Lifegamifing`;
+  chaves JWT assimétricas (Settings › JWT Keys); função publicada com *Verify JWT* desligado
+  (ela mesma confere o token).
+- Testes das datas: `deno test supabase/functions/mcp/datas_test.ts`.

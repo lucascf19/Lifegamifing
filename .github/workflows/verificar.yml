@@ -32,6 +32,7 @@ jobs:
           npm ci
           npm test
           npm run build
+          npm run pagina
           npx cap sync android
       - name: Gradle (debug, sem publicar)
         run: |
