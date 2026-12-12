@@ -12,6 +12,7 @@ import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { MissaoForm } from './Formularios'
 import { NovoItem } from './NovoItem'
 import { compararTarefas, idsDoMesmoDia, moverNaLista } from '../lib/ordemTarefas'
+import { vibrar } from '../lib/vibrar'
 
 const PRAZOS: { id: Prazo; nome: string; desc: string; xp: number }[] = [
   { id: 'curto', nome: 'Curto', desc: 'Hoje ou nos próximos dias', xp: 10 },
@@ -55,7 +56,7 @@ export function Tarefas() {
     const inicial = ordenadas
     let lista = inicial
     setArrastando(t.id); setLocal(inicial)
-    navigator.vibrate?.(15)
+    vibrar('media')
     // Ouve na janela: a linha muda de lugar no meio do arrasto e não pode perder o dedo.
     const mover = (ev: PointerEvent) => {
       ev.preventDefault()
@@ -64,7 +65,7 @@ export function Tarefas() {
       const alvo = (document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-tid]') as HTMLElement | null)?.dataset.tid
       if (!alvo || alvo === t.id) return
       const nova = moverNaLista(lista, t.id, alvo)
-      if (nova !== lista) { lista = nova; setLocal(nova) }
+      if (nova !== lista) { lista = nova; setLocal(nova); vibrar('leve') }
     }
     const soltar = () => {
       window.removeEventListener('pointermove', mover)

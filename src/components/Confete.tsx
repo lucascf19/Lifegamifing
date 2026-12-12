@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 const EVENTO = 'lifegaming-confete'
 import { CONFETE } from '../tema/cores'
 import { temaAtual } from '../tema/tema'
+import { vibrar, vibrarPadrao } from '../lib/vibrar'
 
 /** Dispara a chuva de confete (de qualquer lugar do app). */
 export function soltarConfete(forte = false) {
@@ -61,7 +62,7 @@ export function Confete() {
         const ult = pecas.current[pecas.current.length - 1]
         if (ult.forma >= 0) ult.txt = FORMAS[ult.forma]
       }
-      try { navigator.vibrate?.(forte ? [30, 40, 60] : 25) } catch { /* sem vibração */ }
+      if (forte) vibrarPadrao([30, 40, 60]); else vibrar('leve')
       if (vazio) raf.current = requestAnimationFrame(passo)
     }
     addEventListener(EVENTO, soltar)
