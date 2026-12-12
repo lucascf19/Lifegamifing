@@ -20,6 +20,7 @@ import { FeitoAntes } from './components/FeitoAntes'
 import { consumirAcao, ouvirAcoesWidget, ouvirTodas } from './lib/ponte'
 import { tokenDaUrl } from './lib/publico'
 import { aplicarTema, ehTema } from './tema/tema'
+import { Permissoes } from './components/Permissoes'
 
 export function App() {
   const token = tokenDaUrl()
@@ -91,6 +92,7 @@ function Jogo() {
       <DoseModal />
       <Confete />
       <Festa />
+      <Permissoes />
       <PonteWidget />
       <FeitoAntes />
       {aviso && <div className="aviso" role="status">{aviso}</div>}

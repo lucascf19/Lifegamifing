@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CONFETE } from '../tema/cores'
 import { temaAtual } from '../tema/tema'
 import type { PeriodoRecompensa } from '../lib/types'
+import { vibrarPadrao } from '../lib/vibrar'
 
 // A grande festa de recompensa conquistada: tela cheia, fogos de artifício, troféu.
 // Bem diferente do confete de concluir uma tarefa.
@@ -79,7 +80,7 @@ export function Festa() {
       if (foguetes.length || faiscas.length || quadro < 240) raf = requestAnimationFrame(passo)
     }
     raf = requestAnimationFrame(passo)
-    try { navigator.vibrate?.([60, 60, 60, 60, 200]) } catch { /* sem vibração */ }
+    vibrarPadrao([60, 60, 60, 60, 200])
     return () => { cancelAnimationFrame(raf); removeEventListener('resize', tamanho) }
   }, [festa])
 
