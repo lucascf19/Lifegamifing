@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  alertas, avaliar, dividir, estadoDe, lancamentosDe, limiteDe, resumoDoDia, saldoEscudos, simularDia,
+  alertas, avaliar, dividir, escudosDisponiveis, estadoDe, lancamentosDe, limiteDe, resumoDoDia, saldoEscudos, simularDia,
   DANO_ATRASO, DANO_FALHA, ENERGIA_BASE, ENERGIA_POR_PESO, XP_POR_PESO,
   type Ocorrencia, type Regra, type Lancamento,
 } from './motor'
@@ -120,29 +120,40 @@ describe('escudo', () => {
   const falha = (peso: 1 | 2 | 3 | 4) =>
     lancamentosDe([avaliar(oc({ id: `p${peso}`, regra: { peso, horario: '08:00' } }), t('2026-12-10T12:00'))], comEscudo)[0]
 
-  it('zera peso 1–2, corta 3 pela metade, não mexe no 4', () => {
-    expect(falha(1)).toMatchObject({ mp: 0, mods: ['escudo-zera'] })
-    expect(falha(2)).toMatchObject({ mp: 0, mods: ['escudo-zera'] })
-    expect(falha(3)).toMatchObject({ mp: -DANO_FALHA[3] / 2, mods: ['escudo-metade'] })
-    expect(falha(4)).toMatchObject({ mp: -DANO_FALHA[4], mods: [] })
+  it('zera a perda de todos os pesos, inclusive crítico', () => {
+    for (const p of [1, 2, 3, 4] as const) expect(falha(p)).toMatchObject({ mp: 0, mods: ['escudo-zera'] })
   })
 
-  it('pausa a Recompensa da Semana no dia', () => {
+  it('item do dia de escudo feito atrasado depois não cobra', () => {
+    const o = oc({ id: 'x', dia: '2026-12-10', regra: { peso: 4, horario: '08:00' }, feitaEm: t('2026-12-11T09:00') })
+    const l = lancamentosDe([avaliar(o, t('2026-12-11T12:00'))], comEscudo)
+    expect(l.filter((x) => x.tipo === 'atraso' || x.tipo === 'falha').every((x) => x.hp === 0 && x.mp === 0)).toBe(true)
+  })
+
+  it('XP do dia de escudo conta para a recompensa', () => {
     const e = estadoDe('2026-12-10', { ocorrencias: [oc({ feitaEm: t('2026-12-10T10:00') })], ganhosProntos: [], escudos: comEscudo.escudos, agora: t('2026-12-10T12:00') }).estado
     expect(e.xp).toBe(XP_POR_PESO[2])
-    expect(e.xpRecompensa).toBe(0)
+    expect(e.xpRecompensa).toBe(XP_POR_PESO[2])
   })
 
-  it('cargas: começa com 1, +1 a cada 5 dias consistentes, teto 2, segunda repõe 1', () => {
+  it('cargas: 1 por semana (segunda +1), guarda até 2, sem bônus de dias consistentes', () => {
     // 2026-12-07 é segunda.
     const d = (dia: string, consistente: boolean, escudo = false) => ({ dia, consistente, escudo })
     expect(saldoEscudos([d('2026-12-07', true)]).saldo).toBe(1)
     const cinco = ['07', '08', '09', '10', '11'].map((x) => d(`2026-12-${x}`, true))
-    expect(saldoEscudos(cinco).saldo).toBe(2)
-    expect(saldoEscudos([...cinco, ...['12', '13'].map((x) => d(`2026-12-${x}`, true)), d('2026-12-14', true)]).saldo).toBe(2) // teto
+    expect(saldoEscudos(cinco).saldo).toBe(1) // sem bônus
+    expect(saldoEscudos([...cinco, d('2026-12-14', false)]).saldo).toBe(2) // não usou: guarda
+    expect(saldoEscudos([...cinco, d('2026-12-14', false), d('2026-12-21', false)]).saldo).toBe(2) // teto 2
     const usou = saldoEscudos([d('2026-12-08', false, true), d('2026-12-09', false, true)])
     expect(usou).toMatchObject({ saldo: 0, semCarga: ['2026-12-09'] })
-    expect(saldoEscudos([d('2026-12-08', false, true), d('2026-12-14', false)]).saldo).toBe(1) // segunda repõe
+    expect(saldoEscudos([d('2026-12-08', false, true), d('2026-12-14', false)]).saldo).toBe(1) // segunda dá +1
+  })
+
+  it('escudos disponíveis no modo clássico também', () => {
+    expect(escudosDisponiveis(new Set(), '2026-12-10', '2026-12-07')).toEqual({ saldo: 1, ativo: false })
+    expect(escudosDisponiveis(new Set(['2026-12-08']), '2026-12-10', '2026-12-07').saldo).toBe(0)
+    expect(escudosDisponiveis(new Set(['2026-12-10']), '2026-12-10', '2026-12-07')).toEqual({ saldo: 0, ativo: true })
+    expect(escudosDisponiveis(new Set(), '2026-12-21', '2026-12-07').saldo).toBe(2)
   })
 
   it('dia consistente = algo no prazo e nenhuma falha de peso 3+', () => {

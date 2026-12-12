@@ -19,7 +19,7 @@ export function useRecompensas() {
   const { heroi, metas, pontos } = store
   const hoje = isoDia()
   return useMemo(() => {
-    // XP de recompensa por dia: motor v5 (dias de escudo não contam) ou os pontos gravados.
+    // XP de recompensa por dia: motor v5 (dias de escudo também contam) ou os pontos gravados.
     const porPontos: Record<string, number> = {}
     for (const p of pontos) porPontos[p.dia] = (porPontos[p.dia] ?? 0) + p.xp
     const mt = heroi && motorLigado(heroi.config) ? motorHoje({ ...store, config: heroi.config }, new Date(), 2) : null

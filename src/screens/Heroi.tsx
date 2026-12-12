@@ -190,7 +190,7 @@ export function Heroi() {
         <button className="btn" onClick={() => setAjudaCfg(true)}>🧠 Nível de ajuda: {NIVEIS_AJUDA.find((n) => n.id === nivelAjuda(heroi?.config))?.nome}</button>
         <button className="btn" onClick={() => setMotorCfg(true)}>🎯 Pontuação: {motorLigado(heroi?.config) ? 'motor v5' : 'clássica'}</button>
         <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
-        <small className="sub-claro">Modo Recuperação: um dia sem cobrança. A sequência não quebra.</small>
+        <small className="sub-claro">Modo Recuperação (escudo): um dia que não conta. Nada tira energia, o que fizer ainda dá XP, nenhuma notificação toca e a sequência não quebra. Você ganha 1 por semana (toda segunda) e guarda até 2.</small>
         {perm === 'web' ? (
           <p className="sub-claro">Os lembretes funcionam no app instalado no celular.</p>
         ) : perm === 'granted' ? (

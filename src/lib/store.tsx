@@ -10,6 +10,15 @@ import { soltarConfete } from '../components/Confete'
 import { soltarFesta } from '../components/Festa'
 import { limiteMissao, limiteTarefa, sugestaoFeito } from './motorApp'
 import { horarioNoDia } from './game'
+import { escudosAgora } from './motor'
+import { perdidosNoEscudo, type Perdido } from './escudoAvisos'
+
+function desligouEscudo(p: Perdido[]) {
+  const base = 'Modo Recuperação desligado. As notificações do resto de hoje voltaram.'
+  if (!p.length) return base
+  const nomes = p.slice(0, 3).map((x) => (x.hora ? x.hora + ' ' : '') + x.titulo).join(', ')
+  return `${base} Já passou hoje sem aviso: ${nomes}${p.length > 3 ? ` e mais ${p.length - 3}` : ''}.`
+}
 
 interface Dados {
   carregando: boolean
@@ -556,10 +565,16 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     alternarEscudo: async () => {
       const hoje = isoDia()
       const tem = d.escudos.includes(hoje)
+      if (!tem && escudosAgora(d.escudos, hoje).saldo < 1) {
+        avisar('Sem escudo agora. Você ganha 1 toda segunda (guarda até 2).')
+        return
+      }
+      const perdidos = tem ? perdidosNoEscudo([hoje], hoje, new Date(), d.compromissos, d.lembretes, userId) : []
       await acao(async () => falhou((tem
         ? await supabase.from('escudos').delete().eq('dia', hoje)
-        : await supabase.from('escudos').insert({ dia: hoje })).error),
-        tem ? 'Modo Recuperação desligado.' : '🛡 Modo Recuperação: hoje sem cobrança. Sua sequência está protegida.')
+        : await supabase.from('escudos').insert({ dia: hoje })).error))
+      if (tem) avisar(desligouEscudo(perdidos), perdidos.length ? 7000 : 2600)
+      else avisar('🛡 Dia de folga: hoje não conta. Nada tira energia, nenhuma notificação toca e a sequência está protegida.', 4000)
     },
     criarLinkAgenda: (esconder) =>
       acao(async () => {

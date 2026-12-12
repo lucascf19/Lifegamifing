@@ -1,4 +1,5 @@
 import { LembretesDia } from '../components/LembretesDia'
+import { PerdidosEscudo } from '../components/PerdidosEscudo'
 import { PainelRecompensas } from '../components/Recompensas'
 import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
@@ -16,7 +17,7 @@ import { motorHoje, motorLigado } from '../lib/motorApp'
 export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const store = useStore()
   const { heroi, missoes, compromissos, conclusoes, tarefas, humores, escudos, pontos, xpTotal, remedios, doses,
-    alternarMissao, alternarCompromisso, alternarTarefa, alternarDose, alternarEscudo, pedirHumor, pedidoHumor, avisar } = store
+    alternarMissao, alternarCompromisso, alternarTarefa, alternarDose, alternarEscudo, pedirHumor, pedidoHumor } = store
   const hoje = isoDia()
   const cristais = useCristais()
   const [aberto, setAberto] = useState<ItemAberto | null>(null)
@@ -40,7 +41,6 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const pendente = new Map((mt?.pendentesHoje ?? []).map((a) => [a.ocorrencia.id, a]))
   const avalDe = (i: ItemAgenda) => pendente.get(i.tipo === 'missao' ? `missao:${i.id}:${hoje}` : `tarefa:${i.id}`)
   const usarEscudo = () => {
-    if (mt && !mt.escudo.ativo && mt.escudo.saldo < 1) { avisar('Sem escudo agora. Você ganha 1 toda segunda e +1 a cada 5 dias consistentes.'); return }
     alternarEscudo()
   }
   const h = humor(hp, mp)
@@ -118,7 +118,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
       {mt ? (
         <Caixa escura>
           {recuperacao ? (
-            <p className="dialogo">🛡 ESCUDO ATIVO. Leve e moderado não tiram energia hoje; alto tira metade; crítico continua valendo. A recompensa da semana pausa hoje.</p>
+            <p className="dialogo">🛡 ESCUDO ATIVO. Hoje é um dia que não conta: nada tira energia (nem o crítico), o que você fizer ainda dá XP e nenhuma notificação toca.</p>
           ) : mt.alertas.length ? (
             mt.alertas.map((a) => <p key={a.texto} className={`dialogo alerta-${a.tipo}`}>{a.texto}</p>)
           ) : (
@@ -140,6 +140,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         </Caixa>
       )}
 
+      <PerdidosEscudo />
       <LembretesDia dia={isoDia()} />
 
       <Caixa titulo="ROTINAS DE HOJE">

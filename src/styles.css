@@ -603,6 +603,8 @@ button.chip-compra { cursor: pointer; }
 .personagem.on { background: var(--selecionado); border-width: 3px; }
 .personagem small { font-weight: 700; text-align: center; }
 
+.lista-perdidos { margin: 6px 0 10px; padding-left: 4px; list-style: none; display: grid; gap: 4px; }
+
 /* ===== Recompensas v10 ===== */
 .meta-rec { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 2px dashed var(--caixa-friso); }
 .meta-rec:first-of-type { border-top: 0; padding-top: 4px; }
