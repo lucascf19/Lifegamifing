@@ -635,3 +635,14 @@ button.chip-compra { cursor: pointer; }
 @keyframes festa-pula { from { transform: translateY(0); } to { transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { .festa-trofeu, .festa { animation: none; } }
 .meta-rec-tipo { font-size: 12px; font-weight: 800; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .5px; }
+
+/* v11: ordem manual das tarefas */
+.alca { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; padding: 10px 4px 10px 0; margin-left: -4px; font-weight: 900; letter-spacing: -3px; color: var(--texto-suave2); flex: none; }
+.item.arrastando { background: var(--amarelo, #ffd84d); outline: 3px solid currentColor; border-radius: 6px; box-shadow: 0 6px 0 rgba(0,0,0,.25); }
+.dica-ordem { margin: -2px 4px 8px; font-size: 13px; }
+body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
+.item-deslizavel { touch-action: pan-y; transition: transform .18s ease; position: relative; }
+.item-deslizavel.deslizando { transition: none; }
+.opcoes-data { display: grid; gap: 8px; margin-bottom: 14px; }
+.opcoes-data small { font-weight: 600; opacity: .75; }
+.deslizar-dica { position: absolute; top: 50%; transform: translateY(-50%); padding: 0 10px; font-size: 22px; }

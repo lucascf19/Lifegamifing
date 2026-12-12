@@ -83,6 +83,8 @@ export interface Tarefa {
   repete: Repete
   repete_dias: number[]
   anterior: string | null
+  /** v11: ordem manual dentro do mesmo dia (null = depois das ordenadas) */
+  ordem?: number | null
   concluida_em: string | null
   xp: number
   hp: number
