@@ -2,6 +2,7 @@ import type { Compromisso, Conclusao, Dose, Lembrete, Missao, Remedio, Tarefa } 
 import { deIsoDia, isoDia } from './dates'
 import { horarioNoDia, rotinaDoDia } from './game'
 import { ocorreEm } from './repete'
+import { compararTarefas } from './ordemTarefas'
 
 export type ItemAgenda =
   | { tipo: 'compromisso'; id: string; titulo: string; inicio: Date; fim: Date; feito: boolean; comp: Compromisso }
@@ -81,7 +82,7 @@ export function conflitosEm(dia: string, inicio: Date, fim: Date, ignorar: strin
 /** Tarefas com data mas sem hora naquele dia (aparecem no calendário como "do dia"). */
 export function tarefasDoDia(dia: string, tarefas: Tarefa[]): Tarefa[] {
   return tarefas.filter((t) => t.data_limite === dia && !t.hora)
-    .sort((a, b) => Number(!!a.concluida_em) - Number(!!b.concluida_em) || a.prioridade - b.prioridade)
+    .sort((a, b) => Number(!!a.concluida_em) - Number(!!b.concluida_em) || compararTarefas(a, b))
 }
 
 /** Quantos itens (não-hábito) um dia tem — para os pontinhos do calendário. */

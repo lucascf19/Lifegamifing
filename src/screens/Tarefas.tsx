@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type PointerEvent as PE } from 'react'
 import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
 import type { Alvo, Etiqueta, Missao, Peso, Prazo, Repete, Tarefa } from '../lib/types'
@@ -11,6 +11,7 @@ import { rotinaDoDia } from '../lib/game'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { MissaoForm } from './Formularios'
 import { NovoItem } from './NovoItem'
+import { compararTarefas, idsDoMesmoDia, moverNaLista } from '../lib/ordemTarefas'
 
 const PRAZOS: { id: Prazo; nome: string; desc: string; xp: number }[] = [
   { id: 'curto', nome: 'Curto', desc: 'Hoje ou nos próximos dias', xp: 10 },
@@ -20,7 +21,7 @@ const PRAZOS: { id: Prazo; nome: string; desc: string; xp: number }[] = [
 const PRIO = { 1: 'Alta', 2: 'Média', 3: 'Baixa' } as const
 
 export function Tarefas() {
-  const { tarefas, missoes, conclusoes, etiquetas, alternarTarefa, alternarMissao } = useStore()
+  const { tarefas, missoes, conclusoes, etiquetas, alternarTarefa, alternarMissao, ordenarTarefas } = useStore()
   const [pasta, setPasta] = useState<Pasta>('todas')
   const [gaveta, setGaveta] = useState(false)
   const [novo, setNovo] = useState(false)
@@ -41,10 +42,42 @@ export function Tarefas() {
     (!termo || normal(t.titulo + ' ' + (t.notas ?? '')).includes(termo)) &&
     filtros.every((f) => FILTROS.find((x) => x.id === f)!.teste(t, hoje))
   const pendentesTodas = tarefas.filter((t) => !t.concluida_em)
-  const pendentes = pendentesTodas.filter(passa).sort(ordem)
+  const ordenadas = pendentesTodas.filter(passa).sort(compararTarefas)
   const feitas = tarefas.filter((t) => t.concluida_em && passa(t)).sort((a, b) => b.concluida_em!.localeCompare(a.concluida_em!))
-  const grupos = agrupar(pendentes, hoje)
   const temFiltro = !!termo || prazo !== 'todas' || filtros.length > 0 || pasta !== 'todas'
+  // Arrastar (segurar no ⋮⋮): a lista local muda ao vivo; ao soltar, grava a ordem do dia.
+  const [arrastando, setArrastando] = useState<string | null>(null)
+  const [local, setLocal] = useState<Tarefa[] | null>(null)
+  const pendentes = local ?? ordenadas
+  const grupos = agrupar(pendentes, hoje)
+  const pegar = (e: PE, t: Tarefa) => {
+    e.preventDefault()
+    const inicial = ordenadas
+    let lista = inicial
+    setArrastando(t.id); setLocal(inicial)
+    navigator.vibrate?.(15)
+    // Ouve na janela: a linha muda de lugar no meio do arrasto e não pode perder o dedo.
+    const mover = (ev: PointerEvent) => {
+      ev.preventDefault()
+      if (ev.clientY < 90) window.scrollBy(0, -12)
+      else if (ev.clientY > window.innerHeight - 140) window.scrollBy(0, 12)
+      const alvo = (document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-tid]') as HTMLElement | null)?.dataset.tid
+      if (!alvo || alvo === t.id) return
+      const nova = moverNaLista(lista, t.id, alvo)
+      if (nova !== lista) { lista = nova; setLocal(nova) }
+    }
+    const soltar = () => {
+      window.removeEventListener('pointermove', mover)
+      window.removeEventListener('pointerup', soltar)
+      window.removeEventListener('pointercancel', soltar)
+      setArrastando(null); setLocal(null)
+      const novos = idsDoMesmoDia(lista, t.id)
+      if (novos.join() !== idsDoMesmoDia(inicial, t.id).join()) ordenarTarefas(novos)
+    }
+    window.addEventListener('pointermove', mover, { passive: false })
+    window.addEventListener('pointerup', soltar)
+    window.addEventListener('pointercancel', soltar)
+  }
   const etq = (id: string | null | undefined) => etiquetas.find((e) => e.id === id)
   const pastaAtual = pasta === 'todas' ? null : pasta === 'sem' ? { nome: 'Sem etiqueta', cor: '#999999' } : etq(pasta)
   const limpar = () => { setBusca(''); setPrazo('todas'); setFiltros([]); setPasta('todas') }
@@ -91,13 +124,17 @@ export function Tarefas() {
 
           {pendentes.length === 0 ? (
             <Caixa><Vazio>{temFiltro ? 'Nada encontrado com esses filtros.' : <>Nada pendente. Toque em <b>+</b> para anotar.</>}</Vazio></Caixa>
-          ) : grupos.map((g) => (
+          ) : (<>
+          {!temFiltro && pendentes.length > 1 && <p className="sub-claro dica-ordem">Segure o ⋮⋮ e arraste para mudar a ordem dentro do mesmo dia.</p>}
+          {grupos.map((g) => (
             <Caixa key={g.nome} titulo={`${g.nome} (${g.itens.length})`} className={g.classe}>
               <ul className="lista">
-                {g.itens.map((t) => <LinhaTarefa key={t.id} t={t} hoje={hoje} etiqueta={pasta === 'todas' ? etq(t.etiqueta_id) : undefined} aoAbrir={() => setEditando(t)} aoMarcar={() => alternarTarefa(t.id)} />)}
+                {g.itens.map((t) => <LinhaTarefa key={t.id} t={t} hoje={hoje} etiqueta={pasta === 'todas' ? etq(t.etiqueta_id) : undefined} aoAbrir={() => setEditando(t)} aoMarcar={() => alternarTarefa(t.id)}
+                  alca={temFiltro ? undefined : { arrastando: arrastando === t.id, onPointerDown: (e) => pegar(e, t) }} />)}
               </ul>
             </Caixa>
           ))}
+          </>)}
 
           {feitas.length > 0 && (
             <details className="caixa historico">
@@ -254,11 +291,6 @@ const FILTROS: { id: Filtro; nome: string; teste: (t: Tarefa, hoje: string) => b
 
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-function ordem(a: Tarefa, b: Tarefa) {
-  const da = (a.data_limite ?? '9999') + (a.hora ?? '99'), db = (b.data_limite ?? '9999') + (b.hora ?? '99')
-  return da.localeCompare(db) || a.prioridade - b.prioridade || a.titulo.localeCompare(b.titulo)
-}
-
 function agrupar(lista: Tarefa[], hoje: string) {
   const amanha = isoDia(somaDias(deIsoDia(hoje), 1))
   const semana = isoDia(somaDias(deIsoDia(hoje), 7))
@@ -275,16 +307,18 @@ function agrupar(lista: Tarefa[], hoje: string) {
     const i = !d ? 5 : d < hoje ? 0 : d === hoje ? 1 : d === amanha ? 2 : d <= semana ? 3 : 4
     g[i].itens.push(t)
   }
-  // Sem data: prioridade primeiro
-  g[5].itens.sort((a, b) => a.prioridade - b.prioridade || a.titulo.localeCompare(b.titulo))
+  // A lista já chega ordenada (compararTarefas): dia, ordem manual, hora, prioridade.
   return g.filter((x) => x.itens.length)
 }
 
-function LinhaTarefa({ t, hoje, etiqueta, aoAbrir, aoMarcar }: { t: Tarefa; hoje: string; etiqueta?: Etiqueta; aoAbrir: () => void; aoMarcar: () => void }) {
+type Alca = { arrastando: boolean; onPointerDown: (e: PE) => void }
+
+function LinhaTarefa({ t, hoje, etiqueta, aoAbrir, aoMarcar, alca }: { t: Tarefa; hoje: string; etiqueta?: Etiqueta; aoAbrir: () => void; aoMarcar: () => void; alca?: Alca }) {
   const atrasada = t.data_limite && t.data_limite < hoje
   const p = PRAZOS.find((x) => x.id === t.prazo)!
   return (
-    <li className="item">
+    <li className={`item ${alca?.arrastando ? 'arrastando' : ''}`} data-tid={t.id}>
+      {alca && <span className="alca" role="button" aria-label={`Arrastar ${t.titulo}`} onPointerDown={alca.onPointerDown}>⋮⋮</span>}
       <span className={`prio p${t.prioridade}`} title={`Prioridade ${PRIO[t.prioridade]}`}>{'!'.repeat(4 - t.prioridade)}</span>
       <button className="item-corpo" onClick={aoAbrir}>
         <span className="item-titulo">{t.titulo}</span>

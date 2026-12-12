@@ -1,5 +1,5 @@
 import { LembretesDia } from '../components/LembretesDia'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { agoraEProximo, itensDoDia, tarefasDoDia, type ItemAgenda } from '../lib/agenda'
 import { buffAtivo, energiaHoje, horarioNoDia, humor, nivelDe, rotinaDoDia, sentimento, sequencia, ENERGIA_MAX } from '../lib/game'
@@ -10,6 +10,10 @@ import type { Aba } from '../components/Nav'
 import { PainelRotinas } from './Rotinas'
 import { useCristais } from './Heroi'
 import { OpcoesItem, type ItemAberto } from './OpcoesItem'
+import { LinhaDeslizar } from '../components/Deslizar'
+import { MudarData } from '../components/MudarData'
+import { compararTarefas } from '../lib/ordemTarefas'
+import type { Tarefa } from '../lib/types'
 import { motorHoje, motorLigado } from '../lib/motorApp'
 
 export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
@@ -19,6 +23,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const hoje = isoDia()
   const cristais = useCristais()
   const [aberto, setAberto] = useState<ItemAberto | null>(null)
+  const [mudarData, setMudarData] = useState<Tarefa | null>(null)
 
   // Pergunta de humor do dia: uma vez por dia, ao abrir o app (pode pular).
   useEffect(() => {
@@ -69,7 +74,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const habitos = missoes.filter((m) => rotinaDoDia(m, hoje))
   const feitos = new Set(conclusoes.filter((c) => c.dia === hoje && c.missao_id).map((c) => c.missao_id))
   const curtas = tarefas.filter((t) => !t.concluida_em && t.prazo === 'curto')
-    .sort((a, b) => a.prioridade - b.prioridade || (a.data_limite ?? '9').localeCompare(b.data_limite ?? '9'))
+    .sort(compararTarefas) // mesma ordem da tela Tarefas (dia, ordem manual, hora, prioridade)
 
   const xpSemana = mt ? mt.xpSemana : pontos.filter((c) => c.dia >= semana).reduce((s, c) => s + c.xp, 0)
 
@@ -172,25 +177,25 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
                 : av?.faltamMin != null ? ` · ⏳ tolerância: ${textoTempoCurto(av.faltamMin)}`
                 : i.tipo === 'missao' || i.tipo === 'tarefa' ? ' · ✖ estourou' : ' · ⚠ passou'
               return (
-                <li key={i.tipo + i.id} className={`item ${passou ? 'passou' : ''}`}>
+                <Linha key={i.tipo + i.id} className={passou ? 'passou' : ''} tarefa={i.tipo === 'tarefa' ? i.tarefa : null} aoDeslizar={setMudarData}>
                   <span className="hora-item">{hora(i.inicio)}</span>
                   <button className="item-corpo" onClick={() => abrir(i)} disabled={i.tipo === 'remedio'}>
                     <span className="item-titulo">{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : i.tipo === 'remedio' ? '💊 ' : '📅 '}{i.titulo}</span>
                     <small>{i.tipo === 'missao' ? 'rotina' : i.tipo === 'tarefa' ? 'tarefa' : i.tipo === 'remedio' ? (i.remedio.dose ?? 'remédio') : 'compromisso'}{aviso}</small>
                   </button>
                   <Check marcado={false} rotulo={`Concluir ${i.titulo}`} aoClicar={() => marcar(i)} />
-                </li>
+                </Linha>
               )
             })}
             {tarefasHoje.map((t) => (
-              <li key={'t' + t.id} className="item">
+              <Linha key={'t' + t.id} tarefa={t} aoDeslizar={setMudarData}>
                 <span className="hora-item">hoje</span>
                 <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
                   <span className="item-titulo">📜 {t.titulo}</span>
                   <small>tarefa · sem hora</small>
                 </button>
                 <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
-              </li>
+              </Linha>
             ))}
             {rotinasSemHora.map((m) => (
               <li key={'m' + m.id} className="item">
@@ -205,7 +210,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
           </ul>
         )}
         {feitosDia > 0 && <p className="pela-frente-feitos">✔ {feitosDia} já {feitosDia === 1 ? 'feito' : 'feitos'} hoje</p>}
-        <small className="sub-claro">Toque num item para pular, mudar de dia ou editar.</small>
+        <small className="sub-claro">Toque num item para pular, mudar de dia ou editar. Deslize uma tarefa para o lado para trocar a data.</small>
       </Caixa>
 
       {!recuperacao && (
@@ -215,13 +220,13 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
           ) : (
             <ul className="lista">
               {curtas.slice(0, 4).map((t) => (
-                <li key={t.id} className="item">
+                <Linha key={t.id} tarefa={t} aoDeslizar={setMudarData}>
                   <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)}</span>
                   <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
                     <span className="item-titulo">{t.titulo}{t.data_limite && <small> · até {t.data_limite.slice(8, 10)}/{t.data_limite.slice(5, 7)}</small>}</span>
                   </button>
                   <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
-                </li>
+                </Linha>
               ))}
               {curtas.length > 4 && <li className="mais" onClick={() => irPara('tarefas')}>+{curtas.length - 4} tarefas…</li>}
             </ul>
@@ -253,6 +258,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
       )}
 
       {aberto && <OpcoesItem item={aberto} aoFechar={() => setAberto(null)} />}
+      {mudarData && <MudarData tarefa={mudarData} aoFechar={() => setMudarData(null)} />}
     </div>
   )
 }
@@ -277,4 +283,10 @@ function saudacao(d: Date): string {
 
 function textoTempoCurto(min: number): string {
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`
+}
+
+/** Tarefa: desliza para o lado e abre "Mudar data". Outros itens: linha normal. */
+function Linha({ tarefa, aoDeslizar, className = '', children }: { tarefa: Tarefa | null; aoDeslizar: (t: Tarefa) => void; className?: string; children: ReactNode }) {
+  if (!tarefa) return <li className={`item ${className}`}>{children}</li>
+  return <LinhaDeslizar className={className} aoDeslizar={() => aoDeslizar(tarefa)}>{children}</LinhaDeslizar>
 }

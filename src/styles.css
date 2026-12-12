@@ -602,3 +602,14 @@ button.chip-compra { cursor: pointer; }
 .personagem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 2px solid var(--linha); border-radius: calc(10px * var(--raio)); background: var(--superficie); color: var(--tinta-texto); }
 .personagem.on { background: var(--selecionado); border-width: 3px; }
 .personagem small { font-weight: 700; text-align: center; }
+
+/* v11: ordem manual das tarefas */
+.alca { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; padding: 10px 4px 10px 0; margin-left: -4px; font-weight: 900; letter-spacing: -3px; color: var(--texto-suave2); flex: none; }
+.item.arrastando { background: var(--amarelo, #ffd84d); outline: 3px solid currentColor; border-radius: 6px; box-shadow: 0 6px 0 rgba(0,0,0,.25); }
+.dica-ordem { margin: -2px 4px 8px; font-size: 13px; }
+body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
+.item-deslizavel { touch-action: pan-y; transition: transform .18s ease; position: relative; }
+.item-deslizavel.deslizando { transition: none; }
+.opcoes-data { display: grid; gap: 8px; margin-bottom: 14px; }
+.opcoes-data small { font-weight: 600; opacity: .75; }
+.deslizar-dica { position: absolute; top: 50%; transform: translateY(-50%); padding: 0 10px; font-size: 22px; }

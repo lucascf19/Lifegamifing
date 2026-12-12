@@ -92,6 +92,10 @@ interface Store extends Dados {
   registrarFeitoAntes: (f: FeitoAtrasado, quando: Date) => Promise<void>
   /** Adia conforme Herói › Ajustes (ou abre a tarefa se for "perguntar") */
   adiarTarefa: (id: string) => Promise<void>
+  /** v11: grava a ordem manual (ids de um mesmo dia, na ordem nova) */
+  ordenarTarefas: (ids: string[]) => Promise<void>
+  /** Muda só a data (null = sem data). A hora fica; a ordem manual zera (vai pro fim do novo dia). */
+  moverTarefa: (id: string, data: string | null) => Promise<void>
   /** Rotina: "não vou fazer" só nesse dia */
   pularRotina: (missao: string, dia: string) => Promise<void>
   /** Rotina: mudar dia/hora só desta vez */
@@ -513,6 +517,33 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         limparNotifTarefa(id)
         await recarregar()
         avisar(`⏭ “${t.titulo}” adiada para ${textoData(nova.data, nova.hora)}`, 4000)
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    ordenarTarefas: async (ids) => {
+      const pos = new Map(ids.map((id, i) => [id, i]))
+      const antes = d.tarefas
+      // Otimista: a lista já fica na ordem nova enquanto grava.
+      setD((x) => ({ ...x, tarefas: x.tarefas.map((t) => (pos.has(t.id) ? { ...t, ordem: pos.get(t.id)! } : t)) }))
+      try {
+        const rs = await Promise.all(ids.map((id, i) => supabase.from('tarefas').update({ ordem: i }).eq('id', id)))
+        const erro = rs.find((r) => r.error)?.error
+        if (erro) throw new Error(/ordem/.test(erro.message) ? 'A ordem manual ainda não está ativa no banco (falta a atualização v11).' : erro.message)
+      } catch (e) {
+        setD((x) => ({ ...x, tarefas: antes }))
+        avisar('⚠ ' + (e as Error).message, 4000)
+      }
+    },
+    moverTarefa: async (id, data) => {
+      const t = d.tarefas.find((x) => x.id === id)
+      if (!t) return
+      const campos: Record<string, unknown> = { data_limite: data }
+      if (!data) campos.hora = null
+      if ('ordem' in t) campos.ordem = null
+      try {
+        falhou((await supabase.from('tarefas').update(campos).eq('id', id)).error)
+        limparNotifTarefa(id)
+        await recarregar()
+        avisar(data ? `📅 “${t.titulo}” ficou para ${textoData(data, t.hora)}` : `“${t.titulo}” ficou sem data`, 3500)
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
     },
     pedidoHumor,
