@@ -103,9 +103,11 @@ export function motorHoje(d: DadosMotor, agora = new Date(), maxAlertas = 2, ini
   // XP: o total do banco (xp_total) traz o XP gravado pelo cálculo antigo nas missões/tarefas.
   // Troca, a partir de `de`, o gravado pelo calculado (com peso, bônus e exaustão).
   let xpMotor = 0, xpSemana = 0
+  const xpPorDia: Record<string, number> = {}
   for (let x = de; x <= hoje; x = isoDia(somaDias(deIsoDia(x), 1))) {
     const e = x === hoje ? estado : simularDia(x, lancamentos, escudos.has(x))
     xpMotor += e.lancamentos.filter((l) => l.ref.startsWith('missao:') || l.ref.startsWith('tarefa:')).reduce((s, l) => s + l.xp, 0)
+    xpPorDia[x] = e.xpRecompensa
     if (inicioSemana && x >= inicioSemana) xpSemana += e.xpRecompensa
   }
   const ids = new Set(ocs.map((o) => o.id))
@@ -125,6 +127,8 @@ export function motorHoje(d: DadosMotor, agora = new Date(), maxAlertas = 2, ini
     xpAjuste: xpMotor - xpGravado,
     /** XP da semana para a Recompensa (dias de escudo não contam). Só se `inicioSemana` vier. */
     xpSemana,
+    /** XP de recompensa por dia, de `desdeMotor` até hoje (antes disso, valem os pontos gravados). */
+    xpPorDia, desdeMotor: de,
     escudo: { ativo: escudos.has(hoje), saldo: saldoParaUsar, progresso: antesDeHoje.progresso },
     alertas: alertas(avaliacoes.filter((a) => a.ocorrencia.dia === hoje || a.status === 'pendente'), estado, saldoParaUsar, maxAlertas),
     pendentesHoje: avaliacoes.filter((a) => a.status === 'pendente'),
