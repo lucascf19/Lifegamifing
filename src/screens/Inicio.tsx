@@ -1,4 +1,5 @@
 import { LembretesDia } from '../components/LembretesDia'
+import { PainelRecompensas } from '../components/Recompensas'
 import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
 import { agoraEProximo, itensDoDia, tarefasDoDia, type ItemAgenda } from '../lib/agenda'
@@ -14,7 +15,7 @@ import { motorHoje, motorLigado } from '../lib/motorApp'
 
 export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const store = useStore()
-  const { heroi, missoes, compromissos, conclusoes, tarefas, humores, escudos, pontos, xpTotal, recompensa, remedios, doses,
+  const { heroi, missoes, compromissos, conclusoes, tarefas, humores, escudos, pontos, xpTotal, remedios, doses,
     alternarMissao, alternarCompromisso, alternarTarefa, alternarDose, alternarEscudo, pedirHumor, pedidoHumor, avisar } = store
   const hoje = isoDia()
   const cristais = useCristais()
@@ -71,7 +72,6 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const curtas = tarefas.filter((t) => !t.concluida_em && t.prazo === 'curto')
     .sort((a, b) => a.prioridade - b.prioridade || (a.data_limite ?? '9').localeCompare(b.data_limite ?? '9'))
 
-  const xpSemana = mt ? mt.xpSemana : pontos.filter((c) => c.dia >= semana).reduce((s, c) => s + c.xp, 0)
 
   return (
     <div className="tela">
@@ -245,12 +245,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         </Caixa>
       )}
 
-      {recompensa && !recompensa.resgatada_em && (
-        <Caixa titulo="RECOMPENSA DA SEMANA">
-          <p className="recompensa-titulo">🎁 {recompensa.titulo}</p>
-          <Barra rotulo="XP" valor={Math.min(xpSemana, recompensa.meta_xp)} max={recompensa.meta_xp} tipo="xp" />
-        </Caixa>
-      )}
+      <PainelRecompensas resumo />
 
       {aberto && <OpcoesItem item={aberto} aoFechar={() => setAberto(null)} />}
     </div>

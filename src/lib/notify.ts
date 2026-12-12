@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
-import type { Agua, Compromisso, Conclusao, Dose, Heroi, Missao, Remedio, Tarefa } from './types'
+import type { Agua, Compromisso, Conclusao, Dose, Heroi, MetaRecompensa, Missao, Remedio, Tarefa } from './types'
+import { inicioPeriodo, proximoPeriodo } from './recompensas'
 import { ocorreEm } from './repete'
 import { isoDia, somaDias } from './dates'
 import { cfg, horarioNoDia, ligada, rotinaDoDia } from './game'
@@ -122,6 +123,7 @@ interface DadosLembrete {
   doses: Pick<Dose, 'remedio_id' | 'dia' | 'horario'>[]
   agua: Agua[]
   tarefas: Tarefa[]
+  metas?: MetaRecompensa[]
 }
 
 export async function reagendarLembretes(d: DadosLembrete) {
@@ -301,6 +303,21 @@ export async function reagendarLembretes(d: DadosLembrete) {
         schedule: { on: { hour: Math.floor(m30 / 60), minute: m30 % 60 }, allowWhileIdle: true },
       })
     }
+  }
+
+  // Recompensas: quando a semana (ou o mês) vira, avisa para ver como foi e renovar ou trocar.
+  for (const periodo of ['semana', 'mes'] as const) {
+    const atual = inicioPeriodo(periodo, isoDia(agora))
+    if (!(d.metas ?? []).some((m) => m.periodo === periodo && m.inicio === atual)) continue
+    const [y, mo, dd] = proximoPeriodo(periodo, atual).split('-').map(Number)
+    lista.push({
+      id: idDe('rec' + periodo + atual), channelId: CANAL,
+      title: periodo === 'semana' ? '🎁 A semana acabou!' : '🏆 O mês acabou!',
+      body: periodo === 'semana'
+        ? 'Veja como foi e escolha: renovar as recompensas ou trocar por outras.'
+        : 'Veja quantas semanas boas você fez e renove ou troque as recompensas do mês.',
+      schedule: { at: new Date(y, mo - 1, dd, 9, 0), allowWhileIdle: true },
+    })
   }
 
   const novas = lista.filter((n) => !visiveis.has(n.id))
