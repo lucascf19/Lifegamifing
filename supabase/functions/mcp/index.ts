@@ -17,7 +17,9 @@ const INSTRUCOES =
   'Use as ferramentas para anotar na hora o que ela disser (tarefa, hábito, evento ou lembrete) e para marcar coisas como feitas. ' +
   'Datas e horas são do horário de Brasília. Na dúvida entre tipos: coisa para fazer = tarefa; ' +
   'algo com hora marcada e lugar = evento; rotina que repete = hábito; data só para lembrar (aniversário) = lembrete. ' +
-  'Para concluir, ache o id com ver_dia ou buscar. Responda curto e confirme o que foi feito.'
+  'Também dá para editar, apagar, desmarcar e mudar um hábito só num dia, como no app. ' +
+  'Para concluir, editar ou apagar, ache o id com ver_dia ou buscar. Antes de apagar, confirme com a pessoa. ' +
+  'Responda curto e confirme o que foi feito.'
 
 Deno.serve(
   pipeline(
@@ -36,7 +38,7 @@ Deno.serve(
               inputSchema: f.entrada,
               annotations: {
                 readOnlyHint: 'somenteLeitura' in f,
-                destructiveHint: false,
+                destructiveHint: 'destrutivo' in f,
                 idempotentHint: 'somenteLeitura' in f || 'idempotente' in f,
                 openWorldHint: false,
               },

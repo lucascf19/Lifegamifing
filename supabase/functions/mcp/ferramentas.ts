@@ -47,7 +47,7 @@ export const ferramentas = {
         sb.from('missao_excecoes').select('missao_id,dia,novo_dia,novo_horario').eq('user_id', eu).or(`dia.eq.${d},novo_dia.eq.${d}`),
         sb.from('compromissos').select('id,titulo,inicio,duracao_min,local,repete,repete_dias').eq('user_id', eu).order('inicio').limit(1000),
         sb.from('conclusoes').select('missao_id,compromisso_id').eq('user_id', eu).eq('dia', d),
-        sb.from('lembretes').select('titulo,dia,hora,repete,notas').eq('user_id', eu),
+        sb.from('lembretes').select('id,titulo,dia,hora,repete,notas').eq('user_id', eu),
       ])
       for (const r of [tar, mis, exc, comp, conc, lem]) falhou(r.error)
       const feitasMissao = new Set(conc.data.map((c: { missao_id: string | null }) => c.missao_id).filter(Boolean))
@@ -88,7 +88,7 @@ export const ferramentas = {
 
       // deno-lint-ignore no-explicit-any
       const lembretes = (lem.data as any[]).filter((l) => lembreteOcorreEm(l.repete, l.dia, d))
-        .map((l) => ({ titulo: l.titulo, hora: l.hora?.slice(0, 5) ?? null, notas: l.notas }))
+        .map((l) => ({ id: l.id, titulo: l.titulo, hora: l.hora?.slice(0, 5) ?? null, notas: l.notas }))
 
       return ok({
         dia: d, dia_da_semana: DIA_SEM[dow], hoje,
@@ -101,7 +101,7 @@ export const ferramentas = {
   buscar: {
     titulo: 'Buscar itens',
     descricao:
-      'Procura tarefas, hábitos, eventos e lembretes pelo nome (parte do texto). Use para achar o id antes de concluir.',
+      'Procura tarefas, hábitos, eventos e lembretes pelo nome (parte do texto). Use para achar o id antes de concluir, editar ou apagar.',
     entrada: z.object({ texto: z.string().trim().min(2).max(80) }),
     somenteLeitura: true,
     async rodar(sb: Cliente, { texto }: { texto: string }, eu: string): Promise<Resposta> {
@@ -295,6 +295,250 @@ export const ferramentas = {
       const r = await sb.rpc('alternar_compromisso', { p_compromisso: a.id, p_dia: dia })
       falhou(r.error)
       return ok({ concluido: 'evento', titulo: c.data.titulo, dia })
+    },
+  },
+  editar_tarefa: {
+    titulo: 'Editar tarefa',
+    descricao:
+      'Muda uma tarefa: nome, data, hora, notas, prioridade, repetição etc. Mande só o que muda. ' +
+      'data: null tira a data (e a hora); hora: null tira a hora. Use o id de ver_dia ou buscar.',
+    entrada: z.object({
+      id: z.string().uuid(),
+      titulo: z.string().trim().min(1).max(140).optional(),
+      data: data.nullable().optional(),
+      hora: hora.nullable().optional(),
+      duracao_min: z.number().int().min(0).max(1440).nullable().optional(),
+      prazo: z.enum(['curto', 'medio', 'longo']).optional(),
+      prioridade: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+      peso: peso.optional(),
+      energia: energia.optional(),
+      notas: z.string().max(2000).nullable().optional(),
+      repete: repete.nullable().optional(),
+      repete_dias: diasSemana.optional(),
+    }),
+    idempotente: true,
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any, eu: string): Promise<Resposta> {
+      const t = await sb.from('tarefas').select('titulo,data_limite,hora,repete,repete_dias').eq('user_id', eu).eq('id', a.id).maybeSingle()
+      falhou(t.error)
+      if (!t.data) return erro('Tarefa não encontrada.')
+      const c: Record<string, unknown> = {}
+      for (const k of ['titulo', 'prazo', 'prioridade', 'peso', 'energia'] as const) if (a[k] !== undefined) c[k] = a[k]
+      if (a.duracao_min !== undefined) c.duracao_min = a.duracao_min || null
+      if (a.notas !== undefined) c.notas = a.notas?.trim() || null
+      const dataNova = a.data !== undefined ? a.data : t.data.data_limite
+      if (a.data !== undefined) {
+        c.data_limite = a.data
+        if (a.data !== t.data.data_limite) c.ordem = null // vai para o fim da lista do novo dia (igual ao app)
+        if (!a.data) c.hora = null
+      }
+      if (a.hora !== undefined && dataNova) c.hora = a.hora
+      if (a.hora && !dataNova) return erro('Hora sem data: diga também o dia da tarefa.')
+      if (a.repete !== undefined) {
+        const dias = a.repete_dias ?? t.data.repete_dias ?? []
+        if (a.repete === 'dias' && !dias.length) return erro('Repetir em "dias" precisa de repete_dias.')
+        c.repete = a.repete
+        c.repete_dias = a.repete === 'dias' ? dias : []
+        if (a.repete && !dataNova) c.data_limite = diaEm() // repete sem data: começa hoje (igual ao app)
+      } else if (a.repete_dias !== undefined && t.data.repete === 'dias') c.repete_dias = a.repete_dias
+      if (!Object.keys(c).length) return erro('Nada para mudar.')
+      let r = await sb.from('tarefas').update(c).eq('user_id', eu).eq('id', a.id).select('id,titulo,data_limite,hora,repete').single()
+      if (r.error && 'ordem' in c && /ordem/.test(r.error.message)) { // banco sem a coluna ordem (v11)
+        delete c.ordem
+        r = await sb.from('tarefas').update(c).eq('user_id', eu).eq('id', a.id).select('id,titulo,data_limite,hora,repete').single()
+      }
+      falhou(r.error)
+      return ok({ editada: 'tarefa', ...r.data, hora: r.data.hora?.slice(0, 5) ?? null })
+    },
+  },
+
+  editar_habito: {
+    titulo: 'Editar hábito',
+    descricao:
+      'Muda um hábito de vez (daqui para frente): nome, dias da semana, horário, peso, energia, tolerância. Mande só o que muda. ' +
+      'horario: null tira o horário. Para mudar só um dia, use habito_no_dia.',
+    entrada: z.object({
+      id: z.string().uuid(),
+      titulo: z.string().trim().min(1).max(120).optional(),
+      dias: diasSemana.optional().describe('Dias da semana (0 = domingo … 6 = sábado). Vazio = todo dia.'),
+      horario: hora.nullable().optional(),
+      peso: peso.optional(),
+      energia: energia.optional(),
+      tolerancia_min: z.number().int().min(0).max(1440).optional(),
+    }),
+    idempotente: true,
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any, eu: string): Promise<Resposta> {
+      const c: Record<string, unknown> = {}
+      if (a.titulo !== undefined) c.titulo = a.titulo
+      if (a.dias !== undefined) c.dias = [...new Set(a.dias as number[])].sort()
+      if (a.horario !== undefined) c.horario = a.horario
+      if (a.peso !== undefined) { c.peso = a.peso; c.dificuldade = Math.min(a.peso, 3) } // igual ao app
+      if (a.energia !== undefined) c.energia = a.energia
+      if (a.tolerancia_min !== undefined) c.tolerancia_min = a.tolerancia_min
+      if (!Object.keys(c).length) return erro('Nada para mudar.')
+      // O banco guarda o histórico de regras (peso/horário/tolerância) sozinho, por gatilho.
+      const r = await sb.from('missoes').update(c).eq('user_id', eu).eq('id', a.id).eq('tipo', 'rotina').select('id,titulo,dias,horario').maybeSingle()
+      falhou(r.error)
+      if (!r.data) return erro('Hábito não encontrado.')
+      return ok({ editado: 'hábito', ...r.data, horario: r.data.horario?.slice(0, 5) ?? null })
+    },
+  },
+
+  habito_no_dia: {
+    titulo: 'Mudar hábito só num dia',
+    descricao:
+      'Muda um hábito só num dia, sem mexer nos outros: "pular" (não vai fazer nesse dia), ' +
+      '"mover" (faz em outro dia/horário só desta vez) ou "normal" (desfaz o que foi mudado nesse dia).',
+    entrada: z.object({
+      id: z.string().uuid(),
+      dia: data.describe('O dia em que o hábito cairia normalmente.'),
+      acao: z.enum(['pular', 'mover', 'normal']),
+      novo_dia: data.optional().describe('Só com "mover". Padrão: o mesmo dia.'),
+      novo_horario: hora.optional().describe('Só com "mover".'),
+    }),
+    idempotente: true,
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any, eu: string): Promise<Resposta> {
+      const m = await sb.from('missoes').select('titulo').eq('user_id', eu).eq('id', a.id).maybeSingle()
+      falhou(m.error)
+      if (!m.data) return erro('Hábito não encontrado.')
+      if (a.acao === 'normal') {
+        falhou((await sb.from('missao_excecoes').delete().eq('user_id', eu).eq('missao_id', a.id).eq('dia', a.dia)).error)
+        return ok({ habito: m.data.titulo, dia: a.dia, voltou_ao_normal: true })
+      }
+      if (a.acao === 'mover' && !a.novo_dia && !a.novo_horario) return erro('Para mover, diga o novo dia ou o novo horário.')
+      const linha = a.acao === 'pular'
+        ? { missao_id: a.id, dia: a.dia, novo_dia: null, novo_horario: null }
+        : { missao_id: a.id, dia: a.dia, novo_dia: a.novo_dia ?? a.dia, novo_horario: a.novo_horario ?? null }
+      falhou((await sb.from('missao_excecoes').upsert(linha, { onConflict: 'missao_id,dia' })).error)
+      return ok({ habito: m.data.titulo, dia: a.dia, ...(a.acao === 'pular' ? { pulado: true } : { movido_para: linha.novo_dia, horario: linha.novo_horario }) })
+    },
+  },
+
+  editar_evento: {
+    titulo: 'Editar evento',
+    descricao:
+      'Muda um evento: nome, data, hora, duração, aviso, local, notas, repetição. Mande só o que muda. ' +
+      'Num evento que repete, mudar data/hora muda a série toda. Horário de Brasília.',
+    entrada: z.object({
+      id: z.string().uuid(),
+      titulo: z.string().trim().min(1).max(120).optional(),
+      data: data.optional(),
+      hora: hora.optional(),
+      duracao_min: z.number().int().min(0).max(1440).optional(),
+      lembrete_min: z.number().int().min(0).max(10080).optional(),
+      local: z.string().max(200).nullable().optional(),
+      notas: z.string().max(2000).nullable().optional(),
+      repete: repete.nullable().optional(),
+      repete_dias: diasSemana.optional(),
+    }),
+    idempotente: true,
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any, eu: string): Promise<Resposta> {
+      const e = await sb.from('compromissos').select('inicio,repete,repete_dias').eq('user_id', eu).eq('id', a.id).maybeSingle()
+      falhou(e.error)
+      if (!e.data) return erro('Evento não encontrado (só dá para editar os seus).')
+      const c: Record<string, unknown> = {}
+      for (const k of ['titulo', 'duracao_min', 'lembrete_min'] as const) if (a[k] !== undefined) c[k] = a[k]
+      if (a.local !== undefined) c.local = a.local?.trim() || null
+      if (a.notas !== undefined) c.notas = a.notas?.trim() || null
+      if (a.data !== undefined || a.hora !== undefined) {
+        const ini = new Date(e.data.inicio)
+        c.inicio = instante(a.data ?? diaEm(ini), a.hora ?? horaEm(ini))
+      }
+      if (a.repete !== undefined) {
+        const dias = a.repete_dias ?? e.data.repete_dias ?? []
+        if (a.repete === 'dias' && !dias.length) return erro('Repetir em "dias" precisa de repete_dias.')
+        c.repete = a.repete
+        c.repete_dias = a.repete === 'dias' ? dias : []
+      } else if (a.repete_dias !== undefined && e.data.repete === 'dias') c.repete_dias = a.repete_dias
+      if (!Object.keys(c).length) return erro('Nada para mudar.')
+      const r = await sb.from('compromissos').update(c).eq('user_id', eu).eq('id', a.id).select('id,titulo,inicio,repete').single()
+      falhou(r.error)
+      const ini = new Date(r.data.inicio)
+      return ok({ editado: 'evento', id: r.data.id, titulo: r.data.titulo, data: diaEm(ini), hora: horaEm(ini), repete: r.data.repete })
+    },
+  },
+
+  editar_lembrete: {
+    titulo: 'Editar lembrete',
+    descricao: 'Muda um lembrete: nome, data, hora, repetição ou notas. Mande só o que muda. hora/repete/notas: null tira.',
+    entrada: z.object({
+      id: z.string().uuid(),
+      titulo: z.string().trim().min(1).max(120).optional(),
+      data: data.optional(),
+      hora: hora.nullable().optional(),
+      repete: z.enum(['anual', 'mensal', 'semanal']).nullable().optional(),
+      notas: z.string().max(2000).nullable().optional(),
+    }),
+    idempotente: true,
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any, eu: string): Promise<Resposta> {
+      const c: Record<string, unknown> = {}
+      if (a.titulo !== undefined) c.titulo = a.titulo
+      if (a.data !== undefined) c.dia = a.data
+      if (a.hora !== undefined) c.hora = a.hora
+      if (a.repete !== undefined) c.repete = a.repete
+      if (a.notas !== undefined) c.notas = a.notas?.trim() || null
+      if (!Object.keys(c).length) return erro('Nada para mudar.')
+      const r = await sb.from('lembretes').update(c).eq('user_id', eu).eq('id', a.id).select('id,titulo,dia,hora,repete').maybeSingle()
+      falhou(r.error)
+      if (!r.data) return erro('Lembrete não encontrado.')
+      return ok({ editado: 'lembrete', ...r.data, hora: r.data.hora?.slice(0, 5) ?? null })
+    },
+  },
+
+  apagar: {
+    titulo: 'Apagar item',
+    descricao:
+      'Apaga de vez uma tarefa, um hábito, um evento ou um lembrete (não tem como desfazer; o XP já ganho continua). ' +
+      'Confirme com a pessoa antes de apagar. Só apaga itens dela.',
+    entrada: z.object({ tipo: z.enum(['tarefa', 'habito', 'evento', 'lembrete']), id: z.string().uuid() }),
+    destrutivo: true,
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any, eu: string): Promise<Resposta> {
+      const tabela = { tarefa: 'tarefas', habito: 'missoes', evento: 'compromissos', lembrete: 'lembretes' }[a.tipo as 'tarefa']
+      const r = await sb.from(tabela).delete().eq('user_id', eu).eq('id', a.id).select('titulo')
+      falhou(r.error)
+      if (!r.data?.length) return erro('Não achei esse item (ou ele não é seu).')
+      return ok({ apagado: a.tipo, titulo: r.data[0].titulo })
+    },
+  },
+
+  desmarcar: {
+    titulo: 'Desmarcar item feito',
+    descricao:
+      'Desfaz um "feito" marcado por engano (tarefa, hábito ou evento), como tirar o check no app. O XP daquele feito sai.',
+    entrada: z.object({
+      tipo: z.enum(['tarefa', 'habito', 'evento']),
+      id: z.string().uuid(),
+      dia: data.optional().describe('Para hábito ou evento: o dia do feito. Padrão: hoje.'),
+    }),
+    idempotente: true,
+    // deno-lint-ignore no-explicit-any
+    async rodar(sb: Cliente, a: any, eu: string): Promise<Resposta> {
+      if (a.tipo === 'tarefa') {
+        const t = await sb.from('tarefas').select('titulo,concluida_em').eq('user_id', eu).eq('id', a.id).maybeSingle()
+        falhou(t.error)
+        if (!t.data) return erro('Tarefa não encontrada.')
+        if (!t.data.concluida_em) return ok({ ja_estava_pendente: true, titulo: t.data.titulo })
+        falhou((await sb.rpc('alternar_tarefa', { p_tarefa: a.id })).error)
+        return ok({ desmarcada: 'tarefa', titulo: t.data.titulo })
+      }
+      const dia = a.dia ?? diaEm()
+      const col = a.tipo === 'habito' ? 'missao_id' : 'compromisso_id'
+      const it = await sb.from(a.tipo === 'habito' ? 'missoes' : 'compromissos').select('titulo').eq('user_id', eu).eq('id', a.id).maybeSingle()
+      falhou(it.error)
+      if (!it.data) return erro(a.tipo === 'habito' ? 'Hábito não encontrado.' : 'Evento não encontrado.')
+      const ja = await sb.from('conclusoes').select('id').eq('user_id', eu).eq(col, a.id).eq('dia', dia).limit(1)
+      falhou(ja.error)
+      if (!ja.data.length) return ok({ nao_estava_feito: true, titulo: it.data.titulo, dia })
+      const r = a.tipo === 'habito'
+        ? await sb.rpc('alternar_missao', { p_missao: a.id, p_dia: dia })
+        : await sb.rpc('alternar_compromisso', { p_compromisso: a.id, p_dia: dia })
+      falhou(r.error)
+      return ok({ desmarcado: a.tipo === 'habito' ? 'hábito' : 'evento', titulo: it.data.titulo, dia })
     },
   },
 } as const
