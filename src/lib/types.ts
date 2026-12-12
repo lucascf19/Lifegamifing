@@ -233,6 +233,28 @@ export interface Recompensa {
   resgatada_em: string | null
 }
 
+export type PeriodoRecompensa = 'semana' | 'mes'
+
+/** Recompensa v10: degrau da semana (nivel 1–3, meta_xp) ou do mês (nivel 1–4 = semanas boas). */
+export interface MetaRecompensa {
+  id: string
+  user_id: string
+  periodo: PeriodoRecompensa
+  /** Segunda-feira (semana) ou dia 1 (mês). */
+  inicio: string
+  nivel: number
+  titulo: string
+  meta_xp: number | null
+  resgatada_em: string | null
+}
+
+/** Bloco de ideias de recompensa. */
+export interface IdeiaRecompensa {
+  id: string
+  titulo: string
+  created_at: string
+}
+
 export interface Remedio {
   id: string
   user_id: string

@@ -1,4 +1,6 @@
 import { LembretesDia } from '../components/LembretesDia'
+import { PerdidosEscudo } from '../components/PerdidosEscudo'
+import { PainelRecompensas } from '../components/Recompensas'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { agoraEProximo, itensDoDia, tarefasDoDia, type ItemAgenda } from '../lib/agenda'
@@ -18,8 +20,8 @@ import { motorHoje, motorLigado } from '../lib/motorApp'
 
 export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const store = useStore()
-  const { heroi, missoes, compromissos, conclusoes, tarefas, humores, escudos, pontos, xpTotal, recompensa, remedios, doses,
-    alternarMissao, alternarCompromisso, alternarTarefa, alternarDose, alternarEscudo, pedirHumor, pedidoHumor, avisar } = store
+  const { heroi, missoes, compromissos, conclusoes, tarefas, humores, escudos, pontos, xpTotal, remedios, doses,
+    alternarMissao, alternarCompromisso, alternarTarefa, alternarDose, alternarEscudo, pedirHumor, pedidoHumor } = store
   const hoje = isoDia()
   const cristais = useCristais()
   const [aberto, setAberto] = useState<ItemAberto | null>(null)
@@ -44,7 +46,6 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const pendente = new Map((mt?.pendentesHoje ?? []).map((a) => [a.ocorrencia.id, a]))
   const avalDe = (i: ItemAgenda) => pendente.get(i.tipo === 'missao' ? `missao:${i.id}:${hoje}` : `tarefa:${i.id}`)
   const usarEscudo = () => {
-    if (mt && !mt.escudo.ativo && mt.escudo.saldo < 1) { avisar('Sem escudo agora. Você ganha 1 toda segunda e +1 a cada 5 dias consistentes.'); return }
     alternarEscudo()
   }
   const h = humor(hp, mp)
@@ -76,7 +77,6 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const curtas = tarefas.filter((t) => !t.concluida_em && t.prazo === 'curto')
     .sort(compararTarefas) // mesma ordem da tela Tarefas (dia, ordem manual, hora, prioridade)
 
-  const xpSemana = mt ? mt.xpSemana : pontos.filter((c) => c.dia >= semana).reduce((s, c) => s + c.xp, 0)
 
   return (
     <div className="tela">
@@ -123,7 +123,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
       {mt ? (
         <Caixa escura>
           {recuperacao ? (
-            <p className="dialogo">🛡 ESCUDO ATIVO. Leve e moderado não tiram energia hoje; alto tira metade; crítico continua valendo. A recompensa da semana pausa hoje.</p>
+            <p className="dialogo">🛡 ESCUDO ATIVO. Hoje é um dia que não conta: nada tira energia (nem o crítico), o que você fizer ainda dá XP e nenhuma notificação toca.</p>
           ) : mt.alertas.length ? (
             mt.alertas.map((a) => <p key={a.texto} className={`dialogo alerta-${a.tipo}`}>{a.texto}</p>)
           ) : (
@@ -145,6 +145,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         </Caixa>
       )}
 
+      <PerdidosEscudo />
       <LembretesDia dia={isoDia()} />
 
       <Caixa titulo="ROTINAS DE HOJE">
@@ -250,12 +251,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         </Caixa>
       )}
 
-      {recompensa && !recompensa.resgatada_em && (
-        <Caixa titulo="RECOMPENSA DA SEMANA">
-          <p className="recompensa-titulo">🎁 {recompensa.titulo}</p>
-          <Barra rotulo="XP" valor={Math.min(xpSemana, recompensa.meta_xp)} max={recompensa.meta_xp} tipo="xp" />
-        </Caixa>
-      )}
+      <PainelRecompensas resumo />
 
       {aberto && <OpcoesItem item={aberto} aoFechar={() => setAberto(null)} />}
       {mudarData && <MudarData tarefa={mudarData} aoFechar={() => setMudarData(null)} />}

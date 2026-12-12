@@ -1,3 +1,4 @@
+import { PainelRecompensas } from '../components/Recompensas'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
@@ -30,11 +31,8 @@ export function useCristais() {
 const ORIGEM: Record<string, string> = { diario: 'do dia', tarefa: 'após tarefa', habito: 'após hábito', compromisso: 'após compromisso' }
 
 export function Heroi() {
-  const { heroi, pontos, xpTotal, escudos, humores, medidas, recompensa, salvarRecompensa, resgatarRecompensa, recarregar, avisar, alternarEscudo, pedirHumor } = useStore()
+  const { heroi, pontos, xpTotal, escudos, humores, medidas, recarregar, avisar, alternarEscudo, pedirHumor } = useStore()
   const [perm, setPerm] = useState<string>('…')
-  const [editRec, setEditRec] = useState(false)
-  const [recTitulo, setRecTitulo] = useState('')
-  const [recMeta, setRecMeta] = useState(300)
   const [editHeroi, setEditHeroi] = useState(false)
   const [medir, setMedir] = useState(false)
   const [rotinas, setRotinas] = useState(false)
@@ -182,29 +180,7 @@ export function Heroi() {
         </div>
       </Caixa>
 
-      <Caixa titulo="RECOMPENSA DA SEMANA">
-        {recompensa ? (
-          <>
-            <p className="recompensa-titulo">🎁 {recompensa.titulo}</p>
-            <Barra rotulo="XP" valor={Math.min(xpSemana, recompensa.meta_xp)} max={recompensa.meta_xp} tipo="xp" />
-            {recompensa.resgatada_em ? (
-              <p className="sub-claro">Resgatada! ✔ Defina outra na próxima semana.</p>
-            ) : xpSemana >= recompensa.meta_xp ? (
-              <button className="btn btn-principal" onClick={resgatarRecompensa}>🎁 RESGATAR</button>
-            ) : (
-              <p className="sub-claro">Faltam {recompensa.meta_xp - xpSemana} XP.</p>
-            )}
-            {!recompensa.resgatada_em && (
-              <button className="btn btn-link" onClick={() => { setRecTitulo(recompensa.titulo); setRecMeta(recompensa.meta_xp); setEditRec(true) }}>Editar</button>
-            )}
-          </>
-        ) : (
-          <>
-            <p className="sub-claro">Escolha algo que você realmente quer (um lanche, um jogo, um passeio) e uma meta de XP para esta semana.</p>
-            <button className="btn btn-principal" onClick={() => { setRecTitulo(''); setRecMeta(300); setEditRec(true) }}>Definir recompensa</button>
-          </>
-        )}
-      </Caixa>
+      <PainelRecompensas />
 
       <Caixa titulo="AJUSTES">
         <button className="btn" onClick={() => setVisualCfg(true)}>🎨 Visual e personagem: {TEMAS.find((t) => t.id === temaAtual())?.nome}</button>
@@ -214,7 +190,7 @@ export function Heroi() {
         <button className="btn" onClick={() => setAjudaCfg(true)}>🧠 Nível de ajuda: {NIVEIS_AJUDA.find((n) => n.id === nivelAjuda(heroi?.config))?.nome}</button>
         <button className="btn" onClick={() => setMotorCfg(true)}>🎯 Pontuação: {motorLigado(heroi?.config) ? 'motor v5' : 'clássica'}</button>
         <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
-        <small className="sub-claro">Modo Recuperação: um dia sem cobrança. A sequência não quebra.</small>
+        <small className="sub-claro">Modo Recuperação (escudo): um dia que não conta. Nada tira energia, o que fizer ainda dá XP, nenhuma notificação toca e a sequência não quebra. Você ganha 1 por semana (toda segunda) e guarda até 2.</small>
         {perm === 'web' ? (
           <p className="sub-claro">Os lembretes funcionam no app instalado no celular.</p>
         ) : perm === 'granted' ? (
@@ -230,18 +206,6 @@ export function Heroi() {
       <button className="btn btn-perigo" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
       <p className="versao">LifeGaming v4.2</p>
 
-      <Modal aberto={editRec} aoFechar={() => setEditRec(false)} titulo="RECOMPENSA DA SEMANA">
-        <div className="form">
-          <label>Recompensa<input autoFocus maxLength={120} value={recTitulo} onChange={(e) => setRecTitulo(e.target.value)} placeholder="Ex.: Pizza no sábado" /></label>
-          <label>
-            Meta de XP na semana
-            <select value={recMeta} onChange={(e) => setRecMeta(Number(e.target.value))}>
-              {[100, 200, 300, 400, 500, 750, 1000].map((n) => <option key={n} value={n}>{n} XP</option>)}
-            </select>
-          </label>
-          <button className="btn btn-principal" disabled={!recTitulo.trim()} onClick={async () => { await salvarRecompensa(recTitulo.trim(), recMeta); setEditRec(false) }}>▶ SALVAR</button>
-        </div>
-      </Modal>
       {editHeroi && <EditarHeroi aoFechar={() => setEditHeroi(false)} />}
       {medir && <MedidasForm aoFechar={() => setMedir(false)} />}
       {rotinas && <ConfigRotinas aoFechar={() => setRotinas(false)} />}

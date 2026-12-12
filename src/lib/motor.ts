@@ -84,7 +84,7 @@ export interface EstadoDia {
   hp: number
   mp: number
   xp: number
-  /** XP que conta para a Recompensa da Semana (0 em dia de escudo). */
+  /** XP que conta para a Recompensa da Semana (no escudo também conta: só ganha, nunca perde). */
   xpRecompensa: number
   exausto: boolean
   escudo: boolean
@@ -106,8 +106,8 @@ export const ENERGIA_POR_PESO: Record<Peso, number> = { 1: 10, 2: 15, 3: 25, 4: 
 /** Atraso ainda compensa: o ganho é maior que o dano. */
 export const DANO_ATRASO: Record<Peso, number> = { 1: 3, 2: 6, 3: 10, 4: 15 }
 export const DANO_FALHA: Record<Peso, number> = { 1: 5, 2: 10, 3: 20, 4: 35 }
-/** Escudo: peso 1–2 zera, 3 corta pela metade, 4 não muda. */
-export const FATOR_ESCUDO: Record<Peso, number> = { 1: 0, 2: 0, 3: 0.5, 4: 1 }
+/** Escudo = dia de folga "que nunca existiu": nenhuma perda, de nenhum peso. */
+export const FATOR_ESCUDO: Record<Peso, number> = { 1: 0, 2: 0, 3: 0, 4: 0 }
 
 export const REGRA_PADRAO: Regra = { alvo: 'mp', peso: 2, horario: null, tolerancia_min: 60 }
 
@@ -168,7 +168,8 @@ function dano(tipo: 'atraso' | 'falha', o: Ocorrencia, quando: Date, ctx: Contex
   const dia = isoDia(quando)
   let valor = (tipo === 'atraso' ? DANO_ATRASO : DANO_FALHA)[p]
   const mods: string[] = []
-  if (ctx.escudos.has(dia) && FATOR_ESCUDO[p] < 1) {
+  // Vale tanto o dia em que a perda acontece quanto o dia do próprio item (fazer atrasado depois do escudo não cobra).
+  if ((ctx.escudos.has(dia) || ctx.escudos.has(o.dia)) && FATOR_ESCUDO[p] < 1) {
     valor = Math.round(valor * FATOR_ESCUDO[p])
     mods.push(FATOR_ESCUDO[p] === 0 ? 'escudo-zera' : 'escudo-metade')
   }
@@ -233,7 +234,7 @@ export function simularDia(dia: string, lancamentos: readonly Lancamento[], escu
     xp += l.xp
     aplicados.push(l)
   }
-  return { dia, hp, mp, xp, xpRecompensa: escudo ? 0 : xp, exausto: hp < LIMIAR_EXAUSTAO, escudo, lancamentos: aplicados }
+  return { dia, hp, mp, xp, xpRecompensa: xp, exausto: hp < LIMIAR_EXAUSTAO, escudo, lancamentos: aplicados }
 }
 
 // ---------- Escudo: cargas calculadas do histórico ----------
@@ -246,7 +247,8 @@ export interface ResumoDia {
 }
 
 export interface RegrasEscudo { inicial: number; teto: number; diasParaGanhar: number }
-export const ESCUDO_PADRAO: RegrasEscudo = { inicial: 1, teto: 2, diasParaGanhar: 5 }
+/** 1 por semana (toda segunda +1), guarda no máximo 2. Sem bônus por dias consistentes (0 = desligado). */
+export const ESCUDO_PADRAO: RegrasEscudo = { inicial: 1, teto: 2, diasParaGanhar: 0 }
 
 export interface SaldoEscudo {
   saldo: number
@@ -257,8 +259,8 @@ export interface SaldoEscudo {
 }
 
 /**
- * Toda segunda o saldo volta a pelo menos 1 (sem acumular além do teto).
- * Cada `diasParaGanhar` dias consistentes seguidos dão +1. Dia de escudo gasta 1,
+ * Toda segunda ganha +1 (acumula até o teto).
+ * Cada `diasParaGanhar` dias consistentes seguidos dão +1 (0 = desligado). Dia de escudo gasta 1,
  * não conta como consistente e não zera a contagem. Dias devem vir em ordem.
  */
 export function saldoEscudos(dias: readonly ResumoDia[], r: RegrasEscudo = ESCUDO_PADRAO): SaldoEscudo {
@@ -266,18 +268,43 @@ export function saldoEscudos(dias: readonly ResumoDia[], r: RegrasEscudo = ESCUD
   const semCarga: string[] = []
   dias.forEach((d, i) => {
     const [y, m, dd] = d.dia.split('-').map(Number)
-    if (i > 0 && new Date(y, m - 1, dd).getDay() === 1) saldo = Math.min(r.teto, Math.max(saldo, 1))
+    if (i > 0 && new Date(y, m - 1, dd).getDay() === 1) saldo = Math.min(r.teto, saldo + 1)
     if (d.escudo) {
       if (saldo > 0) saldo--
       else semCarga.push(d.dia)
       return
     }
-    if (d.consistente) {
+    if (d.consistente && r.diasParaGanhar > 0) {
       progresso++
       if (progresso >= r.diasParaGanhar) { saldo = Math.min(r.teto, saldo + 1); progresso = 0 }
     } else progresso = 0
   })
   return { saldo, progresso, semCarga }
+}
+
+/**
+ * Escudos disponíveis agora (vale nos dois modos de pontuação): conta só os dias de escudo
+ * usados, de `desde` até hoje. Hoje entra se o escudo já está ligado.
+ */
+export function escudosDisponiveis(escudos: ReadonlySet<string>, hoje: string, desde: string, r: RegrasEscudo = ESCUDO_PADRAO) {
+  const dias: ResumoDia[] = []
+  const [y, m, d] = desde.split('-').map(Number)
+  for (let x = new Date(y, m - 1, d); ; x.setDate(x.getDate() + 1)) {
+    const iso = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+    if (iso > hoje) break
+    dias.push({ dia: iso, consistente: false, escudo: escudos.has(iso) })
+  }
+  const antes = saldoEscudos(dias.filter((x) => x.dia < hoje), r)
+  const comHoje = saldoEscudos(dias, r)
+  return { saldo: escudos.has(hoje) ? comHoje.saldo : antes.saldo, ativo: escudos.has(hoje) }
+}
+
+/** Mesma conta, com a janela padrão (8 semanas para trás): é o saldo que o app mostra e respeita. */
+export function escudosAgora(escudos: Iterable<string>, hoje: string) {
+  const [y, m, d] = hoje.split('-').map(Number)
+  const x = new Date(y, m - 1, d - 56)
+  const desde = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+  return escudosDisponiveis(new Set(escudos), hoje, desde)
 }
 
 export function resumoDoDia(dia: string, avaliacoes: readonly Avaliacao[], escudo: boolean): ResumoDia {

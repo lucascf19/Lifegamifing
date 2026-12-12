@@ -1,12 +1,14 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
-import type { Agua, Compromisso, Conclusao, Dose, Heroi, Missao, Remedio, Tarefa } from './types'
+import type { Agua, Compromisso, Conclusao, Dose, Heroi, MetaRecompensa, Missao, Remedio, Tarefa } from './types'
+import { inicioPeriodo, proximoPeriodo } from './recompensas'
 import { ocorreEm } from './repete'
 import { isoDia, somaDias } from './dates'
 import { cfg, horarioNoDia, ligada, rotinaDoDia } from './game'
 import { OPCOES_ADIAR } from './adiar'
 import { AVISOS, limiteDe } from './motor'
 import { motorLigado, regraNoDia } from './motorApp'
+import { diaDoAviso, semDiasDeEscudo } from './escudoAvisos'
 
 // Lembretes locais (funcionam sem internet, no próprio celular).
 // Toda vez que os dados mudam, apagamos tudo e agendamos de novo — simples e sem duplicatas.
@@ -122,6 +124,9 @@ interface DadosLembrete {
   doses: Pick<Dose, 'remedio_id' | 'dia' | 'horario'>[]
   agua: Agua[]
   tarefas: Tarefa[]
+  /** Dias de escudo (folga do app): nada toca nesses dias. */
+  escudos?: string[]
+  metas?: MetaRecompensa[]
 }
 
 export async function reagendarLembretes(d: DadosLembrete) {
@@ -133,12 +138,17 @@ export async function reagendarLembretes(d: DadosLembrete) {
   // ⚠ O plugin TIRA DA BARRA uma notificação visível quando agendamos outra com o mesmo id.
   // Era isso que fazia as notificações sumirem: o app reagenda tudo a cada abertura/ação.
   // Então: o que está visível agora não é cancelado nem reagendado.
+  // Escudo ligado hoje: limpa a barra também (o dia é de folga).
+  const escudos = new Set(d.escudos ?? [])
+  if (escudos.has(isoDia())) await LocalNotifications.removeAllDeliveredNotifications().catch(() => undefined)
   const visiveis = new Set((await LocalNotifications.getDeliveredNotifications().catch(() => ({ notifications: [] as { id: number }[] }))).notifications.map((n) => n.id))
   const pend = await LocalNotifications.getPending()
   // Mantém os "adiados"/sonecas (um remédio adiado 30 min não pode sumir).
   const apagar = pend.notifications.filter((n) => {
     const x = (n.extra ?? {}) as { adiado?: boolean; soneca?: boolean }
-    return !(x.adiado || x.soneca) && !visiveis.has(n.id)
+    // Adiados/sonecas ficam, a não ser que caiam num dia de escudo.
+    const diaEscudo = escudos.has(diaDoAviso(n as { schedule?: { at?: Date | string } }) ?? '')
+    return (diaEscudo || !(x.adiado || x.soneca)) && !visiveis.has(n.id)
   })
   if (apagar.length) await LocalNotifications.cancel({ notifications: apagar.map((n) => ({ id: n.id })) })
 
@@ -283,27 +293,53 @@ export async function reagendarLembretes(d: DadosLembrete) {
       const nomes = { cafe: '☕ Café da manhã', almoco: '🍽 Almoço', jantar: '🍲 Jantar' } as const
       for (const k of ['cafe', 'almoco', 'jantar'] as const) {
         const [hh, mm] = c.refeicoes[k].split(':').map(Number)
-        lista.push({
-          id: idDe('ref' + k), channelId: CANAL,
-          actionTypeId: TIPO_AGENDA, autoCancel: false,
-          extra: { tipo: 'refeicao', ref: k },
-          title: `${nomes[k]}`, body: 'Hora de comer. Registre no app e ganhe HP!',
-          schedule: { on: { hour: hh, minute: mm }, allowWhileIdle: true },
-        })
+        // Uma por dia (não "todo dia"), para o escudo conseguir pular o dia de folga.
+        for (let i = 0; i < 7; i++) {
+          const dia = somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()), i)
+          const at = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), hh, mm)
+          if (at <= agora) continue
+          lista.push({
+            id: idDe('ref' + k + isoDia(dia)), channelId: CANAL,
+            actionTypeId: TIPO_AGENDA, autoCancel: false,
+            extra: { tipo: 'refeicao', ref: k },
+            title: `${nomes[k]}`, body: 'Hora de comer. Registre no app e ganhe HP!',
+            schedule: { at, allowWhileIdle: true },
+          })
+        }
       }
     }
     if (ligada(h.config, 'sono') && c.lembrar_dormir) {
       const [hh, mm] = c.dormir.split(':').map(Number)
       const m30 = (hh * 60 + mm - 30 + 1440) % 1440
-      lista.push({
-        id: idDe('dormir'), channelId: CANAL,
-        title: '🌙 Hora de desacelerar', body: `Daqui a 30 min é hora de dormir (${c.dormir}). Larga a tela aos poucos.`,
-        schedule: { on: { hour: Math.floor(m30 / 60), minute: m30 % 60 }, allowWhileIdle: true },
-      })
+      for (let i = 0; i < 7; i++) {
+        const dia = somaDias(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()), i)
+        const at = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), Math.floor(m30 / 60), m30 % 60)
+        if (at <= agora) continue
+        lista.push({
+          id: idDe('dormir' + isoDia(dia)), channelId: CANAL,
+          title: '🌙 Hora de desacelerar', body: `Daqui a 30 min é hora de dormir (${c.dormir}). Larga a tela aos poucos.`,
+          schedule: { at, allowWhileIdle: true },
+        })
+      }
     }
   }
 
-  const novas = lista.filter((n) => !visiveis.has(n.id))
+  // Recompensas: quando a semana (ou o mês) vira, avisa para ver como foi e renovar ou trocar.
+  for (const periodo of ['semana', 'mes'] as const) {
+    const atual = inicioPeriodo(periodo, isoDia(agora))
+    if (!(d.metas ?? []).some((m) => m.periodo === periodo && m.inicio === atual)) continue
+    const [y, mo, dd] = proximoPeriodo(periodo, atual).split('-').map(Number)
+    lista.push({
+      id: idDe('rec' + periodo + atual), channelId: CANAL,
+      title: periodo === 'semana' ? '🎁 A semana acabou!' : '🏆 O mês acabou!',
+      body: periodo === 'semana'
+        ? 'Veja como foi e escolha: renovar as recompensas ou trocar por outras.'
+        : 'Veja quantas semanas boas você fez e renove ou troque as recompensas do mês.',
+      schedule: { at: new Date(y, mo - 1, dd, 9, 0), allowWhileIdle: true },
+    })
+  }
+
+  const novas = semDiasDeEscudo(lista, escudos).filter((n) => !visiveis.has(n.id))
   if (novas.length) await LocalNotifications.schedule({ notifications: novas.slice(0, 400) })
 }
 

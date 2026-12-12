@@ -1,14 +1,24 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
+import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, MetaRecompensa, IdeiaRecompensa, PeriodoRecompensa, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
 import { inicioSemana, isoDia, somaDias } from './dates'
 import { limparNotifDose, limparNotifTarefa, ouvirAcoesItens, ouvirAcoesRemedio, reagendarLembretes } from './notify'
 import { calcularAdiamento, textoData } from './adiar'
 import { cfg } from './game'
 import { pedirAcao } from './ponte'
 import { soltarConfete } from '../components/Confete'
+import { soltarFesta } from '../components/Festa'
 import { limiteMissao, limiteTarefa, sugestaoFeito } from './motorApp'
 import { horarioNoDia } from './game'
+import { escudosAgora } from './motor'
+import { perdidosNoEscudo, type Perdido } from './escudoAvisos'
+
+function desligouEscudo(p: Perdido[]) {
+  const base = 'Modo Recuperação desligado. As notificações do resto de hoje voltaram.'
+  if (!p.length) return base
+  const nomes = p.slice(0, 3).map((x) => (x.hora ? x.hora + ' ' : '') + x.titulo).join(', ')
+  return `${base} Já passou hoje sem aviso: ${nomes}${p.length > 3 ? ` e mais ${p.length - 3}` : ''}.`
+}
 
 interface Dados {
   carregando: boolean
@@ -21,7 +31,9 @@ interface Dados {
   doses: Dose[]
   agua: Agua[]
   xpTotal: number
-  recompensa: Recompensa | null
+  /** Recompensas v10 (semana e mês), do mês passado para cá. */
+  metas: MetaRecompensa[]
+  ideias: IdeiaRecompensa[]
   registros: Registro[]
   tarefas: Tarefa[]
   humores: Humor[]
@@ -74,8 +86,13 @@ interface Store extends Dados {
   convidarParceiro: (email: string) => Promise<void>
   responderParceria: (aceitar: boolean) => Promise<void>
   encerrarParceria: () => Promise<void>
-  salvarRecompensa: (titulo: string, meta: number) => Promise<void>
-  resgatarRecompensa: () => Promise<void>
+  /** Salva os degraus de um período. Linha vazia apaga o degrau (se não foi resgatado). */
+  salvarMetas: (periodo: PeriodoRecompensa, inicio: string, linhas: { titulo: string; meta_xp: number | null }[]) => Promise<void>
+  resgatarMeta: (m: MetaRecompensa) => Promise<void>
+  /** Copia as recompensas de um período para outro (sem o "resgatada"). */
+  renovarMetas: (periodo: PeriodoRecompensa, de: string, para: string) => Promise<void>
+  salvarIdeia: (titulo: string) => Promise<void>
+  apagarIdeia: (id: string) => Promise<void>
   aviso: string | null
   avisar: (t: string, ms?: number) => void
   // v3
@@ -130,7 +147,7 @@ function falhou(e: { message: string } | null) {
 export function StoreProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [d, setD] = useState<Dados>({
     carregando: true, erro: null, heroi: null, missoes: [], compromissos: [],
-    conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, recompensa: null,
+    conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, metas: [], ideias: [],
     registros: [], tarefas: [], humores: [], medidas: [], escudos: [], agendaLink: null,
     etiquetas: [], parceria: null, compromissosParceiro: [], lembretes: [],
   })
@@ -166,6 +183,10 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const etqP = supabase.from('etiquetas').select('id,nome,cor,ordem').order('ordem').order('nome')
       const parP = supabase.rpc('minha_parceria')
       const lemP = supabase.from('lembretes').select('*').order('dia')
+      // v10: recompensas em degraus. Sem a migração, cai na tabela antiga (só leitura).
+      const mesPassado = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1)
+      const metasP = supabase.from('metas_recompensa').select('*').gte('inicio', isoDia(somaDias(mesPassado, -7))).order('inicio')
+      const ideiasP = supabase.from('recompensa_ideias').select('id,titulo,created_at').order('created_at', { ascending: false })
       const regrasP = supabase.from('missao_regras').select('missao_id,vale_desde,energia,peso,horario,tolerancia_min')
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
         supabase.from('heroi').select('*').maybeSingle(),
@@ -190,7 +211,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       ])
       const rgr = await regrasP
       const regras = (rgr.error ? [] : rgr.data ?? []) as MissaoRegra[]
-      const [etq, par, lem] = await Promise.all([etqP, parP, lemP])
+      const [etq, par, lem, mtR, idR] = await Promise.all([etqP, parP, lemP, metasP, ideiasP])
+      const antiga = r.data as Recompensa | null
+      const metas = (mtR.error
+        ? (antiga ? [{ id: antiga.id, user_id: antiga.user_id, periodo: 'semana', inicio: antiga.semana, nivel: 1, titulo: antiga.titulo, meta_xp: antiga.meta_xp, resgatada_em: antiga.resgatada_em }] : [])
+        : mtR.data ?? []) as MetaRecompensa[]
       const parceria = ((par.error ? [] : par.data ?? []) as Parceria[])[0] ?? null
       const todosComp = (c.data ?? []) as Compromisso[]
       for (const x of [h, m, c, cc, xp, r, rm, ds, ag, rg, tf, hm, md, es, lk, ex]) falhou(x.error)
@@ -208,7 +233,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         parceria,
         conclusoes: (cc.data ?? []) as Conclusao[],
         xpTotal: (xp.data as number) ?? 0,
-        recompensa: r.data as Recompensa | null,
+        metas,
+        ideias: (idR.error ? [] : idR.data ?? []) as IdeiaRecompensa[],
         remedios: (rm.data ?? []) as Remedio[],
         doses: (ds.data ?? []) as Dose[],
         agua: (ag.data ?? []) as Agua[],
@@ -570,10 +596,16 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     alternarEscudo: async () => {
       const hoje = isoDia()
       const tem = d.escudos.includes(hoje)
+      if (!tem && escudosAgora(d.escudos, hoje).saldo < 1) {
+        avisar('Sem escudo agora. Você ganha 1 toda segunda (guarda até 2).')
+        return
+      }
+      const perdidos = tem ? perdidosNoEscudo([hoje], hoje, new Date(), d.compromissos, d.lembretes, userId) : []
       await acao(async () => falhou((tem
         ? await supabase.from('escudos').delete().eq('dia', hoje)
-        : await supabase.from('escudos').insert({ dia: hoje })).error),
-        tem ? 'Modo Recuperação desligado.' : '🛡 Modo Recuperação: hoje sem cobrança. Sua sequência está protegida.')
+        : await supabase.from('escudos').insert({ dia: hoje })).error))
+      if (tem) avisar(desligouEscudo(perdidos), perdidos.length ? 7000 : 2600)
+      else avisar('🛡 Dia de folga: hoje não conta. Nada tira energia, nenhuma notificação toca e a sequência está protegida.', 4000)
     },
     criarLinkAgenda: (esconder) =>
       acao(async () => {
@@ -582,16 +614,38 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       }, 'Link da agenda pronto!'),
     apagarLinkAgenda: () =>
       acao(async () => falhou((await supabase.from('agenda_links').delete().eq('user_id', userId)).error), 'Link desativado. Quem tinha o link não vê mais nada.'),
-    salvarRecompensa: (titulo, meta) =>
+    salvarMetas: (periodo, inicio, linhas) =>
       acao(async () => {
-        const semana = isoDia(inicioSemana())
-        falhou((await supabase.from('recompensas').upsert({ semana, titulo, meta_xp: meta }, { onConflict: 'user_id,semana' })).error)
-      }, 'Recompensa da semana definida!'),
-    resgatarRecompensa: () =>
+        const existentes = d.metas.filter((m) => m.periodo === periodo && m.inicio === inicio)
+        const cheias = linhas.map((l, i) => ({ ...l, nivel: i + 1 })).filter((l) => l.titulo.trim())
+        if (cheias.length) {
+          falhou((await supabase.from('metas_recompensa').upsert(
+            cheias.map((l) => ({ periodo, inicio, nivel: l.nivel, titulo: l.titulo.trim(), meta_xp: periodo === 'semana' ? l.meta_xp : null })),
+            { onConflict: 'user_id,periodo,inicio,nivel' },
+          )).error)
+        }
+        const sobra = existentes.filter((m) => !m.resgatada_em && !cheias.some((l) => l.nivel === m.nivel)).map((m) => m.id)
+        if (sobra.length) falhou((await supabase.from('metas_recompensa').delete().in('id', sobra)).error)
+      }, periodo === 'semana' ? 'Recompensas da semana salvas!' : 'Recompensas do mês salvas!'),
+    resgatarMeta: async (m) => {
+      await acao(async () => {
+        falhou((await supabase.from('metas_recompensa').update({ resgatada_em: new Date().toISOString() }).eq('id', m.id)).error)
+      })
+      soltarFesta(m.titulo, m.periodo)
+    },
+    renovarMetas: (periodo, de, para) =>
       acao(async () => {
-        if (!d.recompensa) return
-        falhou((await supabase.from('recompensas').update({ resgatada_em: new Date().toISOString() }).eq('id', d.recompensa.id)).error)
-      }, '🎁 Recompensa resgatada! Aproveite.'),
+        const velhas = d.metas.filter((m) => m.periodo === periodo && m.inicio === de)
+        if (!velhas.length) return
+        falhou((await supabase.from('metas_recompensa').upsert(
+          velhas.map((m) => ({ periodo, inicio: para, nivel: m.nivel, titulo: m.titulo, meta_xp: m.meta_xp })),
+          { onConflict: 'user_id,periodo,inicio,nivel', ignoreDuplicates: true },
+        )).error)
+      }, '🔁 Recompensas renovadas!'),
+    salvarIdeia: (titulo) =>
+      acao(async () => falhou((await supabase.from('recompensa_ideias').insert({ titulo: titulo.trim() })).error), '💡 Ideia guardada!'),
+    apagarIdeia: (id) =>
+      acao(async () => falhou((await supabase.from('recompensa_ideias').delete().eq('id', id)).error)),
   }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pularDose, doseAberta, pedidoHumor, pedirHumor, feitoAtrasado, oferecerFeitoAntes])
   itensRef.current = store
 
