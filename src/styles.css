@@ -648,3 +648,12 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .opcoes-data { display: grid; gap: 8px; margin-bottom: 14px; }
 .opcoes-data small { font-weight: 600; opacity: .75; }
 .deslizar-dica { position: absolute; top: 50%; transform: translateY(-50%); padding: 0 10px; font-size: 22px; }
+/* Tela de permissões */
+.perm-lista { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.perm { display: flex; align-items: center; gap: 10px; border: 2px solid var(--linha); border-radius: 6px; padding: 10px; }
+.perm > div { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.perm small { font-weight: 600; color: var(--texto-suave2); }
+.perm .perm-aviso { color: var(--perigo, #c0392b); }
+.perm-icone { font-size: 24px; flex: none; }
+.perm-ok { font-size: 22px; font-weight: 900; color: var(--verde, #2e9d4f); width: 56px; text-align: center; flex: none; }
+.perm .btn, .perm .btn-curto { flex: 0 0 auto !important; width: auto; min-width: 84px; padding: 10px 12px; }
