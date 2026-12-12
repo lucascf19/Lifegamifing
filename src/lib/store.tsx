@@ -542,7 +542,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       await acao(async () => falhou((tem
         ? await supabase.from('escudos').delete().eq('dia', hoje)
         : await supabase.from('escudos').insert({ dia: hoje })).error),
-        tem ? 'Modo Recuperação desligado.' : '🛡 Modo Recuperação: hoje sem cobrança. Sua sequência está protegida.')
+        tem ? 'Modo Recuperação desligado. As notificações de hoje voltaram.' : '🛡 Dia de folga: sem cobrança e sem notificações hoje. Sua sequência está protegida.')
     },
     criarLinkAgenda: (esconder) =>
       acao(async () => {

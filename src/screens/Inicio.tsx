@@ -118,7 +118,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
       {mt ? (
         <Caixa escura>
           {recuperacao ? (
-            <p className="dialogo">🛡 ESCUDO ATIVO. Leve e moderado não tiram energia hoje; alto tira metade; crítico continua valendo. A recompensa da semana pausa hoje.</p>
+            <p className="dialogo">🛡 ESCUDO ATIVO. Leve e moderado não tiram energia hoje; alto tira metade; crítico continua valendo. A recompensa da semana pausa hoje. Nenhuma notificação toca hoje.</p>
           ) : mt.alertas.length ? (
             mt.alertas.map((a) => <p key={a.texto} className={`dialogo alerta-${a.tipo}`}>{a.texto}</p>)
           ) : (

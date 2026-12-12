@@ -214,7 +214,7 @@ export function Heroi() {
         <button className="btn" onClick={() => setAjudaCfg(true)}>🧠 Nível de ajuda: {NIVEIS_AJUDA.find((n) => n.id === nivelAjuda(heroi?.config))?.nome}</button>
         <button className="btn" onClick={() => setMotorCfg(true)}>🎯 Pontuação: {motorLigado(heroi?.config) ? 'motor v5' : 'clássica'}</button>
         <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
-        <small className="sub-claro">Modo Recuperação: um dia sem cobrança. A sequência não quebra.</small>
+        <small className="sub-claro">Modo Recuperação: um dia de folga, sem cobrança e sem notificações. A sequência não quebra.</small>
         {perm === 'web' ? (
           <p className="sub-claro">Os lembretes funcionam no app instalado no celular.</p>
         ) : perm === 'granted' ? (
