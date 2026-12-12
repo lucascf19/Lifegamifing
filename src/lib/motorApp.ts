@@ -4,7 +4,7 @@ import type { Agua, Compromisso, Conclusao, Config, Dose, Missao, MissaoRegra, R
 import { horarioNoDia, rotinaDoDia } from './game'
 import { deIsoDia, isoDia, somaDias } from './dates'
 import {
-  alertas, avaliar, estadoDe, limiteDe, resumoDoDia, saldoEscudos, simularDia, REGRA_PADRAO,
+  alertas, avaliar, estadoDe, limiteDe, escudosAgora, simularDia, REGRA_PADRAO,
   type GanhoPronto, type NivelAjuda, type Ocorrencia, type Regra,
 } from './motor'
 
@@ -112,20 +112,15 @@ export function motorHoje(d: DadosMotor, agora = new Date(), maxAlertas = 2, ini
   const xpGravado =
     d.conclusoes.filter((c) => c.missao_id && ids.has(`missao:${c.missao_id}:${c.dia}`)).reduce((s, c) => s + c.xp, 0) +
     d.tarefas.filter((t) => ids.has(`tarefa:${t.id}`)).reduce((s, t) => s + t.xp, 0)
-  // Cargas do escudo: dias fechados antes de hoje + hoje (se o escudo já está ligado, ele conta).
-  const dias: string[] = []
-  for (let x = de; x <= hoje; x = isoDia(somaDias(deIsoDia(x), 1))) dias.push(x)
-  const fechados = dias.filter((x) => x < hoje).map((x) => resumoDoDia(x, avaliacoes, escudos.has(x)))
-  const antesDeHoje = saldoEscudos(fechados)
-  const comHoje = saldoEscudos([...fechados, resumoDoDia(hoje, avaliacoes, escudos.has(hoje))])
-  const saldoParaUsar = escudos.has(hoje) ? comHoje.saldo : antesDeHoje.saldo
+  // Cargas do escudo: 1 por semana (segunda), guarda até 2. Mesma conta do modo clássico.
+  const saldoParaUsar = escudosAgora(escudos, hoje).saldo
   return {
     estado, avaliacoes,
     /** Somar ao xp_total do banco para ter o XP do motor v5. */
     xpAjuste: xpMotor - xpGravado,
-    /** XP da semana para a Recompensa (dias de escudo não contam). Só se `inicioSemana` vier. */
+    /** XP da semana para a Recompensa (dias de escudo também contam). Só se `inicioSemana` vier. */
     xpSemana,
-    escudo: { ativo: escudos.has(hoje), saldo: saldoParaUsar, progresso: antesDeHoje.progresso },
+    escudo: { ativo: escudos.has(hoje), saldo: saldoParaUsar },
     alertas: alertas(avaliacoes.filter((a) => a.ocorrencia.dia === hoje || a.status === 'pendente'), estado, saldoParaUsar, maxAlertas),
     pendentesHoje: avaliacoes.filter((a) => a.status === 'pendente'),
   }
