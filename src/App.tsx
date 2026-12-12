@@ -12,6 +12,7 @@ import { AgendaPublica } from './screens/AgendaPublica'
 import { Nav, type Aba } from './components/Nav'
 import { HumorModal } from './components/HumorModal'
 import { Confete } from './components/Confete'
+import { Festa } from './components/Festa'
 import { DoseModal } from './components/DoseModal'
 import { PonteWidget } from './components/PonteWidget'
 import { Pendencias } from './components/Pendencias'
@@ -89,6 +90,7 @@ function Jogo() {
       <HumorModal />
       <DoseModal />
       <Confete />
+      <Festa />
       <PonteWidget />
       <FeitoAntes />
       {aviso && <div className="aviso" role="status">{aviso}</div>}
