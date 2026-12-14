@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "920293212363",
+    "project_id": "lifegaming-db519",
+    "storage_bucket": "lifegaming-db519.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:920293212363:android:ce2a1ac354674e0bdbdb4e",
+        "android_client_info": {
+          "package_name": "com.lifegaming.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCI0qBYwXKzf9RfUGpNPy9nfnoqy_iaNGU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

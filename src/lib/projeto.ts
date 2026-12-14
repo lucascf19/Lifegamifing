@@ -6,6 +6,6 @@
 export const URL = import.meta.env.VITE_SUPABASE_URL || 'https://jvcxkriotebdqadjeysg.supabase.co'
 export const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp2Y3hrcmlvdGViZHFhZGpleXNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzExODA1MDgsImV4cCI6MjA4Njc1NjUwOH0._jyX_A-N4Cnj-FLtRzBFF4zooav3dedUhS5zl5ZitYA'
 
-// Push remoto (Firebase). Só ligue depois de colocar android/app/google-services.json:
+// Push remoto (Firebase). Precisa de android/app/google-services.json:
 // sem esse arquivo, registrar o push derruba o app no Android.
-export const PUSH_FIREBASE = false
+export const PUSH_FIREBASE = true
