@@ -385,7 +385,7 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
   const [etiqueta, setEtiqueta] = useState<string | null>(tarefa ? tarefa.etiqueta_id ?? null : etiquetaInicial)
   const [novaEtq, setNovaEtq] = useState(false)
   const [ocupado, setOcupado] = useState(false)
-  // v14: passo a passo
+  // v15: passo a passo
   const tinhaPassos = !!tarefa?.passos?.length
   const [comPassos, setComPassos] = useState(tinhaPassos)
   const [passos, setPassos] = useState<PassoRascunho[]>(() =>
@@ -479,7 +479,7 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
   )
 }
 
-/** v14: "passo a passo da tarefa" no formulário. Cada passo tem um peso; a tarefa vale a soma. */
+/** v15: "passo a passo da tarefa" no formulário. Cada passo tem um peso; a tarefa vale a soma. */
 function CamposPassos({ ligado, passos, aoLigar, aoMudar }: {
   ligado: boolean; passos: PassoRascunho[]; aoLigar: (v: boolean) => void; aoMudar: (p: PassoRascunho[]) => void
 }) {

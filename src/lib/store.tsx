@@ -37,7 +37,7 @@ interface Dados {
   ideias: IdeiaRecompensa[]
   registros: Registro[]
   tarefas: Tarefa[]
-  /** v14: o banco já tem a tabela de passos? */
+  /** v15: o banco já tem a tabela de passos? */
   temPassos: boolean
   humores: Humor[]
   medidas: Medida[]
@@ -112,7 +112,7 @@ interface Store extends Dados {
   apagarRegistro: (id: string) => Promise<void>
   /** Com `passos`, grava também o passo a passo (lista final, na ordem). Sem `passos`, não mexe neles. */
   salvarTarefa: (t: Partial<Omit<Tarefa, 'passos'>> & { titulo: string; prazo: Tarefa['prazo']; passos?: PassoRascunho[] }) => Promise<void>
-  /** v14: marca/desmarca um passo. O último passo conclui a tarefa. */
+  /** v15: marca/desmarca um passo. O último passo conclui a tarefa. */
   alternarPasso: (passoId: string) => Promise<void>
   apagarTarefa: (id: string) => Promise<void>
   alternarTarefa: (id: string) => Promise<void>
@@ -274,7 +274,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const metasP = supabase.from('metas_recompensa').select('*').gte('inicio', isoDia(somaDias(mesPassado, -7))).order('inicio')
       const ideiasP = supabase.from('recompensa_ideias').select('id,titulo,created_at').order('created_at', { ascending: false })
       const finP = carregarFinanceiro(isoDia(hoje), userId)
-      // v14: passo a passo. Sem a migração, segue sem passos.
+      // v15: passo a passo. Sem a migração, segue sem passos.
       const passosP = supabase.from('tarefa_passos').select('id,tarefa_id,ordem,titulo,peso,intervalo_min,cronometro,feito_em').order('ordem')
       const regrasP = supabase.from('missao_regras').select('missao_id,vale_desde,energia,peso,horario,tolerancia_min')
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([

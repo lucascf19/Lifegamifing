@@ -1,4 +1,4 @@
--- v14: passo a passo das tarefas (subtarefas).
+-- v15: passo a passo das tarefas (subtarefas).
 -- Só ACRESCENTA: tabela nova + funções. Tarefas sem passos continuam iguais.
 --
 -- Regras (decididas pelo Lucas em 14/12/2026):
