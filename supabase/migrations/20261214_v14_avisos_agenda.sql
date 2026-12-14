@@ -65,6 +65,30 @@ revoke all on public.avisos_agenda from anon;
 revoke insert, update, delete on public.avisos_agenda from authenticated;
 grant select on public.avisos_agenda to authenticated;
 
+-- ===== Segredo entre o gatilho e a função push-agenda =====
+-- Gerado aqui mesmo, no Vault: não aparece no código. A função lê pelo RPC abaixo (só service_role).
+do $$ begin
+  if to_regnamespace('vault') is not null
+     and not exists (select 1 from vault.secrets where name = 'push_agenda_segredo') then
+    perform vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'push_agenda_segredo');
+  end if;
+end $$;
+
+create or replace function public.segredo_push_agenda()
+returns text language plpgsql stable security definer set search_path = '' as $$
+declare v text;
+begin
+  if to_regnamespace('vault') is null then return null; end if;
+  execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1' into v using 'push_agenda_segredo';
+  return v;
+end $$;
+revoke all on function public.segredo_push_agenda() from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.segredo_push_agenda() to service_role;
+  end if;
+end $$;
+
 -- "sex 19/12 às 10:00" no horário de Brasília (sem depender do idioma do servidor).
 create or replace function public.quando_br(p timestamptz)
 returns text language sql immutable set search_path = '' as $$
@@ -140,7 +164,8 @@ begin
       perform net.http_post(
         url := 'https://jvcxkriotebdqadjeysg.supabase.co/functions/v1/push-agenda',
         body := jsonb_build_object('aviso', v_id),
-        headers := '{"Content-Type": "application/json"}'::jsonb
+        headers := jsonb_build_object('Content-Type', 'application/json',
+                                      'x-push-segredo', coalesce(public.segredo_push_agenda(), ''))
       );
     exception when others then
       raise warning 'push-agenda: %', sqlerrm;

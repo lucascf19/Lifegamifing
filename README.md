@@ -50,7 +50,7 @@ Gatilho em `compromissos` (migração v14) → tabela `avisos_agenda` → `pg_ne
 Para ligar (uma vez):
 1. Firebase: app Android `com.lifegaming.app`; o `google-services.json` vai em `android/app/`.
 2. Supabase › Edge Functions › Secrets: `FCM_SERVICE_ACCOUNT` = JSON da conta de serviço do Firebase.
-3. Aplicar a migração v14 e publicar `push-agenda` com *Verify JWT* desligado.
+3. Aplicar a migração v14 (ela cria o segredo `push_agenda_segredo` no Vault) e publicar `push-agenda` com *Verify JWT* desligado: a função só aceita chamadas com o cabeçalho `x-push-segredo` certo.
 4. Em `src/lib/projeto.ts`, `PUSH_FIREBASE = true` (sem o google-services.json o app fecha ao registrar o push).
 
 Teste da v14 num Postgres local: ver o topo de `supabase/tests/v14_avisos_agenda.sql`.

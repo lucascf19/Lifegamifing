@@ -1,6 +1,7 @@
 // Envia o push de um aviso da agenda do casal (tabela avisos_agenda, migration v14).
-// Chamada pelo gatilho do banco (pg_net) com { aviso: <id> }. Sem login (verify_jwt = false):
-// ela só entrega um aviso que já existe, ao destinatário certo, uma vez por versão.
+// Chamada pelo gatilho do banco (pg_net) com { aviso: <id> }. Sem login (verify_jwt = false), mas
+// exige o cabeçalho x-push-segredo igual ao segredo do Vault (RPC segredo_push_agenda). E, mesmo assim,
+// só entrega um aviso que já existe, ao destinatário certo, uma vez por versão.
 //
 // Secret necessário: FCM_SERVICE_ACCOUNT = conteúdo do JSON da conta de serviço do Firebase.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
@@ -25,8 +26,25 @@ async function tokenFcm(): Promise<string> {
 const resp = (status: number, corpo: unknown) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
 
+let segredo: string | null = null
+async function segredoOk(recebido: string | null): Promise<boolean> {
+  if (!recebido) return false
+  if (!segredo) {
+    const { data, error } = await sb.rpc('segredo_push_agenda')
+    if (error || typeof data !== 'string' || data.length < 32) return false
+    segredo = data
+  }
+  // Comparação em tempo constante
+  const a = new TextEncoder().encode(recebido), b = new TextEncoder().encode(segredo)
+  if (a.length !== b.length) return false
+  let dif = 0
+  for (let i = 0; i < a.length; i++) dif |= a[i] ^ b[i]
+  return dif === 0
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return resp(405, { erro: 'Use POST' })
+  if (!(await segredoOk(req.headers.get('x-push-segredo')))) return resp(401, { erro: 'Não autorizado' })
   const { aviso: id } = await req.json().catch(() => ({ aviso: null }))
   if (typeof id !== 'string') return resp(400, { erro: 'Falta o aviso' })
 
