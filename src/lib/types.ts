@@ -306,6 +306,8 @@ export interface Ponto {
 // ===== v12: Financeiro (contas fixas mensais) =====
 export interface ContaTipo {
   id: string
+  /** dono do tipo (o parceiro vê os tipos das contas compartilhadas, mas não mexe) */
+  user_id: string
   nome: string
   ordem: number
 }
@@ -324,7 +326,18 @@ export interface Conta {
   /** último mês (YYYY-MM-01) ou null = continua */
   mes_fim: string | null
   notas: string | null
+  /** v13: compartilhada com a parceria (os dois veem e editam; só o dono apaga) */
+  compartilhada: boolean
   created_at: string
+}
+
+/** v13: quanto cada pessoa paga/pagou de um mês (Lucas 1000 + Irene 1500). */
+export interface ContaParte {
+  id: string
+  conta_mes_id: string
+  pessoa: string
+  valor: number | null
+  pago_em: string | null
 }
 
 export interface ContaMes {

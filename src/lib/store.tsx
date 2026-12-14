@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, MetaRecompensa, IdeiaRecompensa, PeriodoRecompensa, Recompensa, Registro, Remedio, Sentimento, Tarefa, Conta, ContaMes, ContaTipo } from './types'
+import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, MetaRecompensa, IdeiaRecompensa, PeriodoRecompensa, Recompensa, Registro, Remedio, Sentimento, Tarefa, Conta, ContaMes, ContaParte, ContaTipo } from './types'
 import { competenciaDe, mesesFaltando, vencimentoOriginal } from './financeiro'
 import { inicioSemana, isoDia, somaDias } from './dates'
 import { limparNotifDose, limparNotifTarefa, ouvirAcoesItens, ouvirAcoesRemedio, reagendarLembretes } from './notify'
@@ -54,6 +54,9 @@ interface Dados {
   contaTipos: ContaTipo[]
   contas: Conta[]
   contaMeses: ContaMes[]
+  /** v13: partes dos meses (quem paga quanto). `casalFinanceiro` = a v13 está no banco. */
+  contaPartes: ContaParte[]
+  casalFinanceiro: boolean
 }
 
 export interface PedidoHumor { origem: OrigemHumor; referencia: string | null }
@@ -144,7 +147,9 @@ interface Store extends Dados {
   apagarConta: (id: string) => Promise<void>
   /** Um toque: paga hoje ↔ não paga. O valor pode ficar para depois. */
   alternarPagamento: (mesId: string) => Promise<void>
-  salvarMesConta: (mesId: string, campos: Partial<Pick<ContaMes, 'valor' | 'pago_em' | 'vencimento_manual'>>) => Promise<void>
+  /** `partes`: a divisão do mês (substitui a anterior); [] = sem divisão; undefined = não mexe. */
+  salvarMesConta: (mesId: string, campos: Partial<Pick<ContaMes, 'valor' | 'pago_em' | 'pago_por' | 'vencimento_manual'>>,
+    partes?: { pessoa: string; valor: number | null; pago_em: string | null }[]) => Promise<void>
 }
 
 export interface FeitoAtrasado { tipo: 'tarefa' | 'missao' | 'compromisso'; id: string; dia: string; titulo: string; sugestao: Date }
@@ -158,10 +163,13 @@ const TIPOS_PADRAO = ['Casa', 'Cartão', 'Outros']
  * A conta do que falta é feita aqui no aparelho, com o que já veio do banco: na maioria das
  * aberturas não falta nada e não há escrita nenhuma. Sem a migração v12, devolve vazio.
  */
-async function carregarFinanceiro(hoje: string): Promise<Pick<Dados, 'financeiroAtivo' | 'contaTipos' | 'contas' | 'contaMeses'>> {
-  const vazio = { financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [] }
+type DadosFin = Pick<Dados, 'financeiroAtivo' | 'contaTipos' | 'contas' | 'contaMeses' | 'contaPartes' | 'casalFinanceiro'>
+async function carregarFinanceiro(hoje: string, userId: string): Promise<DadosFin> {
+  const vazio: DadosFin = { financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [], contaPartes: [], casalFinanceiro: false }
+  // Com parceria (v13), vêm também as contas compartilhadas do outro, seus meses e os tipos delas.
+  const partesP = supabase.from('conta_partes').select('id,conta_mes_id,pessoa,valor,pago_em')
   const [t, c, m] = await Promise.all([
-    supabase.from('conta_tipos').select('id,nome,ordem').order('ordem').order('nome'),
+    supabase.from('conta_tipos').select('id,user_id,nome,ordem').order('ordem').order('nome'),
     supabase.from('contas').select('*').order('dia_vencimento').order('nome'),
     supabase.from('conta_meses').select('id,user_id,conta_id,competencia,vencimento_original,vencimento_manual,valor,pago_em,pago_por').order('competencia'),
   ])
@@ -169,10 +177,10 @@ async function carregarFinanceiro(hoje: string): Promise<Pick<Dados, 'financeiro
   let tipos = (t.data ?? []) as ContaTipo[]
   const contas = (c.data ?? []) as Conta[]
   let meses = (m.data ?? []) as ContaMes[]
-  if (!tipos.length) {
+  if (!tipos.some((x) => x.user_id === userId)) {
     // (o índice único é por nome sem maiúsculas; se outro aparelho criou ao mesmo tempo, só falha e segue)
-    const r = await supabase.from('conta_tipos').insert(TIPOS_PADRAO.map((nome, ordem) => ({ nome, ordem }))).select('id,nome,ordem')
-    if (!r.error) tipos = (r.data ?? []) as ContaTipo[]
+    const r = await supabase.from('conta_tipos').insert(TIPOS_PADRAO.map((nome, ordem) => ({ nome, ordem }))).select('id,user_id,nome,ordem')
+    if (!r.error) tipos = [...tipos, ...((r.data ?? []) as ContaTipo[])]
   }
   const novos = mesesFaltando(contas, meses, hoje)
   if (novos.length) {
@@ -181,12 +189,15 @@ async function carregarFinanceiro(hoje: string): Promise<Pick<Dados, 'financeiro
       .select('id,user_id,conta_id,competencia,vencimento_original,vencimento_manual,valor,pago_em,pago_por')
     if (!r.error) meses = [...meses, ...((r.data ?? []) as ContaMes[])]
   }
+  const pt = await partesP
   // números chegam como string do Postgres (numeric)
   const num = (v: unknown) => (v == null ? null : Number(v))
   return {
     financeiroAtivo: true, contaTipos: tipos,
-    contas: contas.map((x) => ({ ...x, valor_padrao: num(x.valor_padrao) })),
+    contas: contas.map((x) => ({ ...x, compartilhada: !!x.compartilhada, valor_padrao: num(x.valor_padrao) })),
     contaMeses: meses.map((x) => ({ ...x, valor: num(x.valor) })),
+    casalFinanceiro: !pt.error,
+    contaPartes: ((pt.error ? [] : pt.data ?? []) as ContaParte[]).map((x) => ({ ...x, valor: num(x.valor) })),
   }
 }
 
@@ -206,7 +217,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, metas: [], ideias: [],
     registros: [], tarefas: [], humores: [], medidas: [], escudos: [], agendaLink: null,
     etiquetas: [], parceria: null, compromissosParceiro: [], lembretes: [],
-    financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [],
+    financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [], contaPartes: [], casalFinanceiro: false,
   })
   const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
   const [doseAberta, setDoseAberta] = useState<{ remedioId: string; dia: string; horario: string } | null>(null)
@@ -244,7 +255,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const mesPassado = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1)
       const metasP = supabase.from('metas_recompensa').select('*').gte('inicio', isoDia(somaDias(mesPassado, -7))).order('inicio')
       const ideiasP = supabase.from('recompensa_ideias').select('id,titulo,created_at').order('created_at', { ascending: false })
-      const finP = carregarFinanceiro(isoDia(hoje))
+      const finP = carregarFinanceiro(isoDia(hoje), userId)
       const regrasP = supabase.from('missao_regras').select('missao_id,vale_desde,energia,peso,horario,tolerancia_min')
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
         supabase.from('heroi').select('*').maybeSingle(),
@@ -703,9 +714,10 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       }, '🔁 Recompensas renovadas!'),
     salvarTipoConta: async (nome) => {
       const n = nome.trim()
-      const ja = d.contaTipos.find((t) => t.nome.toLowerCase() === n.toLowerCase())
+      const meus = d.contaTipos.filter((t) => t.user_id === userId)
+      const ja = meus.find((t) => t.nome.toLowerCase() === n.toLowerCase())
       if (ja) return ja.id
-      const r = await supabase.from('conta_tipos').insert({ nome: n, ordem: d.contaTipos.length }).select('id').single()
+      const r = await supabase.from('conta_tipos').insert({ nome: n, ordem: meus.length }).select('id').single()
       if (r.error) { avisar('⚠ ' + r.error.message); throw new Error(r.error.message) }
       await recarregar()
       return (r.data as { id: string }).id
@@ -713,7 +725,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     renomearTipoConta: (id, nome) =>
       acao(async () => {
         const n = nome.trim()
-        if (d.contaTipos.some((t) => t.id !== id && t.nome.toLowerCase() === n.toLowerCase())) throw new Error(`Já existe o tipo "${n}".`)
+        if (d.contaTipos.some((t) => t.user_id === userId && t.id !== id && t.nome.toLowerCase() === n.toLowerCase())) throw new Error(`Já existe o tipo "${n}".`)
         falhou((await supabase.from('conta_tipos').update({ nome: n }).eq('id', id)).error)
       }, 'Tipo renomeado!'),
     apagarTipoConta: (id) =>
@@ -724,6 +736,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
           nome: c.nome.trim(), dia_vencimento: c.dia_vencimento, tipo_id: c.tipo_id ?? null,
           valor_padrao: c.valor_padrao ?? null, ativa: c.ativa ?? true, notas: c.notas?.trim() || null,
           ...(c.mes_inicio ? { mes_inicio: c.mes_inicio } : {}), mes_fim: c.mes_fim ?? null,
+          // compartilhar: só o dono decide (o banco recusa se o parceiro tentar)
+          ...(c.compartilhada !== undefined && (!c.id || d.contas.find((x) => x.id === c.id)?.user_id === userId) ? { compartilhada: c.compartilhada } : {}),
         }
         if (!c.id) { falhou((await supabase.from('contas').insert(campos)).error); return }
         falhou((await supabase.from('contas').update(campos).eq('id', c.id)).error)
@@ -755,8 +769,25 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         avisar('⚠ ' + (e as Error).message)
       }
     },
-    salvarMesConta: (mesId, campos) =>
-      acao(async () => falhou((await supabase.from('conta_meses').update(campos).eq('id', mesId)).error), 'Salvo!'),
+    salvarMesConta: (mesId, campos, partes) =>
+      acao(async () => {
+        const antes = d.contaPartes.filter((p) => p.conta_mes_id === mesId)
+        // Com divisão, quem manda no "pago" do mês são as partes (o banco sincroniza).
+        const doMes = partes && partes.length ? { valor: campos.valor, vencimento_manual: campos.vencimento_manual } : campos
+        falhou((await supabase.from('conta_meses').update(doMes).eq('id', mesId)).error)
+        if (!partes) return
+        const fora = antes.filter((p) => !partes.some((n) => n.pessoa === p.pessoa)).map((p) => p.id)
+        if (fora.length) falhou((await supabase.from('conta_partes').delete().in('id', fora)).error)
+        if (partes.length) {
+          falhou((await supabase.from('conta_partes').upsert(
+            partes.map((p) => ({ conta_mes_id: mesId, pessoa: p.pessoa, valor: p.valor, pago_em: p.pago_em })),
+            { onConflict: 'conta_mes_id,pessoa' },
+          )).error)
+        } else if (antes.length) {
+          // Tirou a divisão: o mês volta ao controle direto, como veio do formulário.
+          falhou((await supabase.from('conta_meses').update(campos).eq('id', mesId)).error)
+        }
+      }, 'Salvo!'),
     salvarIdeia: (titulo) =>
       acao(async () => falhou((await supabase.from('recompensa_ideias').insert({ titulo: titulo.trim() })).error), '💡 Ideia guardada!'),
     apagarIdeia: (id) =>

@@ -684,3 +684,8 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .contas-topo .btn-link { padding-top: 2px; }
 .form .erro { color: var(--perigo); font-weight: 800; }
 .input-tipo { flex: 1; min-width: 0; border: 2px solid var(--linha); border-radius: calc(6px * var(--raio)); padding: 6px 8px; font-weight: 700; }
+.partes { display: flex; flex-direction: column; gap: 8px; }
+.parte { display: grid; grid-template-columns: minmax(64px, auto) 1fr auto; align-items: center; gap: 8px; }
+.parte input[type='date'] { grid-column: 1 / -1; }
+.parte .check-linha { flex-direction: row; align-items: center; gap: 6px; }
+.resumo-pessoa .item-titulo { display: flex; justify-content: space-between; gap: 8px; }

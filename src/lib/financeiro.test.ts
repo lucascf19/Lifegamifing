@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   contasDoDia, diasAtraso, diaUtil, feriado, lerValor, mesesFaltando, motivoAjuste, pascoa, proximoDiaUtil,
-  resumoDoMes, situacao, vencimento, vencimentoOriginal, visaoDoMes,
+  resumoDoMes, situacao, valorDe, vencimento, vencimentoOriginal, visaoDoMes,
 } from './financeiro'
-import type { Conta, ContaMes } from './types'
+import type { Conta, ContaMes, ContaParte } from './types'
 
 const C = (id: string, dia: number, extra: Partial<Conta> = {}): Conta => ({
   id, user_id: 'eu', tipo_id: null, nome: id, dia_vencimento: dia, valor_padrao: null, ativa: true,
-  mes_inicio: '2026-12-01', mes_fim: null, notas: null, created_at: '', ...extra,
+  mes_inicio: '2026-12-01', mes_fim: null, notas: null, compartilhada: false, created_at: '', ...extra,
 })
 const M = (conta: string, comp: string, venc: string, extra: Partial<ContaMes> = {}): ContaMes => ({
   id: conta + comp, user_id: 'eu', conta_id: conta, competencia: comp, vencimento_original: venc,
@@ -157,7 +157,7 @@ describe('visão do mês e resumo', () => {
   it('resumo soma total e por quem pagou', () => {
     const r = resumoDoMes([...meses, M('nubank', '2026-12-01', '2026-12-26', { id: 'x', valor: 50, pago_em: '2026-12-29', pago_por: 'irene' })], '2026-12-01')
     expect(r.total).toBe(148.5)
-    expect(r.porPessoa).toEqual([{ pessoa: 'eu', total: 98.5, qtd: 1 }, { pessoa: 'irene', total: 50, qtd: 1 }])
+    expect(r.porPessoa.map(({ pessoa, total, qtd }) => ({ pessoa, total, qtd }))).toEqual([{ pessoa: 'eu', total: 98.5, qtd: 1 }, { pessoa: 'irene', total: 50, qtd: 1 }])
     expect(r.pagasComAtraso).toBe(2) // água paga 12 (venceu 10); nubank pago 29 (venceu 28)
   })
 })
@@ -170,6 +170,54 @@ describe('paga sem valor', () => {
     expect(v.totalPago).toBe(0)
     expect(v.pagasSemValor).toBe(1)
     expect(resumoDoMes(ms, '2026-12-01')).toMatchObject({ total: 0, semValor: 1 })
+  })
+})
+
+describe('casal (v13): partes e quem pagou', () => {
+  const P = (mes: string, pessoa: string, valor: number | null, pago_em: string | null = null): ContaParte =>
+    ({ id: mes + pessoa, conta_mes_id: mes, pessoa, valor, pago_em })
+  const cs = [C('cartao', 26, { tipo_id: 'cartao', compartilhada: true }), C('luz', 8, { tipo_id: 'casa', compartilhada: true }), C('agua', 10, { tipo_id: 'casa' })]
+  const fatura = M('cartao', '2027-01-01', '2027-01-26')
+  it('valor do mês = soma das partes quando não há valor anotado (1000 + 1500 = 2500)', () => {
+    const ps = [P(fatura.id, 'lucas', 1000), P(fatura.id, 'irene', 1500)]
+    expect(valorDe(fatura, cs[0], ps)).toEqual({ valor: 2500, estimado: false })
+  })
+  it('valor anotado ganha da soma das partes', () => {
+    expect(valorDe({ ...fatura, valor: 2600 }, cs[0], [P(fatura.id, 'lucas', 1000)]).valor).toBe(2600)
+  })
+  it('resumo conta cada parte paga para quem pagou, mesmo com a outra faltando', () => {
+    const ps = [P(fatura.id, 'lucas', 1000, '2027-01-20'), P(fatura.id, 'irene', 1500)]
+    const r = resumoDoMes([fatura], '2027-01-01', cs, ps)
+    expect(r.total).toBe(1000)
+    expect(r.porPessoa.map((x) => [x.pessoa, x.total])).toEqual([['lucas', 1000]])
+  })
+  it('resumo: quanto cada um pagou e quanto disso foi com a casa', () => {
+    const luz = M('luz', '2027-01-01', '2027-01-08', { valor: 200, pago_em: '2027-01-08', pago_por: 'irene' })
+    const agua = M('agua', '2027-01-01', '2027-01-10', { valor: 90, pago_em: '2027-01-10', pago_por: 'lucas' })
+    const ps = [P(fatura.id, 'lucas', 1000, '2027-01-20'), P(fatura.id, 'irene', 1500, '2027-01-25')]
+    const r = resumoDoMes([luz, agua, { ...fatura, pago_em: '2027-01-25' }], '2027-01-01', cs, ps)
+    expect(r.total).toBe(2790)
+    const lucas = r.porPessoa.find((x) => x.pessoa === 'lucas')!
+    const irene = r.porPessoa.find((x) => x.pessoa === 'irene')!
+    expect(lucas.total).toBe(1090)
+    expect(irene.total).toBe(1700)
+    expect(irene.porTipo).toEqual([{ tipo: 'cartao', total: 1500 }, { tipo: 'casa', total: 200 }])
+    expect(lucas.porTipo.find((t) => t.tipo === 'casa')!.total).toBe(90)
+  })
+  it('total pago da visão do mês usa a soma das partes', () => {
+    const ps = [P(fatura.id, 'lucas', 1000, '2027-01-20'), P(fatura.id, 'irene', 1500, '2027-01-25')]
+    const v = visaoDoMes([{ ...fatura, pago_em: '2027-01-25' }], cs, '2027-01-01', '2027-01-26', ps)
+    expect(v.totalPago).toBe(2500)
+  })
+  it('mês dividido ainda aberto: a parte paga entra no pago e sai do aberto (bate com o resumo)', () => {
+    const ps = [P(fatura.id, 'lucas', 1000, '2027-01-20'), P(fatura.id, 'irene', 1500)]
+    const v = visaoDoMes([fatura], cs, '2027-01-01', '2027-01-21', ps)
+    expect(v).toMatchObject({ totalPago: 1000, totalAberto: 1500, partesPagas: 1 })
+    expect(resumoDoMes([fatura], '2027-01-01', cs, ps).total).toBe(v.totalPago)
+  })
+  it('mês gerado leva o dono da conta (o app da Irene cria meses da conta do Lucas)', () => {
+    const [n] = mesesFaltando([C('luz', 8, { user_id: 'lucas', compartilhada: true })], [], '2026-12-01')
+    expect(n.user_id).toBe('lucas')
   })
 })
 

@@ -1,16 +1,26 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
 import { isoDia } from '../lib/dates'
-import type { Conta, ContaMes } from '../lib/types'
+import type { Conta, ContaMes, ContaParte } from '../lib/types'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import {
   competenciaDe, dataCurta, diasAtraso, lerValor, motivoAjuste, nomeMes, nomeMesCurto, proximaCompetencia,
-  proximoDiaUtil, reais, resumoDoMes, situacao, valorDe, vencimento, visaoDoMes,
+  partesDo, proximoDiaUtil, reais, resumoDoMes, situacao, valorDe, vencimento, visaoDoMes,
 } from '../lib/financeiro'
+
+/** Nomes das pessoas (você e a parceria) para "quem pagou". */
+function usePessoas() {
+  const { userId, heroi, parceria, casalFinanceiro } = useStore()
+  const casal = casalFinanceiro && parceria?.status === 'aceita' ? parceria : null
+  const nome = (p: string | null) =>
+    p === userId ? (heroi?.nome ?? 'Você') : p && p === parceria?.outro_id ? parceria.outro_nome : 'Outra pessoa'
+  const pessoas = casal ? [userId, casal.outro_id] : [userId]
+  return { userId, casal, nome, pessoas }
+}
 
 /** Aba Financeiro: contas fixas do mês, em três blocos (atrasadas, próximas, pagas). */
 export function Financeiro() {
-  const { financeiroAtivo, contas, contaMeses, contaTipos } = useStore()
+  const { financeiroAtivo, contas, contaMeses, contaTipos, contaPartes, userId, parceria } = useStore()
   const nomeTipo = (c: Conta) => contaTipos.find((t) => t.id === c.tipo_id)?.nome ?? null
   const hoje = isoDia()
   const atual = competenciaDe(hoje)
@@ -22,7 +32,8 @@ export function Financeiro() {
   const [verCadastro, setVerCadastro] = useState(false)
   const [verTipos, setVerTipos] = useState(false)
 
-  const v = useMemo(() => visaoDoMes(contaMeses, contas, comp, hoje), [contaMeses, contas, comp, hoje])
+  const v = useMemo(() => visaoDoMes(contaMeses, contas, comp, hoje, contaPartes), [contaMeses, contas, comp, hoje, contaPartes])
+  const meusTipos = contaTipos.filter((t) => t.user_id === userId)
 
   if (!financeiroAtivo) {
     return (
@@ -57,7 +68,7 @@ export function Financeiro() {
         <div className="fin-total pago">
           <small>PAGO</small>
           <strong>{reais(v.totalPago)}</strong>
-          <small>{v.pagas.length} {v.pagas.length === 1 ? 'conta' : 'contas'}{v.pagasSemValor ? ` · ${v.pagasSemValor} sem valor` : ''}</small>
+          <small>{v.pagas.length} {v.pagas.length === 1 ? 'conta' : 'contas'}{v.partesPagas ? ` + ${v.partesPagas} ${v.partesPagas === 1 ? 'parte' : 'partes'}` : ''}{v.pagasSemValor ? ` · ${v.pagasSemValor} sem valor` : ''}</small>
         </div>
       </div>
       <button className="btn fin-resumo" onClick={() => setResumo(true)}>📊 Resumo do mês</button>
@@ -93,15 +104,15 @@ export function Financeiro() {
               <li key={c.id} className={`item ${c.ativa ? '' : 'feito'}`}>
                 <span className="hora-item">dia {c.dia_vencimento}</span>
                 <button className="item-corpo" onClick={() => setContaEditada(c)}>
-                  <span className="item-titulo">{c.nome}</span>
-                  <small>{[nomeTipo(c), c.valor_padrao != null ? reais(c.valor_padrao) : null, c.mes_fim ? `até ${nomeMesCurto(c.mes_fim)}` : null, c.ativa ? null : 'inativa'].filter(Boolean).join(' · ')}</small>
+                  <span className="item-titulo">{c.compartilhada ? '👥 ' : ''}{c.nome}</span>
+                  <small>{[c.user_id !== userId ? `de ${parceria?.outro_nome ?? 'parceria'}` : null, nomeTipo(c), c.valor_padrao != null ? reais(c.valor_padrao) : null, c.mes_fim ? `até ${nomeMesCurto(c.mes_fim)}` : null, c.ativa ? null : 'inativa'].filter(Boolean).join(' · ')}</small>
                 </button>
                 <button className="btn-pular" onClick={() => setHistorico(c)}>Histórico</button>
               </li>
             ))}
           </ul>
         )}
-        <button className="btn btn-link" onClick={() => setVerTipos(true)}>🏷 Tipos de conta ({contaTipos.length})</button>
+        <button className="btn btn-link" onClick={() => setVerTipos(true)}>🏷 Tipos de conta ({meusTipos.length})</button>
       </Caixa>
 
       {verTipos && <Tipos aoFechar={() => setVerTipos(false)} />}
@@ -115,67 +126,98 @@ export function Financeiro() {
 
 /** Lista de contas de um mês. Usada também no Início e no Calendário. */
 export function ListaContas({ meses, hoje, aoAbrir, mostrarMes }: { meses: ContaMes[]; hoje: string; aoAbrir: (m: ContaMes) => void; mostrarMes?: string }) {
-  const { contas, alternarPagamento } = useStore()
+  const { contas, contaPartes, alternarPagamento } = useStore()
   const porId = new Map(contas.map((c) => [c.id, c]))
   return (
     <ul className="lista">
       {meses.map((m) => {
         const c = porId.get(m.conta_id)
         if (!c) return null
-        return <LinhaConta key={m.id} mes={m} conta={c} hoje={hoje} aoAbrir={() => aoAbrir(m)} aoPagar={() => alternarPagamento(m.id)} mostrarMes={mostrarMes} />
+        const ps = partesDo(contaPartes, m.id)
+        // Mês dividido: o "pago" vem das partes, então o toque abre o mês.
+        return <LinhaConta key={m.id} mes={m} conta={c} partes={ps} hoje={hoje} aoAbrir={() => aoAbrir(m)}
+          aoPagar={() => (ps.length ? aoAbrir(m) : alternarPagamento(m.id))} mostrarMes={mostrarMes} />
       })}
     </ul>
   )
 }
 
-export function LinhaConta({ mes: m, conta: c, hoje, aoAbrir, aoPagar, mostrarMes }: { mes: ContaMes; conta: Conta; hoje: string; aoAbrir: () => void; aoPagar: () => void; mostrarMes?: string }) {
+export function LinhaConta({ mes: m, conta: c, partes = [], hoje, aoAbrir, aoPagar, mostrarMes }: { mes: ContaMes; conta: Conta; partes?: ContaParte[]; hoje: string; aoAbrir: () => void; aoPagar: () => void; mostrarMes?: string }) {
+  const { nome, casal } = usePessoas()
   const s = situacao(m, hoje)
   const venc = vencimento(m)
   const mudou = venc !== m.vencimento_original
   const atraso = diasAtraso(m, hoje)
-  const val = valorDe(m, c)
+  const val = valorDe(m, c, partes)
+  const partesTxt = partes.map((p) => `${nome(p.pessoa)} ${p.valor != null ? reais(p.valor) : '—'}${p.pago_em ? ' ✔' : ''}`).join(' + ')
+  const quemPagou = s === 'paga' && !partes.length && m.pago_por && casal && c.compartilhada ? ` por ${nome(m.pago_por)}` : ''
   const detalhes = [
+    partesTxt || null,
     mudou ? `${dataCurta(m.vencimento_original)}${m.vencimento_manual ? ' (mudada à mão)' : ` (${motivoAjuste(m.vencimento_original)})`} → ${dataCurta(venc)}` : null,
     mostrarMes !== undefined && m.competencia !== mostrarMes ? `de ${nomeMesCurto(m.competencia)}` : null,
     s === 'atrasada' ? `⚠ ${atraso} ${atraso === 1 ? 'dia' : 'dias'} de atraso` : null,
     s === 'hoje' ? '⏰ vence hoje' : null,
-    s === 'paga' ? `paga em ${dataCurta(m.pago_em!)}${atraso ? ` · ${atraso} ${atraso === 1 ? 'dia' : 'dias'} de atraso` : ''}` : null,
+    s === 'paga' ? `paga em ${dataCurta(m.pago_em!)}${quemPagou}${atraso ? ` · ${atraso} ${atraso === 1 ? 'dia' : 'dias'} de atraso` : ''}` : null,
   ].filter(Boolean).join(' · ')
   return (
     <li className={`item conta-linha ${s}`}>
       <span className="hora-item">{dataCurta(venc)}</span>
       <button className="item-corpo" onClick={aoAbrir}>
-        <span className="item-titulo">💰 {c.nome} <span className="conta-valor">{s === 'paga' && m.valor == null ? '— anotar' : val.valor == null ? '—' : `${val.estimado ? '≈ ' : ''}${reais(val.valor)}`}</span></span>
+        <span className="item-titulo">{c.compartilhada ? '👥' : '💰'} {c.nome} <span className="conta-valor">{s === 'paga' && val.valor == null ? '— anotar' : val.valor == null ? '—' : `${val.estimado ? '≈ ' : ''}${reais(val.valor)}`}</span></span>
         {detalhes && <small>{detalhes}</small>}
       </button>
-      <Check marcado={s === 'paga'} rotulo={s === 'paga' ? `Desmarcar pagamento de ${c.nome}` : `Marcar ${c.nome} como paga`} aoClicar={aoPagar} />
+      <Check marcado={s === 'paga' || (partes.length > 0 && partes.every((p) => p.pago_em))} rotulo={s === 'paga' ? `Desmarcar pagamento de ${c.nome}` : `Marcar ${c.nome} como paga`} aoClicar={aoPagar} />
     </li>
   )
 }
 
-/** Um mês de uma conta: valor, pagamento e data só deste mês. */
+type LinhaParte = { pessoa: string; valor: string; pago: boolean; pago_em: string }
+
+/**
+ * Um mês de uma conta: valor, pagamento e data só deste mês.
+ * Conta compartilhada: escolhe quem pagou, ou divide o mês (Lucas 1000 + Irene 1500).
+ */
 export function MesConta({ mes, aoFechar, aoHistorico, aoEditar }: { mes: ContaMes; aoFechar: () => void; aoHistorico?: (c: Conta) => void; aoEditar?: (c: Conta) => void }) {
-  const { contas, contaMeses, salvarMesConta } = useStore()
+  const { contas, contaMeses, contaPartes, salvarMesConta } = useStore()
+  const { userId, casal, nome, pessoas } = usePessoas()
   const m = contaMeses.find((x) => x.id === mes.id) ?? mes
   const c = contas.find((x) => x.id === m.conta_id)
+  const partesAntes = partesDo(contaPartes, m.id)
+  const hoje = isoDia()
   const [valor, setValor] = useState(m.valor != null ? String(m.valor).replace('.', ',') : '')
   const [pago, setPago] = useState(!!m.pago_em)
-  const [pagoEm, setPagoEm] = useState(m.pago_em ?? isoDia())
+  const [pagoEm, setPagoEm] = useState(m.pago_em ?? hoje)
+  const [pagoPor, setPagoPor] = useState(m.pago_por ?? userId)
   const [dataManual, setDataManual] = useState(m.vencimento_manual ?? '')
+  const [dividir, setDividir] = useState(partesAntes.length > 0)
+  const [linhas, setLinhas] = useState<LinhaParte[]>(() => pessoas.map((pessoa) => {
+    const p = partesAntes.find((x) => x.pessoa === pessoa)
+    return { pessoa, valor: p?.valor != null ? String(p.valor).replace('.', ',') : '', pago: !!p?.pago_em, pago_em: p?.pago_em ?? hoje }
+  }))
   const [ocupado, setOcupado] = useState(false)
   if (!c) return null
+  const compartilhada = !!casal && c.compartilhada
   const automatica = proximoDiaUtil(m.vencimento_original)
   const valorLido = lerValor(valor)
   const valorInvalido = valor.trim() !== '' && valorLido == null
+  const partesInvalidas = dividir && linhas.some((l) => l.valor.trim() !== '' && lerValor(l.valor) == null)
+  const usadas = linhas.filter((l) => l.valor.trim() !== '' || l.pago)
+  const somaPartes = usadas.reduce((t, l) => t + (lerValor(l.valor) ?? 0), 0)
+  const mudar = (i: number, x: Partial<LinhaParte>) => setLinhas((ls) => ls.map((l, k) => (k === i ? { ...l, ...x } : l)))
 
   async function salvar() {
     setOcupado(true)
     try {
-      await salvarMesConta(m.id, {
+      const campos = {
         valor: valorLido,
         pago_em: pago ? pagoEm : null,
+        ...(compartilhada && pago ? { pago_por: pagoPor } : {}),
         vencimento_manual: dataManual && dataManual !== automatica ? dataManual : null,
-      })
+      }
+      const partes = compartilhada
+        ? (dividir ? usadas.map((l) => ({ pessoa: l.pessoa, valor: lerValor(l.valor), pago_em: l.pago ? l.pago_em : null })) : [])
+        : undefined
+      await salvarMesConta(m.id, campos, partes)
       aoFechar()
     } finally { setOcupado(false) }
   }
@@ -183,15 +225,53 @@ export function MesConta({ mes, aoFechar, aoHistorico, aoEditar }: { mes: ContaM
   return (
     <Modal aberto aoFechar={aoFechar} titulo={`${c.nome.toUpperCase()} · ${nomeMesCurto(m.competencia).toUpperCase()}`}>
       <div className="form">
-        <label>Valor deste mês
+        {compartilhada && <small className="aviso-casal">👥 Conta compartilhada: {casal!.outro_nome} também vê e pode mudar este mês.</small>}
+        <label>Valor deste mês{dividir ? ' (vazio = soma das partes)' : ''}
           <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder={c.valor_padrao != null ? `padrão: ${reais(c.valor_padrao)}` : 'Ex.: 152,30'} autoFocus />
         </label>
         {valorInvalido && <small className="erro">Valor inválido.</small>}
-        <label className="check-linha">
-          <input type="checkbox" checked={pago} onChange={(e) => setPago(e.target.checked)} />
-          Paga
-        </label>
-        {pago && <label>Data do pagamento<input type="date" value={pagoEm} max={isoDia()} onChange={(e) => setPagoEm(e.target.value)} /></label>}
+
+        {compartilhada && (
+          <div className="segmentos">
+            <button type="button" className={!dividir ? 'on' : ''} onClick={() => setDividir(false)}>Uma pessoa paga</button>
+            <button type="button" className={dividir ? 'on' : ''} onClick={() => setDividir(true)}>➗ Dividir</button>
+          </div>
+        )}
+
+        {dividir && compartilhada ? (
+          <div className="partes">
+            {linhas.map((l, i) => (
+              <div key={l.pessoa} className="parte">
+                <strong>{nome(l.pessoa)}</strong>
+                <input inputMode="decimal" value={l.valor} onChange={(e) => mudar(i, { valor: e.target.value })} placeholder="valor" aria-label={`Parte de ${nome(l.pessoa)}`} />
+                <label className="check-linha"><input type="checkbox" checked={l.pago} onChange={(e) => mudar(i, { pago: e.target.checked })} />pagou</label>
+                {l.pago && <input type="date" value={l.pago_em} max={hoje} onChange={(e) => mudar(i, { pago_em: e.target.value })} aria-label={`Data em que ${nome(l.pessoa)} pagou`} />}
+              </div>
+            ))}
+            {partesInvalidas && <small className="erro">Algum valor das partes está inválido.</small>}
+            <small>
+              Soma: {reais(somaPartes)}{valorLido != null && Math.abs(valorLido - somaPartes) > 0.009 ? ` · ⚠ diferente do valor do mês (${reais(valorLido)})` : ''}.
+              Dá para preencher antes de pagar. O mês fica pago quando todas as partes estiverem pagas. Quem fica sem valor e sem "pagou" não entra.
+            </small>
+          </div>
+        ) : (
+          <>
+            <label className="check-linha">
+              <input type="checkbox" checked={pago} onChange={(e) => setPago(e.target.checked)} />
+              Paga
+            </label>
+            {pago && compartilhada && (
+              <div className="campo">
+                <span>Quem pagou</span>
+                <div className="pilulas">
+                  {pessoas.map((p) => <button key={p} type="button" className={`pilula ${pagoPor === p ? 'on' : ''}`} onClick={() => setPagoPor(p)}>{nome(p)}</button>)}
+                </div>
+              </div>
+            )}
+            {pago && <label>Data do pagamento<input type="date" value={pagoEm} max={hoje} onChange={(e) => setPagoEm(e.target.value)} /></label>}
+          </>
+        )}
+
         <label>Vencimento deste mês
           <input type="date" value={dataManual || automatica} onChange={(e) => setDataManual(e.target.value)} />
         </label>
@@ -201,7 +281,7 @@ export function MesConta({ mes, aoFechar, aoHistorico, aoEditar }: { mes: ContaM
           {dataManual && dataManual !== automatica ? <> · <button className="btn-inline" onClick={() => setDataManual('')}>voltar para a automática</button></> : ''}
           . A mudança vale só para este mês.
         </small>
-        <button className="btn btn-principal" disabled={ocupado || valorInvalido} onClick={salvar}>▶ SALVAR</button>
+        <button className="btn btn-principal" disabled={ocupado || valorInvalido || partesInvalidas} onClick={salvar}>▶ SALVAR</button>
         <div className="linha">
           {aoHistorico && <button className="btn" onClick={() => aoHistorico(c)}>📜 Histórico</button>}
           {aoEditar && <button className="btn" onClick={() => aoEditar(c)}>✎ Cadastro</button>}
@@ -215,9 +295,13 @@ const mesInput = (comp: string | null) => (comp ? comp.slice(0, 7) : '')
 const deMesInput = (v: string) => (v ? `${v}-01` : null)
 
 function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => void }) {
-  const { contaTipos, salvarConta, apagarConta, salvarTipoConta } = useStore()
+  const { contaTipos: todosTipos, salvarConta, apagarConta, salvarTipoConta } = useStore()
+  const { userId, casal } = usePessoas()
+  const doOutro = !!conta && conta.user_id !== userId
+  const contaTipos = todosTipos.filter((t) => t.user_id === userId)
+  const [compartilhada, setCompartilhada] = useState(conta?.compartilhada ?? false)
   const [nome, setNome] = useState(conta?.nome ?? '')
-  const [tipo, setTipo] = useState<string | null>(conta?.tipo_id ?? contaTipos[0]?.id ?? null)
+  const [tipo, setTipo] = useState<string | null>(conta ? conta.tipo_id : contaTipos[0]?.id ?? null)
   const [novoTipo, setNovoTipo] = useState<string | null>(null)
   const [dia, setDia] = useState(String(conta?.dia_vencimento ?? ''))
   const [valor, setValor] = useState(conta?.valor_padrao != null ? String(conta.valor_padrao).replace('.', ',') : '')
@@ -240,7 +324,7 @@ function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => v
       let tipoId = tipo
       if (novoTipo?.trim()) tipoId = await salvarTipoConta(novoTipo)
       await salvarConta({
-        id: conta?.id, nome, tipo_id: tipoId, dia_vencimento: diaN, valor_padrao: valorLido, ativa, notas,
+        id: conta?.id, nome, tipo_id: tipoId, dia_vencimento: diaN, ...(doOutro ? {} : { compartilhada }), valor_padrao: valorLido, ativa, notas,
         mes_inicio: deMesInput(inicio)!, mes_fim: temFim ? deMesInput(fim) : null,
       })
       aoFechar()
@@ -250,8 +334,17 @@ function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => v
   return (
     <Modal aberto aoFechar={aoFechar} titulo={conta ? 'EDITAR CONTA' : 'NOVA CONTA'}>
       <div className="form">
+        {doOutro && <small className="aviso-casal">👥 Conta de {casal?.outro_nome ?? 'parceria'}, compartilhada com você. Você pode ajustar; só quem criou pode apagar ou deixar de compartilhar.</small>}
+        {!doOutro && casal && (
+          <label className="check-linha">
+            <input type="checkbox" checked={compartilhada} onChange={(e) => setCompartilhada(e.target.checked)} />
+            👥 Compartilhar com {casal.outro_nome} (os dois veem, editam e marcam quem pagou)
+          </label>
+        )}
         <label>Nome<input autoFocus={!conta} maxLength={60} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Água" /></label>
-        <div className="campo">
+        {doOutro ? (
+          <small>Tipo: {todosTipos.find((t) => t.id === conta!.tipo_id)?.nome ?? 'sem tipo'} (é escolhido por quem criou)</small>
+        ) : <div className="campo">
           <span>Tipo</span>
           <div className="pilulas">
             {contaTipos.map((t) => (
@@ -260,7 +353,7 @@ function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => v
             <button type="button" className={`pilula ${novoTipo !== null ? 'on' : ''}`} onClick={() => setNovoTipo('')}>+ Novo tipo</button>
           </div>
           {novoTipo !== null && <input maxLength={30} value={novoTipo} onChange={(e) => setNovoTipo(e.target.value)} placeholder="Ex.: Seguro" />}
-        </div>
+        </div>}
         <label>Dia do vencimento
           <input inputMode="numeric" value={dia} onChange={(e) => setDia(e.target.value.replace(/\D/g, '').slice(0, 2))} placeholder="1 a 31" />
         </label>
@@ -280,7 +373,7 @@ function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => v
         </label>
         <label>Notas (opcional)<textarea rows={2} maxLength={500} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
         <button className="btn btn-principal" disabled={!ok || ocupado} onClick={salvar}>▶ SALVAR</button>
-        {conta && (
+        {conta && !doOutro && (
           <button className="btn btn-perigo" onClick={async () => {
             if (confirm(`Apagar "${conta.nome}" e TODO o histórico dela? Para só parar de aparecer, desmarque "Ativa".`)) { await apagarConta(conta.id); aoFechar() }
           }}>Apagar conta</button>
@@ -292,7 +385,8 @@ function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => v
 
 /** Renomear e apagar tipos. Apagar não apaga contas: elas ficam sem tipo. */
 function Tipos({ aoFechar }: { aoFechar: () => void }) {
-  const { contaTipos, contas, renomearTipoConta, apagarTipoConta, salvarTipoConta } = useStore()
+  const { contaTipos: todos, contas, userId, renomearTipoConta, apagarTipoConta, salvarTipoConta } = useStore()
+  const contaTipos = todos.filter((t) => t.user_id === userId)
   const [editando, setEditando] = useState<string | null>(null)
   const [nome, setNome] = useState('')
   const [novo, setNovo] = useState('')
@@ -336,11 +430,13 @@ function Tipos({ aoFechar }: { aoFechar: () => void }) {
 }
 
 function Historico({ conta, aoFechar, aoAbrir }: { conta: Conta; aoFechar: () => void; aoAbrir: (m: ContaMes) => void }) {
-  const { contaMeses } = useStore()
+  const { contaMeses, contaPartes } = useStore()
+  const { nome } = usePessoas()
   const hoje = isoDia()
   const meses = contaMeses.filter((m) => m.conta_id === conta.id).sort((a, b) => b.competencia.localeCompare(a.competencia))
-  const pagos = meses.filter((m) => m.pago_em && m.valor != null)
-  const media = pagos.length ? pagos.reduce((s, m) => s + Number(m.valor), 0) / pagos.length : null
+  const valorMes = (m: ContaMes) => { const v = valorDe(m, undefined, contaPartes); return v.valor }
+  const pagos = meses.filter((m) => m.pago_em && valorMes(m) != null)
+  const media = pagos.length ? pagos.reduce((s, m) => s + valorMes(m)!, 0) / pagos.length : null
   return (
     <Modal aberto aoFechar={aoFechar} titulo={`HISTÓRICO · ${conta.nome.toUpperCase()}`}>
       {media != null && <p className="sub-claro">Média paga: {reais(Math.round(media * 100) / 100)} ({pagos.length} {pagos.length === 1 ? 'mês' : 'meses'})</p>}
@@ -353,9 +449,9 @@ function Historico({ conta, aoFechar, aoAbrir }: { conta: Conta; aoFechar: () =>
               <li key={m.id} className={`item conta-linha ${s}`}>
                 <span className="hora-item">{nomeMesCurto(m.competencia)}</span>
                 <button className="item-corpo" onClick={() => aoAbrir(m)}>
-                  <span className="item-titulo">{m.valor != null ? reais(Number(m.valor)) : '—'}</span>
+                  <span className="item-titulo">{valorMes(m) != null ? reais(valorMes(m)!) : '—'}</span>
                   <small>
-                    {s === 'paga' ? `✅ paga em ${dataCurta(m.pago_em!)}${at ? ` (${at}d de atraso)` : ''}`
+                    {s === 'paga' ? `✅ paga em ${dataCurta(m.pago_em!)}${at ? ` (${at}d de atraso)` : ''}${m.pago_por && conta.compartilhada ? ` · ${nome(m.pago_por)}` : ''}${partesDo(contaPartes, m.id).length ? ' · ' + partesDo(contaPartes, m.id).map((p) => `${nome(p.pessoa)} ${p.valor != null ? reais(p.valor) : '—'}`).join(' + ') : ''}`
                       : s === 'atrasada' ? `🔴 atrasada ${at}d` : s === 'hoje' ? '⏰ vence hoje' : `🟡 vence ${dataCurta(vencimento(m))}`}
                   </small>
                 </button>
@@ -369,45 +465,47 @@ function Historico({ conta, aoFechar, aoAbrir }: { conta: Conta; aoFechar: () =>
 }
 
 function Resumo({ comp, aoFechar }: { comp: string; aoFechar: () => void }) {
-  const { contas, contaMeses, userId, heroi, parceria } = useStore()
-  const r = resumoDoMes(contaMeses, comp)
+  const { contas, contaMeses, contaPartes, contaTipos } = useStore()
+  const { nome } = usePessoas()
+  const r = resumoDoMes(contaMeses, comp, contas, contaPartes)
   const porId = new Map(contas.map((c) => [c.id, c]))
-  const nomePessoa = (p: string | null) =>
-    p === userId ? (heroi?.nome ?? 'Você') : p && p === parceria?.outro_id ? parceria.outro_nome : 'Outra pessoa'
+  const nomeTipo = (t: string | null) => contaTipos.find((x) => x.id === t)?.nome ?? 'Sem tipo'
   return (
     <Modal aberto aoFechar={aoFechar} titulo={`RESUMO · ${nomeMes(comp).toUpperCase()}`}>
-      {r.pagas.length === 0 ? <Vazio>Nenhuma conta paga neste mês.</Vazio> : (
+      {r.pagamentos.length === 0 ? <Vazio>Nenhum pagamento neste mês.</Vazio> : (
         <>
           <div className="fin-totais">
             <div className="fin-total pago">
               <small>TOTAL PAGO</small>
               <strong>{reais(r.total)}</strong>
-              <small>{r.pagas.length} {r.pagas.length === 1 ? 'conta' : 'contas'}{r.pagasComAtraso ? ` · ${r.pagasComAtraso} com atraso` : ''}</small>
+              <small>{r.pagamentos.length} {r.pagamentos.length === 1 ? 'pagamento' : 'pagamentos'}{r.pagasComAtraso ? ` · ${r.pagasComAtraso} com atraso` : ''}</small>
             </div>
           </div>
           <h3 className="fin-sub">Quem pagou</h3>
           <ul className="lista">
             {r.porPessoa.map((p) => (
-              <li key={String(p.pessoa)} className="item">
-                <span className="item-titulo">{nomePessoa(p.pessoa)}</span>
-                <span className="conta-valor">{reais(p.total)} <small>({p.qtd})</small></span>
+              <li key={String(p.pessoa)} className="item resumo-pessoa">
+                <span className="item-corpo">
+                  <span className="item-titulo">{nome(p.pessoa)} <span className="conta-valor">{reais(p.total)}</span></span>
+                  <small>{p.porTipo.map((t) => `${nomeTipo(t.tipo)} ${reais(t.total)}`).join(' · ')}</small>
+                </span>
               </li>
             ))}
           </ul>
-          <h3 className="fin-sub">Contas pagas</h3>
+          <h3 className="fin-sub">Pagamentos</h3>
           <ul className="lista">
-            {r.pagas.map((m) => {
-              const c = porId.get(m.conta_id)
-              return (
-                <li key={m.id} className="item">
-                  <span className="hora-item">{dataCurta(m.pago_em!)}</span>
-                  <span className="item-titulo">{c?.nome}</span>
-                  <span className="conta-valor">{m.valor == null ? '— anotar' : reais(Number(m.valor))}</span>
-                </li>
-              )
-            })}
+            {r.pagamentos.map((p, i) => (
+              <li key={p.mes.id + i} className="item">
+                <span className="hora-item">{dataCurta(p.pago_em)}</span>
+                <span className="item-corpo">
+                  <span className="item-titulo">{porId.get(p.mes.conta_id)?.nome}</span>
+                  <small>{nome(p.pessoa)}</small>
+                </span>
+                <span className="conta-valor">{p.valor == null ? '— anotar' : reais(p.valor)}</span>
+              </li>
+            ))}
           </ul>
-          {r.semValor > 0 && <small className="sub-claro">{r.semValor} {r.semValor === 1 ? 'conta paga está' : 'contas pagas estão'} sem valor anotado (fora do total).</small>}
+          {r.semValor > 0 && <small className="sub-claro">{r.semValor} {r.semValor === 1 ? 'pagamento está' : 'pagamentos estão'} sem valor anotado (fora do total).</small>}
         </>
       )}
     </Modal>
