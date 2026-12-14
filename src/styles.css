@@ -699,3 +699,26 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .resumo-dados dt { font-weight: 700; white-space: nowrap; }
 .resumo-dados dd { margin: 0; }
 .resumo-notas { margin: 0; white-space: pre-wrap; }
+
+/* Passo a passo (v14) */
+.item.com-passos { flex-wrap: wrap; }
+.seta-passos { flex: none; width: 30px; height: 30px; border: 0; background: none; font-size: 18px; font-weight: 900; color: var(--tinta-texto); transition: transform .15s; margin-right: -6px; }
+.seta-passos.aberta { transform: rotate(90deg); }
+.lista-passos { flex-basis: 100%; list-style: none; margin: 0; padding: 4px 0 0 34px; display: flex; flex-direction: column; gap: 6px; }
+.lista-passos li { display: flex; align-items: center; gap: 8px; }
+.lista-passos .passo-titulo { flex: 1; font-weight: 600; font-size: 14.5px; overflow-wrap: anywhere; }
+.lista-passos li.feito .passo-titulo { text-decoration: line-through; color: var(--texto-feito); }
+.lista-passos .check { width: 30px; height: 30px; }
+.passo-peso { color: var(--texto-suave2); font-weight: 700; font-size: 12px; }
+.resumo-passos { display: flex; flex-direction: column; gap: 4px; }
+.resumo-passos .lista-passos { padding-left: 0; }
+.passos-form .linha-check { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.passos-editar { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.passos-editar li { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
+.passos-editar .passo-num { font-weight: 900; width: 20px; text-align: center; }
+.passos-editar select { grid-column: 2; }
+.passos-editar .passo-acoes { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 2px; }
+.passos-editar .passo-acoes button { border: 0; background: none; font-size: 13px; padding: 2px 6px; color: var(--tinta-texto); }
+.passos-editar .passo-acoes button:disabled { opacity: .3; }
+.resumo-tarefa .pilulas { align-items: center; }
+.resumo-prio { font-weight: 700; font-size: 13px; color: var(--texto-suave2); }

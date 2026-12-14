@@ -85,12 +85,31 @@ export interface Tarefa {
   anterior: string | null
   /** v11: ordem manual dentro do mesmo dia (null = depois das ordenadas) */
   ordem?: number | null
+  /** v14: passo a passo (vem de tarefa_passos, montado pelo app; vazio = tarefa simples) */
+  passos?: TarefaPasso[]
   concluida_em: string | null
   xp: number
   hp: number
   mp: number
   created_at: string
 }
+
+/** v14: um passo da tarefa. O XP da tarefa é a soma dos pesos dos passos. */
+export interface TarefaPasso {
+  id: string
+  tarefa_id: string
+  ordem: number
+  titulo: string
+  peso: Peso
+  /** Alarme relativo: minutos depois de concluir o passo anterior (etapa 3). */
+  intervalo_min: number | null
+  /** Cronômetro regressivo opcional (etapa 4). Só lembrete. */
+  cronometro: boolean
+  feito_em: string | null
+}
+
+/** Passo como sai do formulário (sem id = novo). */
+export type PassoRascunho = Pick<TarefaPasso, 'titulo' | 'peso' | 'intervalo_min' | 'cronometro'> & { id?: string }
 
 export type Sentimento = 'feliz' | 'calmo' | 'focado' | 'neutro' | 'cansado' | 'ansioso' | 'triste' | 'irritado'
 export type OrigemHumor = 'diario' | 'tarefa' | 'habito' | 'compromisso'

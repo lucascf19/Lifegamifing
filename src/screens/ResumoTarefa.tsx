@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Prazo, Tarefa } from '../lib/types'
 import { motorLigado } from '../lib/motorApp'
-import { PESO_NOME, XP_POR_PESO } from '../lib/motor'
+import { PESO_NOME, XP_POR_PESO, ganhoDosPassos } from '../lib/motor'
 import { deIsoDia, dataBonita, isoDia } from '../lib/dates'
 import { textoDuracao, textoRepete } from '../lib/repete'
 import { Modal } from '../components/ui'
-import { TarefaForm } from './Tarefas'
+import { ListaPassos, TarefaForm } from './Tarefas'
 
 const NOME_PRAZO: Record<Prazo, string> = { curto: 'Curto', medio: 'Médio', longo: 'Longo' }
 const XP_PRAZO: Record<Prazo, number> = { curto: 10, medio: 25, longo: 50 }
@@ -29,7 +29,8 @@ function ResumoTarefa({ tarefa, aoEditar, aoFechar }: { tarefa: Tarefa; aoEditar
   const hoje = isoDia()
   const atrasada = !t.concluida_em && !!t.data_limite && t.data_limite < hoje
   // Valor base (sem bônus de Jornada nem perdas por atraso, que o motor calcula à parte).
-  const xp = v5 ? XP_POR_PESO[t.peso ?? 2] : XP_PRAZO[t.prazo] + (t.prioridade === 1 ? 5 : 0)
+  const passos = t.passos ?? []
+  const xp = passos.length ? ganhoDosPassos(passos).xp : v5 ? XP_POR_PESO[t.peso ?? 2] : XP_PRAZO[t.prazo] + (t.prioridade === 1 ? 5 : 0)
   const quando = t.data_limite
     ? `${t.data_limite === hoje ? 'Hoje' : dataBonita(deIsoDia(t.data_limite))}${t.hora ? ` às ${t.hora.slice(0, 5)}` : ''}`
     : 'Sem data'
@@ -44,18 +45,24 @@ function ResumoTarefa({ tarefa, aoEditar, aoFechar }: { tarefa: Tarefa; aoEditar
         <div className="pilulas">
           {etq && <span className="badge-etq" style={{ borderColor: etq.cor, color: etq.cor }}>{etq.nome}</span>}
           <span className={`badge-prazo ${t.prazo}`}>{NOME_PRAZO[t.prazo]}</span>
-          <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)} {PRIO[t.prioridade]}</span>
+          <span className="resumo-prio">{'!'.repeat(4 - t.prioridade)} Prioridade {PRIO[t.prioridade].toLowerCase()}</span>
         </div>
         <dl className="resumo-dados">
           <dt>📅 Quando</dt><dd className={atrasada ? 'alerta-estoque' : ''}>{atrasada ? '⚠ ' : ''}{quando}</dd>
           {t.duracao_min ? <><dt>⏱ Duração</dt><dd>{textoDuracao(t.duracao_min)}</dd></> : null}
           {t.repete && <><dt>🔁 Repete</dt><dd>{textoRepete(t.repete, t.repete_dias)}</dd></>}
-          <dt>★ Vale</dt><dd>+{xp} XP{v5 ? ` · ${PESO_NOME[t.peso ?? 2]}` : ''} · {ALVO[t.energia]}</dd>
+          <dt>★ Vale</dt><dd>+{xp} XP{passos.length ? ` (soma de ${passos.length} passos)` : v5 ? ` · ${PESO_NOME[t.peso ?? 2]}` : ''} · {ALVO[t.energia]}</dd>
           {t.concluida_em && <><dt>✔ Feita</dt><dd>{dataBonita(new Date(t.feito_em ?? t.concluida_em))}</dd></>}
         </dl>
+        {passos.length > 0 && (
+          <div className="resumo-passos">
+            <strong>📋 Passo a passo · {passos.filter((x) => x.feito_em).length}/{passos.length}</strong>
+            <ListaPassos t={t} />
+          </div>
+        )}
         {t.notas && <p className="resumo-notas">📝 {t.notas}</p>}
         <button className="btn btn-principal" onClick={async () => { await store.alternarTarefa(t.id); aoFechar() }}>
-          {t.concluida_em ? '↺ REABRIR' : '✔ CONCLUIR'}
+          {t.concluida_em ? '↺ REABRIR' : passos.length ? '✔ CONCLUIR TUDO' : '✔ CONCLUIR'}
         </button>
       </div>
     </Modal>
