@@ -137,6 +137,9 @@ interface Store extends Dados {
   // v12: Financeiro
   /** Cria um tipo (ou devolve o existente com o mesmo nome) e devolve o id. */
   salvarTipoConta: (nome: string) => Promise<string>
+  renomearTipoConta: (id: string, nome: string) => Promise<void>
+  /** As contas desse tipo ficam sem tipo (não são apagadas). */
+  apagarTipoConta: (id: string) => Promise<void>
   salvarConta: (c: Partial<Conta> & { nome: string; dia_vencimento: number }) => Promise<void>
   apagarConta: (id: string) => Promise<void>
   /** Um toque: paga hoje ↔ não paga. O valor pode ficar para depois. */
@@ -704,8 +707,17 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       if (ja) return ja.id
       const r = await supabase.from('conta_tipos').insert({ nome: n, ordem: d.contaTipos.length }).select('id').single()
       if (r.error) { avisar('⚠ ' + r.error.message); throw new Error(r.error.message) }
+      await recarregar()
       return (r.data as { id: string }).id
     },
+    renomearTipoConta: (id, nome) =>
+      acao(async () => {
+        const n = nome.trim()
+        if (d.contaTipos.some((t) => t.id !== id && t.nome.toLowerCase() === n.toLowerCase())) throw new Error(`Já existe o tipo "${n}".`)
+        falhou((await supabase.from('conta_tipos').update({ nome: n }).eq('id', id)).error)
+      }, 'Tipo renomeado!'),
+    apagarTipoConta: (id) =>
+      acao(async () => falhou((await supabase.from('conta_tipos').delete().eq('id', id)).error), 'Tipo apagado. As contas dele ficaram sem tipo.'),
     salvarConta: (c) =>
       acao(async () => {
         const campos = {

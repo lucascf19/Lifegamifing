@@ -683,3 +683,4 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .contas-topo { border-bottom: 3px solid var(--linha); margin-bottom: 6px; padding-bottom: 4px; }
 .contas-topo .btn-link { padding-top: 2px; }
 .form .erro { color: var(--perigo); font-weight: 800; }
+.input-tipo { flex: 1; min-width: 0; border: 2px solid var(--linha); border-radius: calc(6px * var(--raio)); padding: 6px 8px; font-weight: 700; }

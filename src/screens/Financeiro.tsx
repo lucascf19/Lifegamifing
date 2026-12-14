@@ -20,6 +20,7 @@ export function Financeiro() {
   const [historico, setHistorico] = useState<Conta | null>(null)
   const [resumo, setResumo] = useState(false)
   const [verCadastro, setVerCadastro] = useState(false)
+  const [verTipos, setVerTipos] = useState(false)
 
   const v = useMemo(() => visaoDoMes(contaMeses, contas, comp, hoje), [contaMeses, contas, comp, hoje])
 
@@ -100,8 +101,10 @@ export function Financeiro() {
             ))}
           </ul>
         )}
+        <button className="btn btn-link" onClick={() => setVerTipos(true)}>🏷 Tipos de conta ({contaTipos.length})</button>
       </Caixa>
 
+      {verTipos && <Tipos aoFechar={() => setVerTipos(false)} />}
       {mesAberto && <MesConta mes={mesAberto} aoFechar={() => setMesAberto(null)} aoHistorico={(c) => { setMesAberto(null); setHistorico(c) }} aoEditar={(c) => { setMesAberto(null); setContaEditada(c) }} />}
       {contaEditada && <ContaForm conta={contaEditada === 'nova' ? null : contaEditada} aoFechar={() => setContaEditada(null)} />}
       {historico && <Historico conta={historico} aoFechar={() => setHistorico(null)} aoAbrir={(m) => { setHistorico(null); setMesAberto(m) }} />}
@@ -142,7 +145,7 @@ export function LinhaConta({ mes: m, conta: c, hoje, aoAbrir, aoPagar, mostrarMe
     <li className={`item conta-linha ${s}`}>
       <span className="hora-item">{dataCurta(venc)}</span>
       <button className="item-corpo" onClick={aoAbrir}>
-        <span className="item-titulo">💰 {c.nome} <span className="conta-valor">{val.valor == null ? '—' : `${val.estimado ? '≈ ' : ''}${reais(val.valor)}`}</span></span>
+        <span className="item-titulo">💰 {c.nome} <span className="conta-valor">{s === 'paga' && m.valor == null ? '— anotar' : val.valor == null ? '—' : `${val.estimado ? '≈ ' : ''}${reais(val.valor)}`}</span></span>
         {detalhes && <small>{detalhes}</small>}
       </button>
       <Check marcado={s === 'paga'} rotulo={s === 'paga' ? `Desmarcar pagamento de ${c.nome}` : `Marcar ${c.nome} como paga`} aoClicar={aoPagar} />
@@ -282,6 +285,51 @@ function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => v
             if (confirm(`Apagar "${conta.nome}" e TODO o histórico dela? Para só parar de aparecer, desmarque "Ativa".`)) { await apagarConta(conta.id); aoFechar() }
           }}>Apagar conta</button>
         )}
+      </div>
+    </Modal>
+  )
+}
+
+/** Renomear e apagar tipos. Apagar não apaga contas: elas ficam sem tipo. */
+function Tipos({ aoFechar }: { aoFechar: () => void }) {
+  const { contaTipos, contas, renomearTipoConta, apagarTipoConta, salvarTipoConta } = useStore()
+  const [editando, setEditando] = useState<string | null>(null)
+  const [nome, setNome] = useState('')
+  const [novo, setNovo] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const rodar = async (fn: () => Promise<unknown>) => { setOcupado(true); try { await fn() } catch { /* aviso já mostrado */ } finally { setOcupado(false) } }
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="TIPOS DE CONTA">
+      <ul className="lista">
+        {contaTipos.map((t) => {
+          const qtd = contas.filter((c) => c.tipo_id === t.id).length
+          return (
+            <li key={t.id} className="item">
+              {editando === t.id ? (
+                <>
+                  <input className="input-tipo" autoFocus maxLength={30} value={nome} onChange={(e) => setNome(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && nome.trim() && rodar(async () => { await renomearTipoConta(t.id, nome); setEditando(null) })} />
+                  <button className="btn-pular" disabled={!nome.trim() || ocupado} onClick={() => rodar(async () => { await renomearTipoConta(t.id, nome); setEditando(null) })}>Salvar</button>
+                  <button className="btn-pular" onClick={() => setEditando(null)}>✕</button>
+                </>
+              ) : (
+                <>
+                  <span className="item-titulo">{t.nome} <small>· {qtd} {qtd === 1 ? 'conta' : 'contas'}</small></span>
+                  <button className="btn-pular" onClick={() => { setEditando(t.id); setNome(t.nome) }}>Renomear</button>
+                  <button className="btn-pular" disabled={ocupado} onClick={() => {
+                    if (confirm(qtd ? `Apagar o tipo "${t.nome}"? ${qtd} ${qtd === 1 ? 'conta fica' : 'contas ficam'} sem tipo (nada é apagado).` : `Apagar o tipo "${t.nome}"?`)) rodar(() => apagarTipoConta(t.id))
+                  }}>Apagar</button>
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <div className="form">
+        <label>Novo tipo
+          <input maxLength={30} value={novo} onChange={(e) => setNovo(e.target.value)} placeholder="Ex.: Seguro" />
+        </label>
+        <button className="btn btn-principal" disabled={!novo.trim() || ocupado} onClick={() => rodar(async () => { await salvarTipoConta(novo); setNovo(''); })}>+ ADICIONAR</button>
       </div>
     </Modal>
   )
