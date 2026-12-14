@@ -302,3 +302,42 @@ export interface Ponto {
   hp: number
   mp: number
 }
+
+// ===== v12: Financeiro (contas fixas mensais) =====
+export interface ContaTipo {
+  id: string
+  nome: string
+  ordem: number
+}
+
+export interface Conta {
+  id: string
+  user_id: string
+  tipo_id: string | null
+  nome: string
+  /** 1–31; em mês curto vale o último dia */
+  dia_vencimento: number
+  valor_padrao: number | null
+  ativa: boolean
+  /** primeiro mês (YYYY-MM-01) */
+  mes_inicio: string
+  /** último mês (YYYY-MM-01) ou null = continua */
+  mes_fim: string | null
+  notas: string | null
+  created_at: string
+}
+
+export interface ContaMes {
+  id: string
+  user_id: string
+  conta_id: string
+  /** mês de referência (YYYY-MM-01) */
+  competencia: string
+  /** dia cadastrado naquele mês, sem ajuste de dia útil */
+  vencimento_original: string
+  /** data corrigida à mão só neste mês */
+  vencimento_manual: string | null
+  valor: number | null
+  pago_em: string | null
+  pago_por: string | null
+}

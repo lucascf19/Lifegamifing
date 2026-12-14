@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, MetaRecompensa, IdeiaRecompensa, PeriodoRecompensa, Recompensa, Registro, Remedio, Sentimento, Tarefa } from './types'
+import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, MetaRecompensa, IdeiaRecompensa, PeriodoRecompensa, Recompensa, Registro, Remedio, Sentimento, Tarefa, Conta, ContaMes, ContaTipo } from './types'
+import { competenciaDe, mesesFaltando, vencimentoOriginal } from './financeiro'
 import { inicioSemana, isoDia, somaDias } from './dates'
 import { limparNotifDose, limparNotifTarefa, ouvirAcoesItens, ouvirAcoesRemedio, reagendarLembretes } from './notify'
 import { calcularAdiamento, textoData } from './adiar'
@@ -48,6 +49,11 @@ interface Dados {
   compromissosParceiro: Compromisso[]
   /** v8: meus lembretes + os do parceiro (agenda do casal) */
   lembretes: Lembrete[]
+  /** v12: Financeiro. `financeiroAtivo` = a migração v12 já está no banco. */
+  financeiroAtivo: boolean
+  contaTipos: ContaTipo[]
+  contas: Conta[]
+  contaMeses: ContaMes[]
 }
 
 export interface PedidoHumor { origem: OrigemHumor; referencia: string | null }
@@ -128,11 +134,61 @@ interface Store extends Dados {
   alternarEscudo: () => Promise<void>
   criarLinkAgenda: (esconder: boolean) => Promise<void>
   apagarLinkAgenda: () => Promise<void>
+  // v12: Financeiro
+  /** Cria um tipo (ou devolve o existente com o mesmo nome) e devolve o id. */
+  salvarTipoConta: (nome: string) => Promise<string>
+  renomearTipoConta: (id: string, nome: string) => Promise<void>
+  /** As contas desse tipo ficam sem tipo (não são apagadas). */
+  apagarTipoConta: (id: string) => Promise<void>
+  salvarConta: (c: Partial<Conta> & { nome: string; dia_vencimento: number }) => Promise<void>
+  apagarConta: (id: string) => Promise<void>
+  /** Um toque: paga hoje ↔ não paga. O valor pode ficar para depois. */
+  alternarPagamento: (mesId: string) => Promise<void>
+  salvarMesConta: (mesId: string, campos: Partial<Pick<ContaMes, 'valor' | 'pago_em' | 'vencimento_manual'>>) => Promise<void>
 }
 
 export interface FeitoAtrasado { tipo: 'tarefa' | 'missao' | 'compromisso'; id: string; dia: string; titulo: string; sugestao: Date }
 
 const Ctx = createContext<Store | null>(null)
+
+const TIPOS_PADRAO = ['Casa', 'Cartão', 'Outros']
+
+/**
+ * v12: carrega o Financeiro e cria os meses que faltam (do mês inicial até o mês que vem).
+ * A conta do que falta é feita aqui no aparelho, com o que já veio do banco: na maioria das
+ * aberturas não falta nada e não há escrita nenhuma. Sem a migração v12, devolve vazio.
+ */
+async function carregarFinanceiro(hoje: string): Promise<Pick<Dados, 'financeiroAtivo' | 'contaTipos' | 'contas' | 'contaMeses'>> {
+  const vazio = { financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [] }
+  const [t, c, m] = await Promise.all([
+    supabase.from('conta_tipos').select('id,nome,ordem').order('ordem').order('nome'),
+    supabase.from('contas').select('*').order('dia_vencimento').order('nome'),
+    supabase.from('conta_meses').select('id,user_id,conta_id,competencia,vencimento_original,vencimento_manual,valor,pago_em,pago_por').order('competencia'),
+  ])
+  if (t.error || c.error || m.error) return vazio
+  let tipos = (t.data ?? []) as ContaTipo[]
+  const contas = (c.data ?? []) as Conta[]
+  let meses = (m.data ?? []) as ContaMes[]
+  if (!tipos.length) {
+    // (o índice único é por nome sem maiúsculas; se outro aparelho criou ao mesmo tempo, só falha e segue)
+    const r = await supabase.from('conta_tipos').insert(TIPOS_PADRAO.map((nome, ordem) => ({ nome, ordem }))).select('id,nome,ordem')
+    if (!r.error) tipos = (r.data ?? []) as ContaTipo[]
+  }
+  const novos = mesesFaltando(contas, meses, hoje)
+  if (novos.length) {
+    // ignoreDuplicates: se outro aparelho criou o mesmo mês ao mesmo tempo, não dá erro.
+    const r = await supabase.from('conta_meses').upsert(novos, { onConflict: 'conta_id,competencia', ignoreDuplicates: true })
+      .select('id,user_id,conta_id,competencia,vencimento_original,vencimento_manual,valor,pago_em,pago_por')
+    if (!r.error) meses = [...meses, ...((r.data ?? []) as ContaMes[])]
+  }
+  // números chegam como string do Postgres (numeric)
+  const num = (v: unknown) => (v == null ? null : Number(v))
+  return {
+    financeiroAtivo: true, contaTipos: tipos,
+    contas: contas.map((x) => ({ ...x, valor_padrao: num(x.valor_padrao) })),
+    contaMeses: meses.map((x) => ({ ...x, valor: num(x.valor) })),
+  }
+}
 
 export function useStore(): Store {
   const s = useContext(Ctx)
@@ -150,6 +206,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, metas: [], ideias: [],
     registros: [], tarefas: [], humores: [], medidas: [], escudos: [], agendaLink: null,
     etiquetas: [], parceria: null, compromissosParceiro: [], lembretes: [],
+    financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [],
   })
   const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
   const [doseAberta, setDoseAberta] = useState<{ remedioId: string; dia: string; horario: string } | null>(null)
@@ -187,6 +244,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const mesPassado = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1)
       const metasP = supabase.from('metas_recompensa').select('*').gte('inicio', isoDia(somaDias(mesPassado, -7))).order('inicio')
       const ideiasP = supabase.from('recompensa_ideias').select('id,titulo,created_at').order('created_at', { ascending: false })
+      const finP = carregarFinanceiro(isoDia(hoje))
       const regrasP = supabase.from('missao_regras').select('missao_id,vale_desde,energia,peso,horario,tolerancia_min')
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
         supabase.from('heroi').select('*').maybeSingle(),
@@ -211,7 +269,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       ])
       const rgr = await regrasP
       const regras = (rgr.error ? [] : rgr.data ?? []) as MissaoRegra[]
-      const [etq, par, lem, mtR, idR] = await Promise.all([etqP, parP, lemP, metasP, ideiasP])
+      const [etq, par, lem, mtR, idR, fin] = await Promise.all([etqP, parP, lemP, metasP, ideiasP, finP])
       const antiga = r.data as Recompensa | null
       const metas = (mtR.error
         ? (antiga ? [{ id: antiga.id, user_id: antiga.user_id, periodo: 'semana', inicio: antiga.semana, nivel: 1, titulo: antiga.titulo, meta_xp: antiga.meta_xp, resgatada_em: antiga.resgatada_em }] : [])
@@ -244,6 +302,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         medidas: (md.data ?? []) as Medida[],
         escudos: (es.data ?? []).map((e: { dia: string }) => e.dia),
         agendaLink: lk.data as AgendaLink | null,
+        ...fin,
       }
       setD(novo)
       reagendarLembretes(novo).catch((e) => console.warn('lembretes', e))
@@ -642,6 +701,62 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
           { onConflict: 'user_id,periodo,inicio,nivel', ignoreDuplicates: true },
         )).error)
       }, '🔁 Recompensas renovadas!'),
+    salvarTipoConta: async (nome) => {
+      const n = nome.trim()
+      const ja = d.contaTipos.find((t) => t.nome.toLowerCase() === n.toLowerCase())
+      if (ja) return ja.id
+      const r = await supabase.from('conta_tipos').insert({ nome: n, ordem: d.contaTipos.length }).select('id').single()
+      if (r.error) { avisar('⚠ ' + r.error.message); throw new Error(r.error.message) }
+      await recarregar()
+      return (r.data as { id: string }).id
+    },
+    renomearTipoConta: (id, nome) =>
+      acao(async () => {
+        const n = nome.trim()
+        if (d.contaTipos.some((t) => t.id !== id && t.nome.toLowerCase() === n.toLowerCase())) throw new Error(`Já existe o tipo "${n}".`)
+        falhou((await supabase.from('conta_tipos').update({ nome: n }).eq('id', id)).error)
+      }, 'Tipo renomeado!'),
+    apagarTipoConta: (id) =>
+      acao(async () => falhou((await supabase.from('conta_tipos').delete().eq('id', id)).error), 'Tipo apagado. As contas dele ficaram sem tipo.'),
+    salvarConta: (c) =>
+      acao(async () => {
+        const campos = {
+          nome: c.nome.trim(), dia_vencimento: c.dia_vencimento, tipo_id: c.tipo_id ?? null,
+          valor_padrao: c.valor_padrao ?? null, ativa: c.ativa ?? true, notas: c.notas?.trim() || null,
+          ...(c.mes_inicio ? { mes_inicio: c.mes_inicio } : {}), mes_fim: c.mes_fim ?? null,
+        }
+        if (!c.id) { falhou((await supabase.from('contas').insert(campos)).error); return }
+        falhou((await supabase.from('contas').update(campos).eq('id', c.id)).error)
+        // Mudou o cadastro: ajusta só os meses ainda não pagos.
+        const atual = competenciaDe(isoDia())
+        const abertos = d.contaMeses.filter((m) => m.conta_id === c.id && !m.pago_em)
+        const fora = abertos.filter((m) => (campos.mes_fim && m.competencia > campos.mes_fim) || (c.mes_inicio && m.competencia < c.mes_inicio))
+        if (fora.length) falhou((await supabase.from('conta_meses').delete().in('id', fora.map((m) => m.id))).error)
+        for (const m of abertos) {
+          if (fora.includes(m) || m.competencia < atual || m.vencimento_manual) continue
+          const v = vencimentoOriginal(m.competencia, campos.dia_vencimento)
+          if (v !== m.vencimento_original) falhou((await supabase.from('conta_meses').update({ vencimento_original: v }).eq('id', m.id)).error)
+        }
+      }, c.id ? 'Conta atualizada!' : '💰 Conta cadastrada!'),
+    apagarConta: (id) =>
+      acao(async () => falhou((await supabase.from('contas').delete().eq('id', id)).error), 'Conta apagada (com o histórico).'),
+    alternarPagamento: async (mesId) => {
+      const m = d.contaMeses.find((x) => x.id === mesId)
+      if (!m) return
+      const pagar = !m.pago_em
+      // Otimista: o toque responde na hora.
+      setD((x) => ({ ...x, contaMeses: x.contaMeses.map((y) => (y.id === mesId ? { ...y, pago_em: pagar ? isoDia() : null, pago_por: pagar ? userId : null } : y)) }))
+      if (pagar) soltarConfete()
+      try {
+        falhou((await supabase.from('conta_meses').update({ pago_em: pagar ? isoDia() : null }).eq('id', mesId)).error)
+        avisar(pagar ? (m.valor == null ? '✔ Paga! Toque na conta para anotar o valor.' : '✔ Conta paga!') : 'Marcada como não paga.')
+      } catch (e) {
+        setD((x) => ({ ...x, contaMeses: x.contaMeses.map((y) => (y.id === mesId ? m : y)) }))
+        avisar('⚠ ' + (e as Error).message)
+      }
+    },
+    salvarMesConta: (mesId, campos) =>
+      acao(async () => falhou((await supabase.from('conta_meses').update(campos).eq('id', mesId)).error), 'Salvo!'),
     salvarIdeia: (titulo) =>
       acao(async () => falhou((await supabase.from('recompensa_ideias').insert({ titulo: titulo.trim() })).error), '💡 Ideia guardada!'),
     apagarIdeia: (id) =>

@@ -17,6 +17,9 @@ import { MudarData } from '../components/MudarData'
 import { compararTarefas } from '../lib/ordemTarefas'
 import type { Tarefa } from '../lib/types'
 import { motorHoje, motorLigado } from '../lib/motorApp'
+import { contasDoDia } from '../lib/financeiro'
+import { ListaContas, MesConta } from './Financeiro'
+import type { ContaMes } from '../lib/types'
 
 export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const store = useStore()
@@ -26,6 +29,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const cristais = useCristais()
   const [aberto, setAberto] = useState<ItemAberto | null>(null)
   const [mudarData, setMudarData] = useState<Tarefa | null>(null)
+  const [contaAberta, setContaAberta] = useState<ContaMes | null>(null)
 
   // Pergunta de humor do dia: uma vez por dia, ao abrir o app (pode pular).
   useEffect(() => {
@@ -63,6 +67,8 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const pendentes = doDia.filter((i) => !i.feito && !(principal && i.tipo === principal.tipo && i.id === principal.id))
   const feitosDia = doDia.filter((i) => i.feito).length
   const tarefasHoje = tarefasDoDia(hoje, tarefas).filter((t) => !t.concluida_em)
+  // v12: contas atrasadas e as que vencem hoje ficam no TOPO de "Hoje pela frente".
+  const contasHoje = contasDoDia(store.contaMeses, hoje)
   const rotinasSemHora = missoes.filter((m) => !horarioNoDia(m, hoje) && rotinaDoDia(m, hoje) && !conclusoes.some((c) => c.missao_id === m.id && c.dia === hoje))
   const abrir = (i: ItemAgenda) =>
     i.tipo === 'missao' ? setAberto({ tipo: 'missao', missao: i.missao, dia: hoje })
@@ -166,10 +172,16 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         <button className="btn btn-link" onClick={() => irPara('calendario')}>Ver calendário ▶</button>
       </Caixa>
 
-      <Caixa titulo={`HOJE PELA FRENTE · ${pendentes.length + tarefasHoje.length + rotinasSemHora.length}`} className="pela-frente">
-        {pendentes.length + tarefasHoje.length + rotinasSemHora.length === 0 ? (
+      <Caixa titulo={`HOJE PELA FRENTE · ${contasHoje.length + pendentes.length + tarefasHoje.length + rotinasSemHora.length}`} className="pela-frente">
+        {contasHoje.length > 0 && (
+          <div className="contas-topo">
+            <ListaContas meses={contasHoje} hoje={hoje} aoAbrir={setContaAberta} />
+            <button className="btn btn-link" onClick={() => irPara('financeiro')}>Ver financeiro ▶</button>
+          </div>
+        )}
+        {contasHoje.length + pendentes.length + tarefasHoje.length + rotinasSemHora.length === 0 ? (
           <Vazio>Mais nada para hoje. 🎉</Vazio>
-        ) : (
+        ) : pendentes.length + tarefasHoje.length + rotinasSemHora.length === 0 ? null : (
           <ul className="lista">
             {pendentes.map((i) => {
               const passou = i.fim < agora && i.inicio < agora
@@ -255,6 +267,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
 
       {aberto && <OpcoesItem item={aberto} aoFechar={() => setAberto(null)} />}
       {mudarData && <MudarData tarefa={mudarData} aoFechar={() => setMudarData(null)} />}
+      {contaAberta && <MesConta mes={contaAberta} aoFechar={() => setContaAberta(null)} />}
     </div>
   )
 }

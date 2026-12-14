@@ -657,3 +657,30 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .perm-icone { font-size: 24px; flex: none; }
 .perm-ok { font-size: 22px; font-weight: 900; color: var(--verde, #2e9d4f); width: 56px; text-align: center; flex: none; }
 .perm .btn, .perm .btn-curto { flex: 0 0 auto !important; width: auto; min-width: 84px; padding: 10px 12px; }
+
+/* ===== v12: Financeiro ===== */
+.nav-item { min-width: 0; }
+.nav-nome { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 420px) { .nav { gap: 4px; padding-left: 6px; padding-right: 6px; } .nav-nome { font-size: 10px; letter-spacing: 0; } .nav-icone { width: 34px; } }
+.fin-resumo { color: var(--tinta-texto); background: var(--superficie); font-weight: 900; }
+.fin-mes { display: flex; align-items: center; justify-content: center; gap: 14px; color: var(--tela-destaque); }
+.fin-mes strong { font-size: 18px; text-transform: capitalize; min-width: 170px; text-align: center; }
+.fin-mes .seta { background: none; border: 0; color: inherit; font-size: 18px; width: 40px; height: 40px; cursor: pointer; }
+.fin-totais { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fin-totais:has(> :only-child) { grid-template-columns: 1fr; }
+.fin-total { border: 3px solid var(--linha); border-radius: calc(12px * var(--raio)); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; background: var(--superficie); color: var(--tinta-texto); box-shadow: 0 3px 0 var(--sombra); }
+.fin-total strong { font-size: 24px; font-weight: 900; line-height: 1.15; }
+.fin-total small { font-weight: 800; font-size: 12px; opacity: .8; }
+.fin-total.aberto strong { color: var(--atraso-texto, #c0392b); }
+.fin-total.pago strong { color: var(--verde-texto, #2f8f47); }
+.fin-sub { font-size: 14px; margin: 14px 0 4px; }
+.conta-linha .hora-item { font-weight: 800; min-width: 48px; color: var(--texto-hora); }
+.conta-linha.atrasada .hora-item, .conta-linha.atrasada small { color: var(--atraso-texto, #c0392b); }
+.conta-linha.hoje .hora-item { color: var(--atraso-texto, #c0392b); }
+.conta-linha.paga .item-titulo { color: var(--texto-feito); }
+.conta-valor { font-weight: 900; white-space: nowrap; }
+.fin-bloco.atrasadas { outline: 3px solid var(--atraso-texto, #c0392b); outline-offset: -3px; }
+.contas-topo { border-bottom: 3px solid var(--linha); margin-bottom: 6px; padding-bottom: 4px; }
+.contas-topo .btn-link { padding-top: 2px; }
+.form .erro { color: var(--perigo); font-weight: 800; }
+.input-tipo { flex: 1; min-width: 0; border: 2px solid var(--linha); border-radius: calc(6px * var(--raio)); padding: 6px 8px; font-weight: 700; }

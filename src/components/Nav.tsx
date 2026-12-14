@@ -1,9 +1,10 @@
-export type Aba = 'inicio' | 'calendario' | 'tarefas' | 'heroi'
+export type Aba = 'inicio' | 'calendario' | 'tarefas' | 'financeiro' | 'heroi'
 
 const ITENS: { id: Aba; icone: string; nome: string }[] = [
   { id: 'inicio', icone: '🏠', nome: 'Início' },
   { id: 'calendario', icone: '📅', nome: 'Calendário' },
   { id: 'tarefas', icone: '📜', nome: 'Tarefas' },
+  { id: 'financeiro', icone: '💰', nome: 'Financeiro' },
   { id: 'heroi', icone: '🧙', nome: 'Herói' },
 ]
 
