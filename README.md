@@ -9,6 +9,7 @@ App de rotina e agenda gamificado (RPG de bolso), feito para quem tem TDAH.
 - **Agenda** — compromissos com hora e lembrete + missões de rotina com horário, dia a dia.
 - **Missões** — Rotina (repete) e Jornada (uma vez; ao concluir, +25% XP por 24h).
 - **Perfil** — estatísticas, últimos 7 dias, recompensa da semana, lembretes.
+- **Financeiro** — contas fixas mensais (v12): um registro por conta por mês, vencimento no próximo dia útil bancário (feriados em `src/lib/financeiro.ts`), atrasadas/próximas/pagas, resumo do mês e histórico. Atrasadas e as de hoje aparecem no topo do Início.
 
 ## Regras do jogo
 - Fácil/Média/Difícil = 10/25/50 XP e +10/+15/+25 de energia.
@@ -39,3 +40,4 @@ Supabase Auth), então as regras RLS e o cálculo de XP são os mesmos do app.
   chaves JWT assimétricas (Settings › JWT Keys); função publicada com *Verify JWT* desligado
   (ela mesma confere o token).
 - Testes das datas: `deno test supabase/functions/mcp/datas_test.ts`.
+- Teste da migração v12 (RLS) num Postgres local: ver `supabase/tests/v12_financeiro.sql`.

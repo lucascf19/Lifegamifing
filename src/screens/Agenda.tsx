@@ -14,10 +14,13 @@ import { CompromissoForm } from './Formularios'
 import { NovoItem } from './NovoItem'
 import { MesGrade } from '../components/MesGrade'
 import { LembretesDia } from '../components/LembretesDia'
+import { contasNoDia } from '../lib/financeiro'
+import { ListaContas, MesConta } from './Financeiro'
+import type { ContaMes } from '../lib/types'
 
 export function Agenda() {
   const [compartilhar, setCompartilhar] = useState(false)
-  const { missoes, compromissos: meus, compromissosParceiro, lembretes, parceria, userId, conclusoes, tarefas, remedios, doses, alternarCompromisso, alternarMissao, alternarTarefa, alternarDose } = useStore()
+  const { contaMeses, missoes, compromissos: meus, compromissosParceiro, lembretes, parceria, userId, conclusoes, tarefas, remedios, doses, alternarCompromisso, alternarMissao, alternarTarefa, alternarDose } = useStore()
   // Agenda do casal: no Calendário aparecem os meus eventos e os dela/dele (marcados com o nome).
   const compromissos = useMemo(() => [...meus, ...compromissosParceiro], [meus, compromissosParceiro])
   const nomeOutro = parceria?.outro_nome ?? ''
@@ -31,6 +34,7 @@ export function Agenda() {
   const [inicioFaixa, setInicioFaixa] = useState(0)
   const [editando, setEditando] = useState<Compromisso | null | 'novo'>(null)
   const [editTarefa, setEditTarefa] = useState<Tarefa | null>(null)
+  const [contaAberta, setContaAberta] = useState<ContaMes | null>(null)
 
   const faixa = useMemo(() => Array.from({ length: 7 }, (_, i) => somaDias(new Date(), inicioFaixa + i)), [inicioFaixa])
   const itens = itensDoDia(dia, missoes, compromissos, conclusoes, tarefas, remedios, doses)
@@ -75,6 +79,13 @@ export function Agenda() {
       {dia !== hoje && <button className="btn btn-link" onClick={() => { setDia(hoje); setInicioFaixa(0) }}>↺ Voltar para hoje</button>}
 
       <LembretesDia dia={dia} />
+
+      {contasNoDia(contaMeses, dia).length > 0 && (
+        <Caixa titulo="💰 CONTAS QUE VENCEM">
+          <ListaContas meses={contasNoDia(contaMeses, dia)} hoje={hoje} aoAbrir={setContaAberta} />
+        </Caixa>
+      )}
+      {contaAberta && <MesConta mes={contaAberta} aoFechar={() => setContaAberta(null)} />}
 
       <Caixa titulo="COM HORÁRIO">
         {itens.length === 0 ? (
