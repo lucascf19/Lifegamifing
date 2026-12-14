@@ -9,7 +9,7 @@ App de rotina e agenda gamificado (RPG de bolso), feito para quem tem TDAH.
 - **Agenda** — compromissos com hora e lembrete + missões de rotina com horário, dia a dia.
 - **Missões** — Rotina (repete) e Jornada (uma vez; ao concluir, +25% XP por 24h).
 - **Perfil** — estatísticas, últimos 7 dias, recompensa da semana, lembretes.
-- **Financeiro** — contas fixas mensais (v12): um registro por conta por mês, vencimento no próximo dia útil bancário (feriados em `src/lib/financeiro.ts`), atrasadas/próximas/pagas, resumo do mês e histórico. Atrasadas e as de hoje aparecem no topo do Início.
+- **Financeiro** — contas fixas mensais (v12): um registro por conta por mês, vencimento no próximo dia útil bancário (feriados em `src/lib/financeiro.ts`), atrasadas/próximas/pagas, resumo do mês e histórico. Atrasadas e as de hoje aparecem no topo do Início. Contas compartilhadas com a parceria (v13): os dois veem e editam, só o dono apaga; cada mês pode ter "quem pagou" ou ser dividido em partes; o resumo mostra quanto cada um pagou, por tipo.
 
 ## Regras do jogo
 - Fácil/Média/Difícil = 10/25/50 XP e +10/+15/+25 de energia.

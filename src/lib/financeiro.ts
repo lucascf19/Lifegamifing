@@ -1,7 +1,7 @@
 // Financeiro: contas fixas mensais. Funções puras (sem banco), testadas em financeiro.test.ts.
 // Todas as datas são "YYYY-MM-DD" e a conta é feita em UTC só para não depender do fuso do aparelho.
 
-import type { Conta, ContaMes } from './types'
+import type { Conta, ContaMes, ContaParte } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const utc = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)) }
@@ -107,14 +107,34 @@ export function diasAtraso(m: ContaMes, hoje: string): number {
   return Math.max(0, diasEntre(vencimento(m), m.pago_em ?? hoje))
 }
 
-/** Valor do mês; sem valor anotado, usa o padrão da conta (estimado). */
-export function valorDe(m: ContaMes, conta: Conta | undefined): { valor: number | null; estimado: boolean } {
+/** Partes de um mês (v13). */
+export const partesDo = (partes: ContaParte[], mesId: string) => partes.filter((p) => p.conta_mes_id === mesId)
+
+/** Soma das partes com valor; null se nenhuma tem valor. */
+function somaPartes(ps: ContaParte[]): number | null {
+  const com = ps.filter((p) => p.valor != null)
+  return com.length ? arred(com.reduce((t, p) => t + Number(p.valor), 0)) : null
+}
+
+/**
+ * Valor do mês: o anotado; senão a soma das partes (Lucas 1000 + Irene 1500 = 2500);
+ * senão o padrão da conta (estimado).
+ */
+export function valorDe(m: ContaMes, conta: Conta | undefined, partes: ContaParte[] = []): { valor: number | null; estimado: boolean } {
   if (m.valor != null) return { valor: Number(m.valor), estimado: false }
+  const soma = somaPartes(partesDo(partes, m.id))
+  if (soma != null) return { valor: soma, estimado: false }
   if (conta?.valor_padrao != null) return { valor: Number(conta.valor_padrao), estimado: true }
   return { valor: null, estimado: false }
 }
 
-export type NovoMes = Pick<ContaMes, 'conta_id' | 'competencia' | 'vencimento_original'>
+/** Valor que de fato saiu do bolso num mês pago (sem estimativa). */
+function valorPago(m: ContaMes, partes: ContaParte[]): number | null {
+  if (m.valor != null) return Number(m.valor)
+  return somaPartes(partesDo(partes, m.id))
+}
+
+export type NovoMes = Pick<ContaMes, 'user_id' | 'conta_id' | 'competencia' | 'vencimento_original'>
 
 /**
  * Meses que ainda não existem no banco, do mês inicial de cada conta até o mês que vem.
@@ -129,7 +149,7 @@ export function mesesFaltando(contas: Conta[], meses: Pick<ContaMes, 'conta_id' 
     if (!c.ativa) continue
     const fim = c.mes_fim && c.mes_fim < ate ? c.mes_fim : ate
     for (let comp = c.mes_inicio, n = 0; comp <= fim && n < 600; comp = proximaCompetencia(comp), n++) {
-      if (!tem.has(c.id + comp)) novos.push({ conta_id: c.id, competencia: comp, vencimento_original: vencimentoOriginal(comp, c.dia_vencimento) })
+      if (!tem.has(c.id + comp)) novos.push({ user_id: c.user_id, conta_id: c.id, competencia: comp, vencimento_original: vencimentoOriginal(comp, c.dia_vencimento) })
     }
   }
   return novos
@@ -157,13 +177,15 @@ export interface VisaoMes {
   semValor: number
   /** pagas sem valor anotado (ficam fora do total pago) */
   pagasSemValor: number
+  /** Partes já pagas de meses divididos que ainda estão em aberto (entram no total pago). */
+  partesPagas: number
 }
 
 /**
  * Visão de um mês. Atrasadas de meses anteriores também aparecem (no mês atual),
  * porque continuam devendo; as pagas são só as daquele mês.
  */
-export function visaoDoMes(meses: ContaMes[], contas: Conta[], competencia: string, hoje: string): VisaoMes {
+export function visaoDoMes(meses: ContaMes[], contas: Conta[], competencia: string, hoje: string, partes: ContaParte[] = []): VisaoMes {
   const porId = new Map(contas.map((c) => [c.id, c]))
   const atual = competenciaDe(hoje)
   const doMes = meses.filter((m) => m.competencia === competencia)
@@ -173,45 +195,78 @@ export function visaoDoMes(meses: ContaMes[], contas: Conta[], competencia: stri
   const atrasadas = abertas.filter((m) => vencimento(m) < hoje).sort(ordem)
   const proximas = abertas.filter((m) => vencimento(m) >= hoje).sort(ordem)
   const pagas = doMes.filter((m) => m.pago_em).sort(ordem)
-  let totalPago = 0, totalAberto = 0, abertoEstimado = false, semValor = 0, pagasSemValor = 0
+  let totalPago = 0, totalAberto = 0, abertoEstimado = false, semValor = 0, pagasSemValor = 0, partesPagas = 0
   // Pago soma só o valor anotado (o padrão é estimativa e não vale para o que já saiu do bolso).
-  for (const m of pagas) { if (m.valor == null) pagasSemValor++; else totalPago += Number(m.valor) }
+  for (const m of pagas) { const v = valorPago(m, partes); if (v == null) pagasSemValor++; else totalPago += v }
   for (const m of abertas) {
-    const v = valorDe(m, porId.get(m.conta_id))
+    const v = valorDe(m, porId.get(m.conta_id), partes)
     if (v.valor == null) { semValor++; abertoEstimado = true; continue }
     if (v.estimado) abertoEstimado = true
-    totalAberto += v.valor
+    // Mês dividido com parte já paga: o que já saiu do bolso conta como pago, o resto segue em aberto.
+    let jaPago = 0
+    for (const p of partesDo(partes, m.id)) {
+      if (!p.pago_em || p.valor == null) continue
+      jaPago += Number(p.valor)
+      if (m.competencia === competencia) { totalPago += Number(p.valor); partesPagas++ }
+    }
+    totalAberto += Math.max(0, v.valor - jaPago)
   }
-  return { atrasadas, proximas, pagas, totalPago: arred(totalPago), totalAberto: arred(totalAberto), abertoEstimado, semValor, pagasSemValor }
+  return { atrasadas, proximas, pagas, totalPago: arred(totalPago), totalAberto: arred(totalAberto), abertoEstimado, semValor, pagasSemValor, partesPagas }
+}
+
+export interface Pagamento {
+  mes: ContaMes
+  pessoa: string | null
+  valor: number | null
+  pago_em: string
 }
 
 export interface ResumoMes {
-  pagas: ContaMes[]
+  /** cada pagamento do mês: um por mês pago inteiro, ou um por parte paga */
+  pagamentos: Pagamento[]
   total: number
-  /** pago_por → total que essa pessoa pagou no mês */
-  porPessoa: { pessoa: string | null; total: number; qtd: number }[]
+  /** quanto cada pessoa pagou no mês, e quanto disso por tipo de conta */
+  porPessoa: { pessoa: string | null; total: number; qtd: number; porTipo: { tipo: string | null; total: number }[] }[]
   pagasComAtraso: number
   semValor: number
 }
 
-/** Resumo do mês: contas pagas daquela competência, total e quanto cada pessoa pagou. */
-export function resumoDoMes(meses: ContaMes[], competencia: string): ResumoMes {
-  const pagas = meses.filter((m) => m.competencia === competencia && m.pago_em)
-    .sort((a, b) => a.pago_em!.localeCompare(b.pago_em!))
-  const pessoas = new Map<string | null, { total: number; qtd: number }>()
-  let total = 0, pagasComAtraso = 0, semValor = 0
-  for (const m of pagas) {
-    const v = m.valor == null ? null : Number(m.valor)
-    if (v == null) semValor++
-    total += v ?? 0
-    const p = pessoas.get(m.pago_por) ?? { total: 0, qtd: 0 }
-    p.total += v ?? 0; p.qtd++
-    pessoas.set(m.pago_por, p)
-    if (m.pago_em! > vencimento(m)) pagasComAtraso++
+/**
+ * Resumo do mês (competência): quem pagou quanto. Sem dívida nem saldo entre as pessoas.
+ * Mês dividido conta cada parte paga (mesmo que a outra parte ainda falte);
+ * mês sem partes conta o valor inteiro para quem pagou.
+ */
+export function resumoDoMes(meses: ContaMes[], competencia: string, contas: Conta[] = [], partes: ContaParte[] = []): ResumoMes {
+  const tipoDe = new Map(contas.map((c) => [c.id, c.tipo_id]))
+  const pagamentos: Pagamento[] = []
+  let pagasComAtraso = 0
+  for (const m of meses.filter((x) => x.competencia === competencia)) {
+    const ps = partesDo(partes, m.id)
+    if (ps.length) {
+      for (const p of ps) if (p.pago_em) pagamentos.push({ mes: m, pessoa: p.pessoa, valor: p.valor == null ? null : Number(p.valor), pago_em: p.pago_em })
+    } else if (m.pago_em) {
+      pagamentos.push({ mes: m, pessoa: m.pago_por, valor: m.valor == null ? null : Number(m.valor), pago_em: m.pago_em })
+    }
+    if (m.pago_em && m.pago_em > vencimento(m)) pagasComAtraso++
+  }
+  pagamentos.sort((a, b) => a.pago_em.localeCompare(b.pago_em))
+  const pessoas = new Map<string | null, { total: number; qtd: number; tipos: Map<string | null, number> }>()
+  let total = 0, semValor = 0
+  for (const p of pagamentos) {
+    if (p.valor == null) semValor++
+    total += p.valor ?? 0
+    const x = pessoas.get(p.pessoa) ?? { total: 0, qtd: 0, tipos: new Map() }
+    x.total += p.valor ?? 0; x.qtd++
+    const t = tipoDe.get(p.mes.conta_id) ?? null
+    x.tipos.set(t, (x.tipos.get(t) ?? 0) + (p.valor ?? 0))
+    pessoas.set(p.pessoa, x)
   }
   return {
-    pagas, total: arred(total), pagasComAtraso, semValor,
-    porPessoa: [...pessoas].map(([pessoa, p]) => ({ pessoa, total: arred(p.total), qtd: p.qtd })).sort((a, b) => b.total - a.total),
+    pagamentos, total: arred(total), pagasComAtraso, semValor,
+    porPessoa: [...pessoas].map(([pessoa, x]) => ({
+      pessoa, total: arred(x.total), qtd: x.qtd,
+      porTipo: [...x.tipos].map(([tipo, v]) => ({ tipo, total: arred(v) })).sort((a, b) => b.total - a.total),
+    })).sort((a, b) => b.total - a.total),
   }
 }
 
