@@ -11,6 +11,7 @@ import { rotinaDoDia } from '../lib/game'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { MissaoForm } from './Formularios'
 import { NovoItem } from './NovoItem'
+import { TarefaAberta } from './ResumoTarefa'
 import { compararTarefas, idsDoMesmoDia, moverNaLista } from '../lib/ordemTarefas'
 import { vibrar } from '../lib/vibrar'
 
@@ -175,7 +176,8 @@ export function Tarefas() {
         </>
       )}
 
-      {editando && <TarefaForm tarefa={editando === 'novo' ? null : editando} prazoInicial={prazo === 'todas' ? 'curto' : prazo} etiquetaInicial={pasta !== 'todas' && pasta !== 'sem' ? pasta : null} aoFechar={() => setEditando(null)} />}
+      {editando && editando !== 'novo' && <TarefaAberta key={editando.id} tarefa={editando} aoFechar={() => setEditando(null)} />}
+      {editando === 'novo' && <TarefaForm tarefa={null} prazoInicial={prazo === 'todas' ? 'curto' : prazo} etiquetaInicial={pasta !== 'todas' && pasta !== 'sem' ? pasta : null} aoFechar={() => setEditando(null)} />}
       {novo && <NovoItem prazo={prazo === 'todas' ? 'curto' : prazo} etiqueta={pasta !== 'todas' && pasta !== 'sem' ? pasta : null} aoFechar={() => setNovo(false)} />}
       {gaveta && (
         <Gaveta

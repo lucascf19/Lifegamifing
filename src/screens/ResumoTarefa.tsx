@@ -1,0 +1,63 @@
+import { useState } from 'react'
+import { useStore } from '../lib/store'
+import type { Prazo, Tarefa } from '../lib/types'
+import { motorLigado } from '../lib/motorApp'
+import { PESO_NOME, XP_POR_PESO } from '../lib/motor'
+import { deIsoDia, dataBonita, isoDia } from '../lib/dates'
+import { textoDuracao, textoRepete } from '../lib/repete'
+import { Modal } from '../components/ui'
+import { TarefaForm } from './Tarefas'
+
+const NOME_PRAZO: Record<Prazo, string> = { curto: 'Curto', medio: 'Médio', longo: 'Longo' }
+const XP_PRAZO: Record<Prazo, number> = { curto: 10, medio: 25, longo: 50 }
+const PRIO = { 1: 'Alta', 2: 'Média', 3: 'Baixa' } as const
+const ALVO = { hp: '♥ HP · corpo', mp: '✦ MP · mente', ambos: '♥✦ HP e MP' } as const
+
+/** Tocar numa tarefa abre o resumo; a edição só abre pelo lápis. */
+export function TarefaAberta({ tarefa, aoFechar }: { tarefa: Tarefa; aoFechar: () => void }) {
+  const [editando, setEditando] = useState(false)
+  if (editando) return <TarefaForm tarefa={tarefa} prazoInicial={tarefa.prazo} aoFechar={aoFechar} />
+  return <ResumoTarefa tarefa={tarefa} aoEditar={() => setEditando(true)} aoFechar={aoFechar} />
+}
+
+function ResumoTarefa({ tarefa, aoEditar, aoFechar }: { tarefa: Tarefa; aoEditar: () => void; aoFechar: () => void }) {
+  const store = useStore()
+  // Usa a versão mais nova da lista (a tarefa pode ter mudado depois de aberta).
+  const t = store.tarefas.find((x) => x.id === tarefa.id) ?? tarefa
+  const v5 = motorLigado(store.heroi?.config)
+  const etq = t.etiqueta_id ? store.etiquetas.find((e) => e.id === t.etiqueta_id) : undefined
+  const hoje = isoDia()
+  const atrasada = !t.concluida_em && !!t.data_limite && t.data_limite < hoje
+  // Valor base (sem bônus de Jornada nem perdas por atraso, que o motor calcula à parte).
+  const xp = v5 ? XP_POR_PESO[t.peso ?? 2] : XP_PRAZO[t.prazo] + (t.prioridade === 1 ? 5 : 0)
+  const quando = t.data_limite
+    ? `${t.data_limite === hoje ? 'Hoje' : dataBonita(deIsoDia(t.data_limite))}${t.hora ? ` às ${t.hora.slice(0, 5)}` : ''}`
+    : 'Sem data'
+
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="TAREFA">
+      <div className="resumo-tarefa">
+        <div className="resumo-cabeca">
+          <h3>{t.titulo}</h3>
+          <button className="btn-lapis" onClick={aoEditar} aria-label={`Editar ${t.titulo}`} title="Editar">✎</button>
+        </div>
+        <div className="pilulas">
+          {etq && <span className="badge-etq" style={{ borderColor: etq.cor, color: etq.cor }}>{etq.nome}</span>}
+          <span className={`badge-prazo ${t.prazo}`}>{NOME_PRAZO[t.prazo]}</span>
+          <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)} {PRIO[t.prioridade]}</span>
+        </div>
+        <dl className="resumo-dados">
+          <dt>📅 Quando</dt><dd className={atrasada ? 'alerta-estoque' : ''}>{atrasada ? '⚠ ' : ''}{quando}</dd>
+          {t.duracao_min ? <><dt>⏱ Duração</dt><dd>{textoDuracao(t.duracao_min)}</dd></> : null}
+          {t.repete && <><dt>🔁 Repete</dt><dd>{textoRepete(t.repete, t.repete_dias)}</dd></>}
+          <dt>★ Vale</dt><dd>+{xp} XP{v5 ? ` · ${PESO_NOME[t.peso ?? 2]}` : ''} · {ALVO[t.energia]}</dd>
+          {t.concluida_em && <><dt>✔ Feita</dt><dd>{dataBonita(new Date(t.feito_em ?? t.concluida_em))}</dd></>}
+        </dl>
+        {t.notas && <p className="resumo-notas">📝 {t.notas}</p>}
+        <button className="btn btn-principal" onClick={async () => { await store.alternarTarefa(t.id); aoFechar() }}>
+          {t.concluida_em ? '↺ REABRIR' : '✔ CONCLUIR'}
+        </button>
+      </div>
+    </Modal>
+  )
+}
