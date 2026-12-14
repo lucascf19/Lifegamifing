@@ -1,4 +1,4 @@
--- Teste local da v15 (passo a passo). Rodar num Postgres com stub_auth.sql e as migrations v2..v14 aplicadas
+-- Teste local da v15 (passo a passo). Rodar num Postgres com stub_auth.sql e as migrations v2..v15 aplicadas
 -- (na ordem em que foram para produção). Linhas marcadas "deve falhar" precisam dar ERROR.
 \set ON_ERROR_STOP 0
 -- No Supabase as tabelas de public já vêm liberadas para authenticated (o RLS é quem filtra).

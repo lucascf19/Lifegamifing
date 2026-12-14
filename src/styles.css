@@ -700,7 +700,7 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .resumo-dados dd { margin: 0; }
 .resumo-notas { margin: 0; white-space: pre-wrap; }
 
-/* Passo a passo (v14) */
+/* Passo a passo (v15) */
 .item.com-passos { flex-wrap: wrap; }
 .seta-passos { flex: none; width: 30px; height: 30px; border: 0; background: none; font-size: 18px; font-weight: 900; color: var(--tinta-texto); transition: transform .15s; margin-right: -6px; }
 .seta-passos.aberta { transform: rotate(90deg); }
