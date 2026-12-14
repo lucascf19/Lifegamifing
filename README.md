@@ -41,3 +41,16 @@ Supabase Auth), então as regras RLS e o cálculo de XP são os mesmos do app.
   (ela mesma confere o token).
 - Testes das datas: `deno test supabase/functions/mcp/datas_test.ts`.
 - Teste da migração v12 (RLS) num Postgres local: ver `supabase/tests/v12_financeiro.sql`.
+
+## Avisos da agenda do casal (push)
+Quando um dos dois cria, muda, apaga ou passa um evento, o outro recebe um push (mesmo com o app fechado).
+Gatilho em `compromissos` (migração v14) → tabela `avisos_agenda` → `pg_net` chama a função
+`supabase/functions/push-agenda/` → Firebase Cloud Messaging. O app guarda o token do celular em `push_tokens`.
+
+Para ligar (uma vez):
+1. Firebase: app Android `com.lifegaming.app`; o `google-services.json` vai em `android/app/`.
+2. Supabase › Edge Functions › Secrets: `FCM_SERVICE_ACCOUNT` = JSON da conta de serviço do Firebase.
+3. Aplicar a migração v14 e publicar `push-agenda` com *Verify JWT* desligado.
+4. Em `src/lib/projeto.ts`, `PUSH_FIREBASE = true` (sem o google-services.json o app fecha ao registrar o push).
+
+Teste da v14 num Postgres local: ver o topo de `supabase/tests/v14_avisos_agenda.sql`.
