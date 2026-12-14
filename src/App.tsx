@@ -22,6 +22,7 @@ import { consumirAcao, ouvirAcoesWidget, ouvirTodas } from './lib/ponte'
 import { tokenDaUrl } from './lib/publico'
 import { aplicarTema, ehTema } from './tema/tema'
 import { Permissoes } from './components/Permissoes'
+import { iniciarPush } from './lib/push'
 
 export function App() {
   const token = tokenDaUrl()
@@ -68,6 +69,19 @@ function Jogo() {
     const pararNativo = ouvirAcoesWidget()
     return () => { parar(); pararNativo() }
   }, [pronto])
+
+  // Push da agenda do casal: liga quando o app abre ou volta para a frente (a permissão pode ter sido dada agora).
+  useEffect(() => {
+    if (!pronto) return
+    const ligar = () => iniciarPush({
+      aoChegar: () => { recarregar() },
+      aoTocar: () => { recarregar(); setAba('calendario'); window.scrollTo(0, 0) },
+    }).catch((e) => console.warn('push', e))
+    ligar()
+    const onVis = () => document.visibilityState === 'visible' && ligar()
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [pronto, recarregar])
 
   if (carregando) return <Carregando />
   if (erro && !heroi) {
