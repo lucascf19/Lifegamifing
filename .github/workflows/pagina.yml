@@ -1,13 +1,18 @@
-# Publica a página de login das IAs no GitHub Pages:
-# https://lucascf19.github.io/Lifegamifing/oauth/consent
+# Publica no GitHub Pages:
+# - a página de login das IAs: https://lucascf19.github.io/Lifegamifing/oauth/consent
+# - a versão web do app (navegador/iPhone): https://lucascf19.github.io/Lifegamifing/app/
 # Precisa uma vez: Settings › Pages › Source = "GitHub Actions".
-name: Página de login (GitHub Pages)
+name: Página de login + app web (GitHub Pages)
 
 on:
   push:
     branches: [main]
     paths:
       - 'pagina-login/**'
+      - 'src/**'
+      - 'index.html'
+      - 'web-publico/**'
+      - 'vite.web.config.ts'
       - 'src/lib/projeto.ts'
       - 'vite.pagina.config.ts'
       - 'package-lock.json'
@@ -37,6 +42,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run pagina
+      - name: App web em /app/
+        run: |
+          npm run web
+          cp -r dist-web dist-pages/app
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
