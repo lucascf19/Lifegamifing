@@ -4,25 +4,14 @@
 // que o app usa (alternar_tarefa, alternar_missao, alternar_compromisso).
 import { z } from 'npm:zod@^4.3.6'
 import { diaDaSemana, diaEm, horaEm, instante, lembreteOcorreEm, ocorreEm } from './datas.ts'
-
-// deno-lint-ignore no-explicit-any
-type Cliente = any
-type Resposta = { content: { type: 'text'; text: string }[]; isError?: boolean }
-
-const ok = (dados: unknown): Resposta => ({ content: [{ type: 'text', text: JSON.stringify(dados) }] })
-const erro = (msg: string): Resposta => ({ content: [{ type: 'text', text: msg }], isError: true })
-function falhou(e: { message: string } | null) {
-  if (e) throw new Error(e.message)
-}
+import { type Cliente, type Resposta, data, erro, falhou, hora, ok, peso } from './comum.ts'
+import { corpoDoDia, remediosDoDia } from './corpo.ts'
+import { contasDoDia } from './contas.ts'
 
 // ---------- Campos comuns ----------
-const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use AAAA-MM-DD')
-const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'use HH:MM (24 h)')
 const diasSemana = z.array(z.number().int().min(0).max(6)).max(7)
 const energia = z.enum(['hp', 'mp', 'ambos'])
   .describe('hp = corpo (físico), mp = mente (cognitivo/emocional), ambos. Padrão: mp.')
-const peso = z.number().int().min(1).max(4)
-  .describe('Peso: 1 Leve, 2 Moderado (padrão), 3 Alto, 4 Crítico.')
 const repete = z.enum(['semanal', 'quinzenal', 'mensal', 'dias'])
   .describe('Repetição. "dias" usa repete_dias (dias da semana).')
 
@@ -41,7 +30,8 @@ export const ferramentas = {
     titulo: 'Ver o dia',
     descricao:
       'Mostra o que a pessoa tem num dia (padrão: hoje, horário de Brasília): tarefas, hábitos, eventos e lembretes, ' +
-      'com os ids e se já foram feitos. Também lista tarefas atrasadas e tarefas sem data. Use antes de concluir algo.',
+      'com os ids e se já foram feitos. Também lista tarefas atrasadas e tarefas sem data, água, refeições, higiene, sono, ' +
+      'doses de remédio e contas a pagar (vencendo no dia ou atrasadas). Use antes de concluir algo.',
     entrada: z.object({ dia: data.optional().describe('AAAA-MM-DD. Padrão: hoje.') }),
     somenteLeitura: true,
     async rodar(sb: Cliente, { dia }: { dia?: string }, eu: string): Promise<Resposta> {
@@ -98,10 +88,17 @@ export const ferramentas = {
       const lembretes = (lem.data as any[]).filter((l) => lembreteOcorreEm(l.repete, l.dia, d))
         .map((l) => ({ id: l.id, titulo: l.titulo, hora: l.hora?.slice(0, 5) ?? null, notas: l.notas }))
 
+      // Corpo, remédios e contas: se algum falhar, o resto do dia aparece mesmo assim.
+      const [corpo, remedios, contas] = await Promise.all([
+        corpoDoDia(sb, eu, d).catch(() => null),
+        remediosDoDia(sb, eu, d).catch(() => null),
+        contasDoDia(sb, eu, d),
+      ])
+
       return ok({
         dia: d, dia_da_semana: DIA_SEM[dow], hoje,
         tarefas: doDia, tarefas_atrasadas: atrasadas, tarefas_sem_data: semData,
-        habitos, eventos, lembretes,
+        habitos, eventos, lembretes, corpo, remedios, contas_a_pagar: contas,
       })
     },
   },
