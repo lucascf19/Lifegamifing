@@ -17,5 +17,4 @@ supabase/.branches
 supabase/signing_keys.json
 supabase/functions/.env
 dist-pages
-dist-web
 /deno.lock
