@@ -5,11 +5,12 @@ import { corpo } from './corpo.ts'
 import { contas } from './contas.ts'
 import { ferramentas } from './ferramentas.ts'
 import { escudosAgora, mais, nivelDe } from './mais.ts'
+import { acharItem, nomeDaNota, notas } from './notas.ts'
 
-const todas = { ...ferramentas, ...corpo, ...contas, ...mais }
+const todas = { ...ferramentas, ...corpo, ...contas, ...mais, ...notas }
 
 Deno.test('todas as ferramentas registram no servidor MCP, sem nome repetido', () => {
-  const nomes = [ferramentas, corpo, contas, mais].flatMap((g) => Object.keys(g))
+  const nomes = [ferramentas, corpo, contas, mais, notas].flatMap((g) => Object.keys(g))
   assertEquals(new Set(nomes).size, nomes.length)
   const s = new McpServer({ name: 't', version: '0' })
   for (const [nome, f] of Object.entries(todas)) {
@@ -89,4 +90,38 @@ Deno.test('escudo: só insere quando tem saldo', async () => {
   const saldo = escudosAgora(new Set(usados), dia(0)).saldo
   assertEquals(sb.chamadas.some((c) => c.alvo === 'escudos' && c.op === 'insert'), saldo > 0)
   assertEquals(!!r.isError, saldo < 1)
+})
+
+Deno.test('notas: nome da nota e item achado pelo texto sem acento', () => {
+  assertEquals(nomeDaNota({ titulo: '', texto: 'Medidas\n80 cm' }), 'Medidas')
+  assertEquals(nomeDaNota({ titulo: '', texto: '', itens: [{ texto: 'leite' }] }), 'leite')
+  const itens = [{ id: '1', texto: 'Café' }, { id: '2', texto: 'Pão de forma' }]
+  assertEquals(acharItem(itens, 'cafe')?.id, '1')
+  assertEquals(acharItem(itens, 'pao')?.id, '2')
+  assertEquals(acharItem(itens, '2')?.id, '2')
+  assertEquals(acharItem(itens, 'ovo'), undefined)
+})
+
+Deno.test('itens_da_nota: adicionar entra no fim da lista achada pelo nome', async () => {
+  const sb = falso({
+    notas: [{ id: 'n1', tipo: 'lista', titulo: 'Mercado', texto: '', user_id: 'eu' }],
+    nota_itens: [{ id: 'i1', texto: 'Leite', feito: false, ordem: 4 }],
+  })
+  const r = await notas.itens_da_nota.rodar(sb, { acao: 'adicionar', nome: 'mercado', itens: ['Café'] })
+  const ins = sb.chamadas.find((c) => c.alvo === 'nota_itens' && c.op === 'insert')!.args[0]
+  assertEquals(ins, [{ nota_id: 'n1', texto: 'Café', ordem: 5 }])
+  assertEquals(!!r.isError, false)
+})
+
+Deno.test('itens_da_nota: nota de texto não tem itens', async () => {
+  const sb = falso({ notas: { id: 'n2', tipo: 'texto', titulo: 'Ideias', texto: 'x', user_id: 'eu' } })
+  const r = await notas.itens_da_nota.rodar(sb, { acao: 'adicionar', nota_id: '00000000-0000-0000-0000-000000000002', itens: ['a'] })
+  assertEquals(r.isError, true)
+})
+
+Deno.test('nota: parceria não apaga nota que não é dela', async () => {
+  const sb = falso({ notas: { id: 'n3', tipo: 'lista', titulo: 'Mercado', texto: '', user_id: 'outra' } })
+  const r = await notas.nota.rodar(sb, { acao: 'apagar', nota_id: '00000000-0000-0000-0000-000000000003' }, 'eu')
+  assertEquals(r.isError, true)
+  assertEquals(sb.chamadas.some((c) => c.op === 'delete'), false)
 })

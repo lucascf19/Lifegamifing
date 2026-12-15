@@ -13,6 +13,8 @@ import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { MissaoForm } from './Formularios'
 import { NovoItem } from './NovoItem'
 import { TarefaAberta } from './ResumoTarefa'
+import { AtalhoNota, CampoNota } from './Notas'
+import { useNotas } from '../lib/notas'
 import { compararTarefas, idsDoMesmoDia, moverNaLista } from '../lib/ordemTarefas'
 import { vibrar } from '../lib/vibrar'
 import { INTERVALOS_PASSO, proximoAlarmePasso, textoContagem, textoIntervalo } from '../lib/passos'
@@ -344,9 +346,10 @@ function LinhaTarefa({ t, hoje, etiqueta, aoAbrir, aoMarcar, alca }: { t: Tarefa
           {t.repete && ` · 🔁 ${textoRepete(t.repete, t.repete_dias)}`}
           {passos.length > 0 && ` · 📋 ${feitos}/${passos.length}`}
           <ContagensTarefa t={t} />
-          {t.notas && ' · 📝'}
+          {t.notas && ' · 💬'}
         </small>
       </button>
+      <AtalhoNota t={t} />
       <Check marcado={false} rotulo={passos.length ? `Concluir ${t.titulo} inteira (marca todos os passos)` : `Concluir ${t.titulo}`} aoClicar={aoMarcar} />
       {aberta && <ListaPassos t={t} />}
     </li>
@@ -397,6 +400,8 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
   const [tol, setTol] = useState(tarefa?.tolerancia_min ?? 60)
   const [notas, setNotas] = useState(tarefa?.notas ?? '')
   const [cron, setCron] = useState(tarefa?.cronometro ?? false)
+  const notasAtivas = useNotas().ativo
+  const [notaId, setNotaId] = useState<string | null>(tarefa?.nota_id ?? null)
   const [etiqueta, setEtiqueta] = useState<string | null>(tarefa ? tarefa.etiqueta_id ?? null : etiquetaInicial)
   const [novaEtq, setNovaEtq] = useState(false)
   const [ocupado, setOcupado] = useState(false)
@@ -425,6 +430,8 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
         ...(store.temPassos ? { cronometro: cron && dur > 0 } : {}),
         // Só manda a etiqueta se o banco já tem etiquetas (migration v6 aplicada).
         ...(store.etiquetas.length || tarefa?.etiqueta_id ? { etiqueta_id: etiqueta } : {}),
+        // v18: só manda a nota se o banco já tem as Notas.
+        ...(notasAtivas ? { nota_id: notaId } : {}),
       })
       if (dataFinal && hora) {
         const [hh, mm] = hora.split(':').map(Number)
@@ -494,7 +501,8 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
           </div>
         )}
         {store.temPassos && <CamposPassos ligado={comPassos} passos={passos} aoLigar={setComPassos} aoMudar={setPassos} />}
-        <label>Notas (opcional)<textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
+        <label>Observação (opcional)<textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
+        <CampoNota valor={notaId} aoMudar={setNotaId} />
         <button className="btn btn-principal" disabled={!titulo.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>
         {tarefa && <button className="btn btn-perigo" onClick={async () => { if (confirm(`Apagar "${tarefa.titulo}"? O XP dela também sai.`)) { await apagarTarefa(tarefa.id); aoFechar() } }}>Apagar tarefa</button>}
       </div>

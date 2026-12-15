@@ -9,6 +9,7 @@ import { Modal } from '../components/ui'
 import { cancelarCronometro, iniciarCronometro, pausarCronometro, retomarCronometro, useAgora, useCronometro } from '../lib/cronometro'
 import { textoContagem } from '../lib/passos'
 import { ListaPassos, TarefaForm } from './Tarefas'
+import { BotaoNotaDaTarefa } from './Notas'
 
 const NOME_PRAZO: Record<Prazo, string> = { curto: 'Curto', medio: 'Médio', longo: 'Longo' }
 const XP_PRAZO: Record<Prazo, number> = { curto: 10, medio: 25, longo: 50 }
@@ -62,7 +63,8 @@ function ResumoTarefa({ tarefa, aoEditar, aoFechar }: { tarefa: Tarefa; aoEditar
             <ListaPassos t={t} />
           </div>
         )}
-        {t.notas && <p className="resumo-notas">📝 {t.notas}</p>}
+        {t.notas && <p className="resumo-notas">💬 {t.notas}</p>}
+        <BotaoNotaDaTarefa t={t} antesDeAbrir={aoFechar} />
         {t.cronometro && !!t.duracao_min && !t.concluida_em && <PainelCronometro t={t} />}
         <button className="btn btn-principal" onClick={async () => { await store.alternarTarefa(t.id); aoFechar() }}>
           {t.concluida_em ? '↺ REABRIR' : passos.length ? '✔ CONCLUIR TUDO' : '✔ CONCLUIR'}

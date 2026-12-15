@@ -3,6 +3,7 @@
 import { z } from 'npm:zod@^4.3.6'
 import { type Cliente, type Resposta, erro, falhou, hhmm, id, ok, peso } from './comum.ts'
 import { diaEm, somarDias, diaDaSemana } from './datas.ts'
+import { notasDasTarefas } from './notas.ts'
 
 // ---------- regras copiadas do app (src/lib/game.ts e src/lib/motor.ts) ----------
 /** XP para passar do nível n para o n+1 (game.ts). */
@@ -50,20 +51,24 @@ async function passosDa(sb: Cliente, eu: string, tarefa: string) {
 export const mais = {
   ver_tarefa: {
     titulo: 'Ver tarefa',
-    descricao: 'Mostra uma tarefa completa: notas, etiqueta, repetição e o passo a passo (com os ids dos passos).',
+    descricao: 'Mostra uma tarefa completa: observação, etiqueta, repetição, o passo a passo (com os ids dos passos) e a nota ligada (texto ou itens da lista).',
     entrada: z.object({ id }),
     somenteLeitura: true,
     async rodar(sb: Cliente, a: { id: string }, eu: string): Promise<Resposta> {
-      const t = await sb.from('tarefas').select('id,titulo,data_limite,hora,duracao_min,prazo,prioridade,peso,energia,notas,repete,repete_dias,concluida_em,etiqueta_id')
+      const t = await sb.from('tarefas').select('id,titulo,data_limite,hora,duracao_min,prazo,prioridade,peso,energia,notas,repete,repete_dias,concluida_em,etiqueta_id,nota_id')
         .eq('user_id', eu).eq('id', a.id).maybeSingle()
       falhou(t.error)
       if (!t.data) return erro('Tarefa não encontrada.')
-      const [ps, et] = await Promise.all([
+      const [ps, et, nt] = await Promise.all([
         passosDa(sb, eu, a.id),
         t.data.etiqueta_id ? sb.from('etiquetas').select('nome').eq('id', t.data.etiqueta_id).maybeSingle() : { data: null },
+        notasDasTarefas(sb, [t.data.nota_id]),
       ])
-      const { etiqueta_id: _e, concluida_em, hora, ...resto } = t.data
-      return ok({ ...resto, hora: hhmm(hora), feita: !!concluida_em, etiqueta: et.data?.nome ?? null, passos: ps.map(passoVisto) })
+      const { etiqueta_id: _e, nota_id, concluida_em, hora, ...resto } = t.data
+      return ok({
+        ...resto, hora: hhmm(hora), feita: !!concluida_em, etiqueta: et.data?.nome ?? null, passos: ps.map(passoVisto),
+        nota: nota_id ? nt.get(nota_id) ?? null : null,
+      })
     },
   },
 

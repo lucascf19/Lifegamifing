@@ -14,9 +14,10 @@ import { erro, ferramentas as basicas } from './ferramentas.ts'
 import { corpo } from './corpo.ts'
 import { contas } from './contas.ts'
 import { mais } from './mais.ts'
+import { notas } from './notas.ts'
 
 // Tudo o que o app faz (pedido do Lucas, 15/12/2026): toda feature nova do app ganha ferramenta aqui.
-const ferramentas = { ...basicas, ...corpo, ...contas, ...mais }
+const ferramentas = { ...basicas, ...corpo, ...contas, ...mais, ...notas }
 
 const INSTRUCOES =
   'LifeGaming é o app de rotina e agenda (gamificado, estilo RPG) de uma pessoa com TDAH. ' +
@@ -25,6 +26,7 @@ const INSTRUCOES =
   'algo com hora marcada e lugar = evento; rotina que repete = hábito; data só para lembrar (aniversário) = lembrete. ' +
   'Água, refeições, higiene, sono, humor, medidas e remédios têm ferramentas próprias (não crie hábito para isso). ' +
   'Contas fixas do mês ficam no Financeiro (ver_contas, pagar_conta). Tarefas com etapas usam passos (ver_tarefa, marcar_passo). ' +
+  'Listas (compras…), ideias e lembretes rápidos ficam nas Notas (ver_notas, nota, itens_da_nota); uma nota pode ser ligada a uma tarefa (ligar_nota). ' +
   'Também dá para editar, apagar, desmarcar e mudar um hábito só num dia, como no app. ' +
   'Para concluir, editar ou apagar, ache o id com ver_dia, buscar, ver_contas ou ver_remedios. Antes de apagar, confirme com a pessoa. ' +
   'Responda curto e confirme o que foi feito.'

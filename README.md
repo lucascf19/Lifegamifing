@@ -54,3 +54,11 @@ Para ligar (uma vez):
 4. Em `src/lib/projeto.ts`, `PUSH_FIREBASE = true` (sem o google-services.json o app fecha ao registrar o push).
 
 Teste da v14 num Postgres local: ver o topo de `supabase/tests/v14_avisos_agenda.sql`.
+
+## Notas (v18)
+
+Aba **📝 Notas**, estilo Keep: notas de texto e listas com checkbox, com cor, fixar, arquivar e busca. Cada nota pode ser
+compartilhada com a parceria (os dois editam e marcam; só o dono apaga ou desliga) e atualiza na hora pelo Realtime.
+Uma tarefa pode ter uma nota ligada (`tarefas.nota_id`): botão ✅ na nota e 📝 no resumo da tarefa.
+No conector: `ver_notas`, `nota`, `itens_da_nota`, `ligar_nota` (e `nota_id` em criar/editar tarefa).
+Teste da v18 num Postgres local: `supabase/tests/v18_notas.sql`.
