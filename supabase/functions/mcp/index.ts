@@ -10,15 +10,23 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createMcpHandler, McpServer } from 'npm:@modelcontextprotocol/server@^2.5.0'
 import { pipeline } from 'npm:@supabase/middleware@^1.0.0'
 import { withOAuthProtectedResource, withSupabase } from 'npm:@supabase/server@^1.10.0'
-import { erro, ferramentas } from './ferramentas.ts'
+import { erro, ferramentas as basicas } from './ferramentas.ts'
+import { corpo } from './corpo.ts'
+import { contas } from './contas.ts'
+import { mais } from './mais.ts'
+
+// Tudo o que o app faz (pedido do Lucas, 15/12/2026): toda feature nova do app ganha ferramenta aqui.
+const ferramentas = { ...basicas, ...corpo, ...contas, ...mais }
 
 const INSTRUCOES =
   'LifeGaming é o app de rotina e agenda (gamificado, estilo RPG) de uma pessoa com TDAH. ' +
-  'Use as ferramentas para anotar na hora o que ela disser (tarefa, hábito, evento ou lembrete) e para marcar coisas como feitas. ' +
+  'Use as ferramentas para anotar na hora o que ela disser e para marcar coisas como feitas: dá para fazer pelo Claude tudo o que se faz no app. ' +
   'Datas e horas são do horário de Brasília. Na dúvida entre tipos: coisa para fazer = tarefa; ' +
   'algo com hora marcada e lugar = evento; rotina que repete = hábito; data só para lembrar (aniversário) = lembrete. ' +
+  'Água, refeições, higiene, sono, humor, medidas e remédios têm ferramentas próprias (não crie hábito para isso). ' +
+  'Contas fixas do mês ficam no Financeiro (ver_contas, pagar_conta). Tarefas com etapas usam passos (ver_tarefa, marcar_passo). ' +
   'Também dá para editar, apagar, desmarcar e mudar um hábito só num dia, como no app. ' +
-  'Para concluir, editar ou apagar, ache o id com ver_dia ou buscar. Antes de apagar, confirme com a pessoa. ' +
+  'Para concluir, editar ou apagar, ache o id com ver_dia, buscar, ver_contas ou ver_remedios. Antes de apagar, confirme com a pessoa. ' +
   'Responda curto e confirme o que foi feito.'
 
 Deno.serve(
@@ -28,7 +36,7 @@ Deno.serve(
       // Só as coisas da própria pessoa (o banco também deixa ver os eventos do parceiro na agenda do casal).
       const eu = userClaims!.id
       const handler = createMcpHandler(() => {
-        const server = new McpServer({ name: 'lifegaming', version: '1.0.0' }, { instructions: INSTRUCOES })
+        const server = new McpServer({ name: 'lifegaming', version: '2.0.0' }, { instructions: INSTRUCOES })
         for (const [nome, f] of Object.entries(ferramentas)) {
           server.registerTool(
             nome,
