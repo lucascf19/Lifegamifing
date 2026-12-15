@@ -9,6 +9,8 @@ import { Agenda } from './screens/Agenda'
 import { Tarefas } from './screens/Tarefas'
 import { Heroi } from './screens/Heroi'
 import { Financeiro } from './screens/Financeiro'
+import { Notas, Sobreposicoes } from './screens/Notas'
+import { NotasProvider } from './lib/notas'
 import { AgendaPublica } from './screens/AgendaPublica'
 import { Nav, type Aba } from './components/Nav'
 import { HumorModal } from './components/HumorModal'
@@ -43,7 +45,9 @@ function AppLogado() {
   if (!sessao) return <Login />
   return (
     <StoreProvider userId={sessao.user.id} key={sessao.user.id}>
-        <Jogo />
+        <NotasProvider>
+          <Jogo />
+        </NotasProvider>
     </StoreProvider>
   )
 }
@@ -100,9 +104,11 @@ function Jogo() {
         {aba === 'inicio' && <Inicio irPara={setAba} />}
         {aba === 'calendario' && <Agenda />}
         {aba === 'tarefas' && <Tarefas />}
+        {aba === 'notas' && <Notas />}
         {aba === 'financeiro' && <Financeiro />}
         {aba === 'heroi' && <Heroi />}
       </main>
+      <Sobreposicoes />
       <Pendencias />
       <HumorModal />
       <DoseModal />

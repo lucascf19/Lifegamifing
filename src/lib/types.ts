@@ -89,6 +89,8 @@ export interface Tarefa {
   cronometro?: boolean
   /** v16: passo a passo (vem de tarefa_passos, montado pelo app; vazio = tarefa simples) */
   passos?: TarefaPasso[]
+  /** v18: nota ligada (minha ou compartilhada comigo pela parceria) */
+  nota_id?: string | null
   concluida_em: string | null
   xp: number
   hp: number
@@ -376,4 +378,30 @@ export interface ContaMes {
   valor: number | null
   pago_em: string | null
   pago_por: string | null
+}
+
+/** v18: nota (estilo Keep). `tipo` lista = itens com checkbox; texto = texto livre. */
+export interface Nota {
+  id: string
+  user_id: string
+  tipo: 'texto' | 'lista'
+  titulo: string
+  texto: string
+  cor: string | null
+  fixada: boolean
+  arquivada: boolean
+  /** Compartilhada com a parceria: os dois editam; só o dono apaga e desliga. */
+  compartilhada: boolean
+  created_at: string
+  updated_at: string
+  /** Montado pelo app a partir de nota_itens (só nas listas). */
+  itens: NotaItem[]
+}
+
+export interface NotaItem {
+  id: string
+  nota_id: string
+  texto: string
+  feito: boolean
+  ordem: number
 }

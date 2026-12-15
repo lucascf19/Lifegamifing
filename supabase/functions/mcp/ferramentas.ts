@@ -7,6 +7,7 @@ import { diaDaSemana, diaEm, horaEm, instante, lembreteOcorreEm, ocorreEm } from
 import { type Cliente, type Resposta, data, erro, falhou, hora, ok, peso } from './comum.ts'
 import { corpoDoDia, remediosDoDia } from './corpo.ts'
 import { contasDoDia } from './contas.ts'
+import { nomeDaNota, notasDasTarefas } from './notas.ts'
 
 // ---------- Campos comuns ----------
 const diasSemana = z.array(z.number().int().min(0).max(6)).max(7)
@@ -39,7 +40,7 @@ export const ferramentas = {
       const d = dia ?? hoje
       const dow = diaDaSemana(d)
       const [tar, mis, exc, comp, conc, lem] = await Promise.all([
-        sb.from('tarefas').select('id,titulo,data_limite,hora,prazo,prioridade,concluida_em,repete').eq('user_id', eu)
+        sb.from('tarefas').select('id,titulo,data_limite,hora,prazo,prioridade,concluida_em,repete,nota_id').eq('user_id', eu)
           .or(`concluida_em.is.null,data_limite.eq.${d}`).order('created_at').limit(500),
         sb.from('missoes').select('id,titulo,dias,horario').eq('user_id', eu).eq('tipo', 'rotina').eq('arquivada', false).order('created_at'),
         sb.from('missao_excecoes').select('missao_id,dia,novo_dia,novo_horario').eq('user_id', eu).or(`dia.eq.${d},novo_dia.eq.${d}`),
@@ -53,14 +54,17 @@ export const ferramentas = {
 
       // deno-lint-ignore no-explicit-any
       const tarefas = tar.data as any[]
+      // v18: a nota ligada vem junto (ex.: medidas da prateleira na tarefa de pôr a prateleira).
+      const notasLigadas = await notasDasTarefas(sb, tarefas.map((t) => t.nota_id))
+      const comNota = (t: { nota_id?: string | null }) => (t.nota_id && notasLigadas.has(t.nota_id) ? { nota: notasLigadas.get(t.nota_id) } : {})
       const doDia = tarefas.filter((t) => t.data_limite === d)
-        .map((t) => ({ id: t.id, titulo: t.titulo, hora: t.hora?.slice(0, 5) ?? null, feita: !!t.concluida_em }))
+        .map((t) => ({ id: t.id, titulo: t.titulo, hora: t.hora?.slice(0, 5) ?? null, feita: !!t.concluida_em, ...comNota(t) }))
       const atrasadas = d === hoje
         ? tarefas.filter((t) => !t.concluida_em && t.data_limite && t.data_limite < hoje)
-          .map((t) => ({ id: t.id, titulo: t.titulo, data: t.data_limite }))
+          .map((t) => ({ id: t.id, titulo: t.titulo, data: t.data_limite, ...comNota(t) }))
         : []
       const semData = tarefas.filter((t) => !t.concluida_em && !t.data_limite)
-        .map((t) => ({ id: t.id, titulo: t.titulo }))
+        .map((t) => ({ id: t.id, titulo: t.titulo, ...comNota(t) }))
 
       // deno-lint-ignore no-explicit-any
       const excecoes = exc.data as any[]
@@ -106,28 +110,35 @@ export const ferramentas = {
   buscar: {
     titulo: 'Buscar itens',
     descricao:
-      'Procura tarefas, hábitos, eventos e lembretes pelo nome (parte do texto). Use para achar o id antes de concluir, editar ou apagar.',
+      'Procura tarefas, hábitos, eventos, lembretes e notas pelo nome (parte do texto; nas notas, também no conteúdo). Use para achar o id antes de concluir, editar ou apagar.',
     entrada: z.object({ texto: z.string().trim().min(2).max(80) }),
     somenteLeitura: true,
     async rodar(sb: Cliente, { texto }: { texto: string }, eu: string): Promise<Resposta> {
       const padrao = `%${texto.replace(/[%_\\]/g, (c) => '\\' + c)}%`
-      const [tar, mis, comp, lem] = await Promise.all([
-        sb.from('tarefas').select('id,titulo,data_limite,hora,concluida_em').eq('user_id', eu).ilike('titulo', padrao)
+      // No .or() do PostgREST, vírgula e parênteses quebram o filtro: troca por curinga.
+      const padraoOr = `"${padrao.replace(/[,()"]/g, '_')}"`
+      const [tar, mis, comp, lem, nts] = await Promise.all([
+        sb.from('tarefas').select('id,titulo,data_limite,hora,concluida_em,nota_id').eq('user_id', eu).ilike('titulo', padrao)
           .order('concluida_em', { ascending: false, nullsFirst: true }).limit(15),
         sb.from('missoes').select('id,titulo,dias,horario').eq('user_id', eu).eq('tipo', 'rotina').eq('arquivada', false).ilike('titulo', padrao).limit(15),
         sb.from('compromissos').select('id,titulo,inicio,repete').eq('user_id', eu).ilike('titulo', padrao).order('inicio', { ascending: false }).limit(15),
         sb.from('lembretes').select('id,titulo,dia,hora,repete').eq('user_id', eu).ilike('titulo', padrao).limit(15),
+        // v18: notas (minhas e as compartilhadas comigo). Sem a migração, segue sem notas.
+        sb.from('notas').select('id,tipo,titulo,texto').or(`titulo.ilike.${padraoOr},texto.ilike.${padraoOr}`).limit(15),
       ])
+      const notasLigadas = await notasDasTarefas(sb, tar.data?.map((t: { nota_id: string | null }) => t.nota_id) ?? [])
       for (const r of [tar, mis, comp, lem]) falhou(r.error)
       return ok({
         // deno-lint-ignore no-explicit-any
-        tarefas: tar.data.map((t: any) => ({ id: t.id, titulo: t.titulo, data: t.data_limite, hora: t.hora?.slice(0, 5) ?? null, feita: !!t.concluida_em })),
+        tarefas: tar.data.map((t: any) => ({ id: t.id, titulo: t.titulo, data: t.data_limite, hora: t.hora?.slice(0, 5) ?? null, feita: !!t.concluida_em, ...(t.nota_id && notasLigadas.has(t.nota_id) ? { nota: notasLigadas.get(t.nota_id) } : {}) })),
         // deno-lint-ignore no-explicit-any
         habitos: mis.data.map((m: any) => ({ id: m.id, titulo: m.titulo, dias: m.dias?.length ? m.dias.map((x: number) => DIA_SEM[x]) : 'todo dia', horario: m.horario?.slice(0, 5) ?? null })),
         // deno-lint-ignore no-explicit-any
         eventos: comp.data.map((c: any) => ({ id: c.id, titulo: c.titulo, data: diaEm(new Date(c.inicio)), hora: horaEm(new Date(c.inicio)), repete: c.repete })),
         // deno-lint-ignore no-explicit-any
         lembretes: lem.data.map((l: any) => ({ id: l.id, titulo: l.titulo, data: l.dia, hora: l.hora?.slice(0, 5) ?? null, repete: l.repete })),
+        // deno-lint-ignore no-explicit-any
+        notas: nts.error ? [] : nts.data.map((n: any) => ({ nota_id: n.id, nome: nomeDaNota(n), tipo: n.tipo })),
       })
     },
   },
@@ -152,6 +163,7 @@ export const ferramentas = {
       repete: repete.optional(),
       repete_dias: diasSemana.optional().describe('0 = domingo … 6 = sábado. Só com repete = "dias".'),
       passos: passos.optional(),
+      nota_id: z.string().uuid().optional().describe('Nota (de ver_notas) para ligar na tarefa.'),
     }),
     // deno-lint-ignore no-explicit-any
     async rodar(sb: Cliente, a: any): Promise<Resposta> {
@@ -163,6 +175,7 @@ export const ferramentas = {
         hora: dataFinal && a.hora ? a.hora : null, duracao_min: a.duracao_min || null,
         energia: a.energia ?? 'mp', notas: a.notas?.trim() || null,
         repete: a.repete ?? null, repete_dias: a.repete === 'dias' ? a.repete_dias : [],
+        ...(a.nota_id ? { nota_id: a.nota_id } : {}),
         // Com passos, o peso da tarefa é o maior entre eles (igual ao app).
         // deno-lint-ignore no-explicit-any
         ...(a.passos?.length ? { peso: Math.max(...a.passos.map((p: any) => p.peso ?? 2)) } : a.peso ? { peso: a.peso } : {}),
@@ -334,6 +347,7 @@ export const ferramentas = {
       notas: z.string().max(2000).nullable().optional(),
       repete: repete.nullable().optional(),
       repete_dias: diasSemana.optional(),
+      nota_id: z.string().uuid().nullable().optional().describe('Liga uma nota (de ver_notas); null solta.'),
     }),
     idempotente: true,
     // deno-lint-ignore no-explicit-any
@@ -345,6 +359,7 @@ export const ferramentas = {
       for (const k of ['titulo', 'prazo', 'prioridade', 'peso', 'energia'] as const) if (a[k] !== undefined) c[k] = a[k]
       if (a.duracao_min !== undefined) c.duracao_min = a.duracao_min || null
       if (a.notas !== undefined) c.notas = a.notas?.trim() || null
+      if (a.nota_id !== undefined) c.nota_id = a.nota_id
       const dataNova = a.data !== undefined ? a.data : t.data.data_limite
       if (a.data !== undefined) {
         c.data_limite = a.data

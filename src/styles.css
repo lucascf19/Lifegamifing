@@ -741,3 +741,51 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .cronometro.acabou .cronometro-tempo { color: var(--perigo, #d33); }
 .cronometro-botoes { display: flex; gap: 8px; width: 100%; }
 .cronometro-botoes .btn { flex: 1; white-space: nowrap; }
+
+/* ===== v18: Notas (estilo Keep) ===== */
+@media (max-width: 420px) { .nav-icone { font-size: 23px; width: 30px; } .nav-nome { font-size: 9.5px; } }
+.notas-grupo { margin: 4px 2px -4px; font-family: var(--pixel); font-size: 11px; color: var(--tela-texto-suave); letter-spacing: .5px; }
+.notas-grade { columns: 2 150px; column-gap: 10px; }
+.nota-cartao {
+  break-inside: avoid; margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--superficie); color: var(--tinta-texto); border: 3px solid var(--linha);
+  border-radius: calc(12px * var(--raio)); padding: 10px 12px; box-shadow: 0 4px 0 var(--sombra-tinta);
+}
+.nota-cartao.com-cor, .nota-aberta.com-cor { background: color-mix(in srgb, var(--nota-cor) 38%, var(--superficie)); border-color: color-mix(in srgb, var(--nota-cor) 70%, var(--linha)); }
+.nota-cartao-corpo { display: flex; flex-direction: column; gap: 6px; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.nota-titulo { font-size: 16px; font-weight: 900; overflow-wrap: anywhere; }
+.nota-texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; max-height: 12.5em; overflow: hidden; }
+.nota-texto.vazia, .nota-mais { color: var(--texto-suave); font-size: 13px; cursor: pointer; }
+.nota-itens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.nota-itens li { display: flex; align-items: center; gap: 8px; }
+.nota-itens.mini li { font-size: 14px; overflow-wrap: anywhere; }
+.nota-itens.mini .check { width: 24px; height: 24px; flex: none; font-size: 12px; }
+.nota-itens li.feito input, .nota-itens li.feito span { text-decoration: line-through; opacity: .55; }
+.nota-itens input { flex: 1; min-width: 0; border: 0; border-bottom: 2px dashed transparent; background: none; font: inherit; font-size: 16px; color: inherit; padding: 6px 0; outline: none; }
+.nota-itens input:focus { border-bottom-color: var(--pontilhado); }
+.btn-x.mini { width: 28px; height: 28px; font-size: 12px; flex: none; opacity: .6; }
+.nota-selos { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 800; color: var(--texto-suave); }
+.nota-aberta { display: flex; flex-direction: column; gap: 10px; border-radius: calc(10px * var(--raio)); padding: 4px; color: var(--tinta-texto); }
+.nota-aberta.com-cor { padding: 10px; border: 2px solid; }
+.nota-campo-titulo { border: 0; background: none; font: inherit; font-size: 19px; font-weight: 900; color: inherit; padding: 4px 0; outline: none; }
+.nota-campo-texto { border: 0; background: none; font: inherit; font-size: 16px; color: inherit; resize: vertical; min-height: 9em; outline: none; padding: 0; }
+.nota-novo-item { display: flex; align-items: center; gap: 10px; color: var(--texto-suave); }
+.nota-novo-item span { width: 34px; text-align: center; font-weight: 900; }
+.nota-novo-item input { flex: 1; min-width: 0; border: 0; border-bottom: 2px dashed var(--pontilhado); background: none; font: inherit; font-size: 16px; padding: 8px 0; outline: none; color: var(--tinta-texto); }
+.nota-aberta > .btn-inline { align-self: flex-start; color: var(--tinta-texto); }
+.nota-tarefa, .tarefa-nota { display: flex; flex-direction: column; gap: 8px; }
+.nota-tarefa .btn-inline, .tarefa-nota .btn-inline { align-self: flex-start; color: var(--tinta-texto); }
+.nota-tarefa .btn, .tarefa-nota .btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nota-tarefa-painel { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 2px dashed var(--linha); border-radius: calc(10px * var(--raio)); }
+.nota-tarefa-painel label { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: 14px; }
+.nota-tarefa-painel .btn { white-space: normal; }
+.pilula-data { border: 2px solid var(--linha); border-radius: 999px; padding: 3px 8px; font: inherit; font-size: 12.5px; background: var(--superficie); color: var(--tinta-texto); }
+.nota-barra { display: flex; justify-content: space-between; gap: 4px; border-top: 2px dashed var(--pontilhado); padding-top: 8px; }
+.nota-barra button { flex: 1; height: 42px; font-size: 20px; background: none; border: 2px solid transparent; border-radius: calc(8px * var(--raio)); color: var(--tinta-texto); }
+.nota-barra button.on { border-color: var(--linha); background: var(--superficie); }
+.nota-cores { display: flex; flex-wrap: wrap; gap: 8px; }
+.nota-cor { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--linha); font-weight: 900; color: var(--tinta-texto); }
+.nota-cor.on { box-shadow: 0 0 0 3px var(--tinta-texto); }
+.nota-rodape { color: var(--texto-suave); font-size: 12px; }
+.btn-nota-linha { flex: none; width: 34px; height: 34px; border: 2px solid var(--linha); border-radius: calc(8px * var(--raio)); background: var(--superficie); font-size: 16px; }
+.nota-tarefa > .btn small { display: block; font-family: var(--texto); font-size: 13px; font-weight: 800; letter-spacing: 0; text-transform: none; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; }
