@@ -815,3 +815,8 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .nota-painel-acoes select { flex: 1; min-width: 150px; font: inherit; font-size: 13px; padding: 5px 8px; border: 2px solid var(--linha); border-radius: 999px; background: var(--superficie); color: var(--tinta-texto); }
 .nota-tela .nota-cores { padding: 8px 14px; justify-content: center; }
 .nota-tela .nota-barra { padding: 6px 10px; max-width: 720px; width: 100%; margin: 0 auto; }
+
+/* Tarefas urgentes no topo do Início */
+.urgentes { border-color: var(--perigo); }
+.urgentes .caixa-titulo { color: var(--perigo); }
+.urgentes .passou small { color: var(--atraso-texto); font-weight: 700; }

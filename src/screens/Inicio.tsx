@@ -15,6 +15,7 @@ import { OpcoesItem, type ItemAberto } from './OpcoesItem'
 import { LinhaDeslizar } from '../components/Deslizar'
 import { MudarData } from '../components/MudarData'
 import { compararTarefas } from '../lib/ordemTarefas'
+import { tarefasUrgentes } from '../lib/urgentes'
 import type { Tarefa } from '../lib/types'
 import { motorHoje, motorLigado } from '../lib/motorApp'
 import { contasDoDia } from '../lib/financeiro'
@@ -58,15 +59,20 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const recuperacao = escudos.includes(hoje)
   const humorHoje = humores.find((x) => x.dia === hoje)
 
+  // Urgentes (Alta ou Crítico, atrasadas ou de hoje): bloco no topo; saem das listas de baixo.
+  const urgentes = tarefasUrgentes(tarefas, hoje)
+  const ehUrg = new Set(urgentes.map((t) => t.id))
+
   const itens = itensDoDia(hoje, missoes, compromissos, conclusoes, tarefas)
   const { atual, proximo } = agoraEProximo(itens, agora)
   const principal = atual ?? proximo
 
   // "Hoje pela frente": tudo do dia que ainda não foi feito (com remédios), menos o que já está em AGORA.
   const doDia = itensDoDia(hoje, missoes, compromissos, conclusoes, tarefas, remedios, doses)
-  const pendentes = doDia.filter((i) => !i.feito && !(principal && i.tipo === principal.tipo && i.id === principal.id))
+  const pendentes = doDia.filter((i) => !i.feito && !(principal && i.tipo === principal.tipo && i.id === principal.id)
+    && !(i.tipo === 'tarefa' && ehUrg.has(i.id)))
   const feitosDia = doDia.filter((i) => i.feito).length
-  const tarefasHoje = tarefasDoDia(hoje, tarefas).filter((t) => !t.concluida_em)
+  const tarefasHoje = tarefasDoDia(hoje, tarefas).filter((t) => !t.concluida_em && !ehUrg.has(t.id))
   // v12: contas atrasadas e as que vencem hoje ficam no TOPO de "Hoje pela frente".
   const contasHoje = contasDoDia(store.contaMeses, hoje)
   const rotinasSemHora = missoes.filter((m) => !horarioNoDia(m, hoje) && rotinaDoDia(m, hoje) && !conclusoes.some((c) => c.missao_id === m.id && c.dia === hoje))
@@ -80,7 +86,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
       : i.tipo === 'remedio' ? alternarDose(i.remedio.id, hoje, i.horario) : alternarMissao(i.id, hoje)
   const habitos = missoes.filter((m) => rotinaDoDia(m, hoje))
   const feitos = new Set(conclusoes.filter((c) => c.dia === hoje && c.missao_id).map((c) => c.missao_id))
-  const curtas = tarefas.filter((t) => !t.concluida_em && t.prazo === 'curto')
+  const curtas = tarefas.filter((t) => !t.concluida_em && t.prazo === 'curto' && !ehUrg.has(t.id))
     .sort(compararTarefas) // mesma ordem da tela Tarefas (dia, ordem manual, hora, prioridade)
 
 
@@ -90,6 +96,29 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         <h1>{px(dataBonita(agora).toUpperCase())}</h1>
         <p className="sub">{saudacao(agora)}, {heroi.nome}!</p>
       </header>
+
+      {urgentes.length > 0 && (
+        <Caixa titulo={`🚨 URGENTE · ${urgentes.length}`} className="urgentes">
+          <ul className="lista">
+            {urgentes.map((t) => {
+              const atrasada = t.data_limite! < hoje
+              return (
+                <Linha key={'u' + t.id} tarefa={t} aoDeslizar={setMudarData} className={atrasada ? 'passou' : ''}>
+                  <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)}</span>
+                  <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
+                    <span className="item-titulo">{t.titulo}</span>
+                    <small>
+                      {atrasada ? `⚠ atrasada desde ${t.data_limite!.slice(8, 10)}/${t.data_limite!.slice(5, 7)}` : `hoje${t.hora ? ` · ${t.hora.slice(0, 5)}` : ''}`}
+                      {t.peso === 4 ? ' · crítico' : ''}
+                    </small>
+                  </button>
+                  <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
+                </Linha>
+              )
+            })}
+          </ul>
+        </Caixa>
+      )}
 
       <Caixa className="status">
         <div className="status-linha">
