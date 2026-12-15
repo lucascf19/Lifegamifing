@@ -278,6 +278,15 @@ const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julh
 export const nomeMes = (comp: string) => `${MESES[Number(comp.slice(5, 7)) - 1]} ${comp.slice(0, 4)}`
 export const nomeMesCurto = (comp: string) => `${MESES[Number(comp.slice(5, 7)) - 1].slice(0, 3)}/${comp.slice(2, 4)}`
 
+/**
+ * Conta dividida entre 2 pessoas: o que sobra para a outra quando uma já tem valor.
+ * Total sem valor → null (não dá para saber o restante). Nunca negativo.
+ */
+export function restanteDaDivisao(total: number | null | undefined, parte: number | null | undefined): number | null {
+  if (total == null || parte == null) return null
+  return arred(Math.max(0, total - parte))
+}
+
 /** "R$ 1.234,56" / "1234,56" / "1234.56" → número. Vazio → null. */
 export function lerValor(t: string): number | null {
   const s = t.replace(/[^\d,.-]/g, '').trim()
