@@ -26,6 +26,14 @@ const peso = z.number().int().min(1).max(4)
 const repete = z.enum(['semanal', 'quinzenal', 'mensal', 'dias'])
   .describe('Repetição. "dias" usa repete_dias (dias da semana).')
 
+const passos = z.array(z.object({
+  titulo: z.string().trim().min(1).max(140),
+  peso: peso.optional(),
+  intervalo_min: z.number().int().min(0).max(1440).optional()
+    .describe('Alarme: minutos depois de concluir o passo anterior (ex.: 60 = "a máquina leva 1h").'),
+})).min(1).max(20)
+  .describe('Passo a passo da tarefa, na ordem. A tarefa vale a soma dos pesos e só pontua quando todos os passos forem feitos.')
+
 const DIA_SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 
 export const ferramentas = {
@@ -131,7 +139,8 @@ export const ferramentas = {
     titulo: 'Criar tarefa',
     descricao:
       'Cria uma tarefa (coisa para fazer uma vez, ou que repete). Sem data, fica em "sem data". ' +
-      'Com data e hora, aparece na agenda daquele horário. Datas no horário de Brasília.',
+      'Com data e hora, aparece na agenda daquele horário. Datas no horário de Brasília. ' +
+      'Para tarefas com etapas (ex.: lavar roupa: pôr na máquina, estender, recolher), mande passos.',
     entrada: z.object({
       titulo: z.string().trim().min(1).max(140),
       data: data.optional().describe('Prazo, AAAA-MM-DD.'),
@@ -145,6 +154,7 @@ export const ferramentas = {
       notas: z.string().max(2000).optional(),
       repete: repete.optional(),
       repete_dias: diasSemana.optional().describe('0 = domingo … 6 = sábado. Só com repete = "dias".'),
+      passos: passos.optional(),
     }),
     // deno-lint-ignore no-explicit-any
     async rodar(sb: Cliente, a: any): Promise<Resposta> {
@@ -156,10 +166,22 @@ export const ferramentas = {
         hora: dataFinal && a.hora ? a.hora : null, duracao_min: a.duracao_min || null,
         energia: a.energia ?? 'mp', notas: a.notas?.trim() || null,
         repete: a.repete ?? null, repete_dias: a.repete === 'dias' ? a.repete_dias : [],
-        ...(a.peso ? { peso: a.peso } : {}),
+        // Com passos, o peso da tarefa é o maior entre eles (igual ao app).
+        // deno-lint-ignore no-explicit-any
+        ...(a.passos?.length ? { peso: Math.max(...a.passos.map((p: any) => p.peso ?? 2)) } : a.peso ? { peso: a.peso } : {}),
       }).select('id,titulo,data_limite,hora').single()
       falhou(r.error)
-      return ok({ criada: 'tarefa', ...r.data, hora: r.data.hora?.slice(0, 5) ?? null })
+      if (a.passos?.length) {
+        // deno-lint-ignore no-explicit-any
+        const ps = await sb.from('tarefa_passos').insert(a.passos.map((p: any, i: number) => ({
+          tarefa_id: r.data.id, ordem: i, titulo: p.titulo, peso: p.peso ?? 2, intervalo_min: p.intervalo_min ?? null,
+        })))
+        if (ps.error) {
+          await sb.from('tarefas').delete().eq('id', r.data.id) // não deixa tarefa pela metade
+          falhou(ps.error)
+        }
+      }
+      return ok({ criada: 'tarefa', ...r.data, hora: r.data.hora?.slice(0, 5) ?? null, passos: a.passos?.length ?? 0 })
     },
   },
 

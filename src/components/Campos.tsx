@@ -86,22 +86,24 @@ export function SeletorAlvo({ alvo, aoMudar }: { alvo: Alvo; aoMudar: (a: Alvo) 
   )
 }
 
-export function SeletorPeso({ peso, tolerancia, temHorario, aoMudar }: {
+export function SeletorPeso({ peso, tolerancia, temHorario, aoMudar, soTolerancia = false }: {
   peso: Peso; tolerancia: number; temHorario: boolean; aoMudar: (p: Peso, tol: number) => void
+  /** Passo a passo: o peso vem de cada passo; aqui só a tolerância. */
+  soTolerancia?: boolean
 }) {
   const [abrir, setAbrir] = useState(false)
   return (
     <div className="campo">
-      <span>Peso</span>
-      <div className="segmentos peso">
+      <span>{soTolerancia ? 'Tolerância' : 'Peso'}</span>
+      {!soTolerancia && <div className="segmentos peso">
         {([1, 2, 3, 4] as const).map((p) => (
           <button key={p} type="button" className={peso === p ? `on peso-${p}` : ''} onClick={() => aoMudar(p, tolerancia)}>
             {PESO_NOME[p]}<br /><small>+{XP_POR_PESO[p]} XP</small>
           </button>
         ))}
-      </div>
+      </div>}
       <small className="dica">
-        {peso === 4 ? '🔒 Crítico: o escudo não protege e "não vou hoje" não livra.' : `Se não fizer: −${DANO_FALHA[peso]} de energia.`}{' '}
+        {soTolerancia ? 'Cada passo que atrasar perde conforme o próprio peso.' : peso === 4 ? '🔒 Crítico: o escudo não protege e "não vou hoje" não livra.' : `Se não fizer: −${DANO_FALHA[peso]} de energia.`}{' '}
         <button type="button" className="btn-inline" onClick={() => setAbrir((x) => !x)}>
           ⏳ Tolerância: {textoTolerancia(tolerancia)}{temHorario ? ' depois do horário' : ' depois do fim do dia'} {abrir ? '▴' : '▾'}
         </button>

@@ -6,7 +6,7 @@ import { textoData } from '../lib/adiar'
 import type { Compromisso, Missao, Tarefa } from '../lib/types'
 import { Modal } from '../components/ui'
 import { MissaoForm, CompromissoForm } from './Formularios'
-import { TarefaForm } from './Tarefas'
+import { TarefaAberta } from './ResumoTarefa'
 
 /** O que foi tocado na tela inicial / calendário. */
 export type ItemAberto =
@@ -15,9 +15,9 @@ export type ItemAberto =
   | { tipo: 'compromisso'; comp: Compromisso; dia: string }
 
 /** Tocar num item abre isto: rotina → opções (pular hoje / mudar só esta vez / editar);
- *  tarefa e compromisso → o formulário de edição direto. */
+ *  tarefa → resumo rápido (editar pelo lápis); compromisso → o formulário de edição direto. */
 export function OpcoesItem({ item, aoFechar }: { item: ItemAberto; aoFechar: () => void }) {
-  if (item.tipo === 'tarefa') return <TarefaForm tarefa={item.tarefa} prazoInicial={item.tarefa.prazo} aoFechar={aoFechar} />
+  if (item.tipo === 'tarefa') return <TarefaAberta tarefa={item.tarefa} aoFechar={aoFechar} />
   if (item.tipo === 'compromisso') return <CompromissoForm comp={item.comp} diaInicial={item.dia} aoFechar={aoFechar} />
   return <OpcoesRotina missao={item.missao} dia={item.dia} aoFechar={aoFechar} />
 }
