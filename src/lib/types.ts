@@ -156,6 +156,8 @@ export interface Parceria {
 export interface AgendaLink {
   token: string
   esconder_titulos: boolean
+  /** v17: o que o link mostra (sem a migração, vem undefined = só eventos) */
+  opcoes?: Partial<import('./fotoDia').OpcoesLink> | null
 }
 
 export interface Missao {
