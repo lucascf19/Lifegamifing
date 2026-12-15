@@ -819,3 +819,8 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .nota-cartao { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .nota-cartao:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--sombra-tinta); }
 .nota-check { display: inline-flex; flex: none; }
+
+/* Tarefas urgentes no topo do Início */
+.urgentes { border-color: var(--perigo); }
+.urgentes .caixa-titulo { color: var(--perigo); }
+.urgentes .passou small { color: var(--atraso-texto); font-weight: 700; }

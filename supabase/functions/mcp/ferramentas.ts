@@ -8,6 +8,7 @@ import { type Cliente, type Resposta, data, erro, falhou, hora, ok, peso } from 
 import { corpoDoDia, remediosDoDia } from './corpo.ts'
 import { contasDoDia } from './contas.ts'
 import { nomeDaNota, notasDasTarefas } from './notas.ts'
+import { tarefasUrgentes } from './urgentes_regras.ts'
 
 // ---------- Campos comuns ----------
 const diasSemana = z.array(z.number().int().min(0).max(6)).max(7)
@@ -30,7 +31,8 @@ export const ferramentas = {
   ver_dia: {
     titulo: 'Ver o dia',
     descricao:
-      'Mostra o que a pessoa tem num dia (padrão: hoje, horário de Brasília): tarefas, hábitos, eventos e lembretes, ' +
+      'Mostra o que a pessoa tem num dia (padrão: hoje, horário de Brasília). Começa por "urgentes": tarefas de prioridade Alta ou peso Crítico ' +
+        'atrasadas ou vencendo no dia (fale delas primeiro, como o topo do Início do app). Depois: tarefas, hábitos, eventos e lembretes, ' +
       'com os ids e se já foram feitos. Também lista tarefas atrasadas e tarefas sem data, água, refeições, higiene, sono, ' +
       'doses de remédio e contas a pagar (vencendo no dia ou atrasadas). Use antes de concluir algo.',
     entrada: z.object({ dia: data.optional().describe('AAAA-MM-DD. Padrão: hoje.') }),
@@ -40,7 +42,7 @@ export const ferramentas = {
       const d = dia ?? hoje
       const dow = diaDaSemana(d)
       const [tar, mis, exc, comp, conc, lem] = await Promise.all([
-        sb.from('tarefas').select('id,titulo,data_limite,hora,prazo,prioridade,concluida_em,repete,nota_id').eq('user_id', eu)
+        sb.from('tarefas').select('id,titulo,data_limite,hora,prazo,prioridade,peso,concluida_em,repete,nota_id').eq('user_id', eu)
           .or(`concluida_em.is.null,data_limite.eq.${d}`).order('created_at').limit(500),
         sb.from('missoes').select('id,titulo,dias,horario').eq('user_id', eu).eq('tipo', 'rotina').eq('arquivada', false).order('created_at'),
         sb.from('missao_excecoes').select('missao_id,dia,novo_dia,novo_horario').eq('user_id', eu).or(`dia.eq.${d},novo_dia.eq.${d}`),
@@ -63,6 +65,12 @@ export const ferramentas = {
         ? tarefas.filter((t) => !t.concluida_em && t.data_limite && t.data_limite < hoje)
           .map((t) => ({ id: t.id, titulo: t.titulo, data: t.data_limite, ...comNota(t) }))
         : []
+      // Urgentes: mesma regra do topo do Início (urgentes_regras.ts = src/lib/urgentes.ts).
+      const urgentes = tarefasUrgentes(tarefas, d).filter((t) => d === hoje || t.data_limite === d) // outro dia: só as dele
+        .map((t) => ({
+          id: t.id, titulo: t.titulo, data: t.data_limite, hora: t.hora?.slice(0, 5) ?? null,
+          atrasada: t.data_limite < d, prioridade_alta: t.prioridade === 1, critica: t.peso === 4, ...comNota(t),
+        }))
       const semData = tarefas.filter((t) => !t.concluida_em && !t.data_limite)
         .map((t) => ({ id: t.id, titulo: t.titulo, ...comNota(t) }))
 
@@ -100,7 +108,7 @@ export const ferramentas = {
       ])
 
       return ok({
-        dia: d, dia_da_semana: DIA_SEM[dow], hoje,
+        dia: d, dia_da_semana: DIA_SEM[dow], hoje, urgentes,
         tarefas: doDia, tarefas_atrasadas: atrasadas, tarefas_sem_data: semData,
         habitos, eventos, lembretes, corpo, remedios, contas_a_pagar: contas,
       })
