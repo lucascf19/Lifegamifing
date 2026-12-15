@@ -13,6 +13,7 @@ import { limiteMissao, limiteTarefa, sugestaoFeito } from './motorApp'
 import { horarioNoDia } from './game'
 import { escudosAgora } from './motor'
 import { perdidosNoEscudo, type Perdido } from './escudoAvisos'
+import { mesmaFoto, montarFotoDia, opcoesDoLink, type FotoDia, type OpcoesLink } from './fotoDia'
 
 function desligouEscudo(p: Perdido[]) {
   const base = 'Modo Recuperação desligado. As notificações do resto de hoje voltaram.'
@@ -135,7 +136,7 @@ interface Store extends Dados {
   salvarHeroi: (c: Partial<Pick<Heroi, 'nome' | 'classe' | 'altura_cm'>>) => Promise<void>
   salvarConfig: (c: Config) => Promise<void>
   alternarEscudo: () => Promise<void>
-  criarLinkAgenda: (esconder: boolean) => Promise<void>
+  criarLinkAgenda: (esconder: boolean, opcoes: OpcoesLink) => Promise<void>
   apagarLinkAgenda: () => Promise<void>
   // v12: Financeiro
   /** Cria um tipo (ou devolve o existente com o mesmo nome) e devolve o id. */
@@ -274,7 +275,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         supabase.from('humores').select('id,dia,sentimento,origem,referencia,created_at').gte('dia', desde).order('created_at', { ascending: false }).limit(3000),
         supabase.from('medidas').select('*').order('dia', { ascending: false }).limit(500),
         supabase.from('escudos').select('dia').gte('dia', desde),
-        supabase.from('agenda_links').select('token,esconder_titulos').maybeSingle(),
+        supabase.from('agenda_links').select('*').maybeSingle(),
         supabase.from('missao_excecoes').select('id,missao_id,dia,novo_dia,novo_horario')
           .or(`dia.gte.${desde},novo_dia.gte.${desde}`).limit(2000),
       ])
@@ -329,6 +330,21 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [recarregar, userId])
+
+  // v17: mantém o "print do dia" do link só-leitura em dia. Regrava só quando muda algo (ou virou o dia).
+  const fotoEnviada = useRef<FotoDia | null>(null)
+  useEffect(() => {
+    const lk = d.agendaLink
+    if (d.carregando || d.erro || !lk || lk.opcoes === undefined) return  // sem link ou sem a migração v17
+    const t = window.setTimeout(async () => {
+      const foto = montarFotoDia(d, opcoesDoLink(lk.opcoes), lk.esconder_titulos, userId)
+      if (mesmaFoto(foto, fotoEnviada.current)) return
+      const { error } = await supabase.from('agenda_links').update({ foto, foto_em: foto.gerada_em }).eq('token', lk.token)
+      if (error) console.warn('foto do dia', error.message)
+      else fotoEnviada.current = foto
+    }, 1500)
+    return () => window.clearTimeout(t)
+  }, [d, userId])
 
   const acao = useCallback(
     async (fn: () => Promise<void>, ok?: string) => {
@@ -677,10 +693,18 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       if (tem) avisar(desligouEscudo(perdidos), perdidos.length ? 7000 : 2600)
       else avisar('🛡 Dia de folga: hoje não conta. Nada tira energia, nenhuma notificação toca e a sequência está protegida.', 4000)
     },
-    criarLinkAgenda: (esconder) =>
+    criarLinkAgenda: (esconder, opcoes) =>
       acao(async () => {
-        if (d.agendaLink) falhou((await supabase.from('agenda_links').update({ esconder_titulos: esconder }).eq('token', d.agendaLink.token)).error)
-        else falhou((await supabase.from('agenda_links').insert({ esconder_titulos: esconder })).error)
+        // v17: opções + o print do dia já saem juntos. Sem a migração, cai no jeito antigo (só eventos).
+        const foto = montarFotoDia(d, opcoes, esconder, userId)
+        const comV17 = { esconder_titulos: esconder, opcoes, foto, foto_em: foto.gerada_em }
+        const salvar = (campos: object) => d.agendaLink
+          ? supabase.from('agenda_links').update(campos).eq('token', d.agendaLink.token)
+          : supabase.from('agenda_links').insert(campos)
+        const r = await salvar(comV17)
+        if (r.error && /opcoes|foto/.test(r.error.message)) falhou((await salvar({ esconder_titulos: esconder })).error)
+        else falhou(r.error)
+        if (!r.error) fotoEnviada.current = foto
       }, 'Link da agenda pronto!'),
     apagarLinkAgenda: () =>
       acao(async () => falhou((await supabase.from('agenda_links').delete().eq('user_id', userId)).error), 'Link desativado. Quem tinha o link não vê mais nada.'),

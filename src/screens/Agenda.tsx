@@ -10,6 +10,7 @@ import { textoDuracao, textoRepete } from '../lib/repete'
 import { TarefaForm } from './Tarefas'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { linkAgenda } from '../lib/publico'
+import { OPCOES_PADRAO, ROTULOS_OPCOES, opcoesDoLink, type OpcoesLink } from '../lib/fotoDia'
 import { CompromissoForm } from './Formularios'
 import { NovoItem } from './NovoItem'
 import { MesGrade } from '../components/MesGrade'
@@ -173,12 +174,16 @@ function Compartilhar({ aoFechar }: { aoFechar: () => void }) {
   const { agendaLink, criarLinkAgenda, apagarLinkAgenda, avisar, parceria, convidarParceiro, responderParceria, encerrarParceria } = useStore()
   const [email, setEmail] = useState('')
   const [esconder, setEsconder] = useState(agendaLink?.esconder_titulos ?? false)
+  const salvas = agendaLink ? opcoesDoLink(agendaLink.opcoes) : OPCOES_PADRAO
+  const [opcoes, setOpcoes] = useState<OpcoesLink>(salvas)
+  const mudou = !!agendaLink && (esconder !== agendaLink.esconder_titulos || JSON.stringify(opcoes) !== JSON.stringify(salvas))
+  const nada = !ROTULOS_OPCOES.some(([k]) => k !== 'amanha' && opcoes[k])
   const url = agendaLink ? linkAgenda(agendaLink.token) : null
 
   async function enviar() {
     if (!url) return
     try {
-      if (navigator.share) await navigator.share({ title: 'Minha agenda', text: 'Minha agenda (só leitura):', url })
+      if (navigator.share) await navigator.share({ title: 'Meu dia', text: 'Meu dia (só leitura):', url })
       else { await navigator.clipboard.writeText(url); avisar('Link copiado!') }
     } catch { /* cancelou */ }
   }
@@ -212,20 +217,30 @@ function Compartilhar({ aoFechar }: { aoFechar: () => void }) {
         )}
 
         <h3 className="form-secao">🔗 LINK SÓ PARA VER</h3>
-        <p className="sub-claro">Quem tiver o link vê seus compromissos, inclusive os que se repetem (de ontem aos próximos 60 dias), <b>só para ler</b>. Tarefas, remédios, humor e medidas nunca aparecem.</p>
+        <p className="sub-claro">Quem tiver o link vê um <b>print do seu dia</b>, igual ao Início: o que tem para hoje e o que já foi feito (riscado), <b>só para ler</b>. Escolha o que entra. Humor e medidas nunca aparecem.</p>
+        <div className="opcoes-link">
+          {ROTULOS_OPCOES.map(([k, rotulo]) => (
+            <label key={k} className="check-linha">
+              <input type="checkbox" checked={opcoes[k]} onChange={(e) => setOpcoes({ ...opcoes, [k]: e.target.checked })} />
+              {rotulo}
+            </label>
+          ))}
+        </div>
         <label className="check-linha">
           <input type="checkbox" checked={esconder} onChange={(e) => setEsconder(e.target.checked)} />
-          Mostrar só “Ocupado” (esconder títulos e locais)
+          Eventos só como “Ocupado” (esconder títulos e locais)
         </label>
+        {nada && <p className="sub-claro">⚠ Marque pelo menos uma coisa para o link mostrar.</p>}
         {url ? (
           <>
             <input readOnly value={url} onFocus={(e) => e.target.select()} />
-            <button className="btn btn-principal" onClick={enviar}>📤 ENVIAR LINK</button>
-            {esconder !== agendaLink!.esconder_titulos && <button className="btn" onClick={() => criarLinkAgenda(esconder)}>Salvar opção</button>}
+            {mudou && <button className="btn btn-principal" disabled={nada} onClick={() => criarLinkAgenda(esconder, opcoes)}>💾 SALVAR O QUE O LINK MOSTRA</button>}
+            <button className={mudou ? 'btn' : 'btn btn-principal'} onClick={enviar}>📤 ENVIAR LINK</button>
+            <small className="sub-claro">Quem já tem o link passa a ver o que você salvar aqui. O print se atualiza sozinho sempre que você abre ou mexe no app.</small>
             <button className="btn btn-perigo" onClick={() => confirm('Desativar o link? Quem tem o link antigo não verá mais nada.') && apagarLinkAgenda()}>Desativar link</button>
           </>
         ) : (
-          <button className="btn btn-principal" onClick={() => criarLinkAgenda(esconder)}>🔗 CRIAR LINK</button>
+          <button className="btn btn-principal" disabled={nada} onClick={() => criarLinkAgenda(esconder, opcoes)}>🔗 CRIAR LINK</button>
         )}
       </div>
     </Modal>

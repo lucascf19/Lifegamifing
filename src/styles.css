@@ -689,3 +689,7 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .parte input[type='date'] { grid-column: 1 / -1; }
 .parte .check-linha { flex-direction: row; align-items: center; gap: 6px; }
 .resumo-pessoa .item-titulo { display: flex; justify-content: space-between; gap: 8px; }
+
+/* v17: checkboxes do link só-leitura e o print do dia */
+.opcoes-link { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.foto-velha { background: var(--superficie); border: 2px dashed var(--linha); border-radius: 8px; padding: 8px 10px; }
