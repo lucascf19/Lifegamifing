@@ -6,7 +6,7 @@ import { type Cliente, type Resposta, data, erro, falhou, id, num, ok } from './
 import { diaEm } from './datas.ts'
 import {
   type Conta, type ContaMes, type ContaParte, competenciaDe, diasAtraso, mesesFaltando, motivoAjuste, nomeMes,
-  proximaCompetencia, situacao, valorDe, vencimento, vencimentoOriginal, visaoDoMes,
+  proximaCompetencia, restanteDaDivisao, situacao, valorDe, vencimento, vencimentoOriginal, visaoDoMes,
 } from './financeiro_regras.ts'
 
 const mes = z.string().regex(/^\d{4}-\d{2}$/, 'use AAAA-MM')
@@ -170,7 +170,8 @@ export const contas = {
     titulo: 'Ajustar conta num mês',
     descricao:
       'Muda só um mês de uma conta: valor (o real daquele mês) e/ou vencimento (data corrigida à mão). null tira o ajuste. ' +
-      'Para dividir o mês com a parceria, mande divisao (cada um com seu valor); divisao vazia tira a divisão.',
+      'Para dividir o mês com a parceria, mande divisao (cada um com seu valor); divisao vazia tira a divisão. ' +
+      'Dividindo entre as 2 pessoas, basta o valor de uma: a outra fica com o restante do total (valor do mês, ou o de costume), igual ao app.',
     entrada: z.object({
       mes_id: id,
       valor: z.number().min(0).max(9_999_999).nullable().optional(),
@@ -184,7 +185,7 @@ export const contas = {
     idempotente: true,
     // deno-lint-ignore no-explicit-any
     async rodar(sb: Cliente, a: any, eu: string): Promise<Resposta> {
-      const m = await sb.from('conta_meses').select('id,competencia,pago_em,conta_id').eq('id', a.mes_id).maybeSingle()
+      const m = await sb.from('conta_meses').select('id,competencia,pago_em,conta_id,valor').eq('id', a.mes_id).maybeSingle()
       falhou(m.error)
       if (!m.data) return erro('Mês de conta não encontrado. Use o mes_id de ver_contas.')
       if (a.vencimento && a.vencimento.slice(0, 7) !== m.data.competencia.slice(0, 7)) return erro('O vencimento ajustado tem que ser no mesmo mês da conta.')
@@ -199,6 +200,16 @@ export const contas = {
         if (a.divisao.some((p: any) => p.quem === 'parceiro') && !par) return erro('Você não tem parceria aceita para dividir.')
         // deno-lint-ignore no-explicit-any
         const novas = a.divisao.map((p: any) => ({ conta_mes_id: a.mes_id, pessoa: p.quem === 'eu' ? eu : par!.id, valor: p.valor ?? null, pago_em: p.pago_em ?? null }))
+        // Duas pessoas e só uma com valor: a outra fica com o restante do total (como no app).
+        // deno-lint-ignore no-explicit-any
+        const semValor = novas.filter((n: any) => n.valor == null)
+        if (novas.length === 2 && semValor.length === 1) {
+          const conta = await sb.from('contas').select('valor_padrao').eq('id', m.data.conta_id).maybeSingle()
+          falhou(conta.error)
+          const total = a.valor !== undefined ? a.valor : (num(m.data.valor) ?? num(conta.data?.valor_padrao))
+          // deno-lint-ignore no-explicit-any
+          semValor[0].valor = restanteDaDivisao(total, novas.find((n: any) => n.valor != null)!.valor)
+        }
         const antes = await sb.from('conta_partes').select('id,pessoa').eq('conta_mes_id', a.mes_id)
         falhou(antes.error)
         // deno-lint-ignore no-explicit-any

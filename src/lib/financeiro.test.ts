@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   contasDoDia, diasAtraso, diaUtil, feriado, lerValor, mesesFaltando, motivoAjuste, pascoa, proximoDiaUtil,
   resumoDoMes, situacao, valorDe, vencimento, vencimentoOriginal, visaoDoMes,
+  restanteDaDivisao,
 } from './financeiro'
 import type { Conta, ContaMes, ContaParte } from './types'
 
@@ -227,5 +228,19 @@ describe('valor digitado', () => {
     expect(lerValor('98,5')).toBe(98.5)
     expect(lerValor('98.5')).toBe(98.5)
     expect(lerValor('')).toBeNull()
+  })
+})
+
+describe('restanteDaDivisao', () => {
+  it('a outra pessoa fica com o que falta do total', () => {
+    expect(restanteDaDivisao(250, 100)).toBe(150)
+    expect(restanteDaDivisao(152.3, 52.1)).toBe(100.2)
+  })
+  it('sem total ou sem parte, não preenche', () => {
+    expect(restanteDaDivisao(null, 100)).toBeNull()
+    expect(restanteDaDivisao(250, null)).toBeNull()
+  })
+  it('parte maior que o total deixa a outra em zero', () => {
+    expect(restanteDaDivisao(100, 120)).toBe(0)
   })
 })

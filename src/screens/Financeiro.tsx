@@ -5,7 +5,7 @@ import type { Conta, ContaMes, ContaParte } from '../lib/types'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import {
   competenciaDe, dataCurta, diasAtraso, lerValor, motivoAjuste, nomeMes, nomeMesCurto, proximaCompetencia,
-  partesDo, proximoDiaUtil, reais, resumoDoMes, situacao, valorDe, vencimento, visaoDoMes,
+  partesDo, proximoDiaUtil, reais, restanteDaDivisao, resumoDoMes, situacao, valorDe, vencimento, visaoDoMes,
 } from '../lib/financeiro'
 
 /** Nomes das pessoas (você e a parceria) para "quem pagou". */
@@ -194,6 +194,8 @@ export function MesConta({ mes, aoFechar, aoHistorico, aoEditar }: { mes: ContaM
     const p = partesAntes.find((x) => x.pessoa === pessoa)
     return { pessoa, valor: p?.valor != null ? String(p.valor).replace('.', ',') : '', pago: !!p?.pago_em, pago_em: p?.pago_em ?? hoje }
   }))
+  // Última parte digitada à mão: a outra recebe o restante do total.
+  const [ultima, setUltima] = useState<number | null>(null)
   const [ocupado, setOcupado] = useState(false)
   if (!c) return null
   const compartilhada = !!casal && c.compartilhada
@@ -204,6 +206,22 @@ export function MesConta({ mes, aoFechar, aoHistorico, aoEditar }: { mes: ContaM
   const usadas = linhas.filter((l) => l.valor.trim() !== '' || l.pago)
   const somaPartes = usadas.reduce((t, l) => t + (lerValor(l.valor) ?? 0), 0)
   const mudar = (i: number, x: Partial<LinhaParte>) => setLinhas((ls) => ls.map((l, k) => (k === i ? { ...l, ...x } : l)))
+  const totalDivisao = (texto: string) => lerValor(texto) ?? c.valor_padrao
+  /** Com 2 pessoas, preenche a outra com total − a parte da pessoa i. */
+  const completar = (ls: LinhaParte[], i: number, total: number | null): LinhaParte[] => {
+    if (ls.length !== 2) return ls
+    const resto = restanteDaDivisao(total, lerValor(ls[i].valor))
+    if (resto == null) return ls
+    return ls.map((l, k) => (k === i ? l : { ...l, valor: resto.toFixed(2).replace('.', ',') }))
+  }
+  const mudarParte = (i: number, texto: string) => {
+    setUltima(i)
+    setLinhas((ls) => completar(ls.map((l, k) => (k === i ? { ...l, valor: texto } : l)), i, totalDivisao(valor)))
+  }
+  const mudarTotal = (texto: string) => {
+    setValor(texto)
+    if (dividir && ultima != null) setLinhas((ls) => completar(ls, ultima, totalDivisao(texto)))
+  }
 
   async function salvar() {
     setOcupado(true)
@@ -227,7 +245,7 @@ export function MesConta({ mes, aoFechar, aoHistorico, aoEditar }: { mes: ContaM
       <div className="form">
         {compartilhada && <small className="aviso-casal">👥 Conta compartilhada: {casal!.outro_nome} também vê e pode mudar este mês.</small>}
         <label>Valor deste mês{dividir ? ' (vazio = soma das partes)' : ''}
-          <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder={c.valor_padrao != null ? `padrão: ${reais(c.valor_padrao)}` : 'Ex.: 152,30'} autoFocus />
+          <input inputMode="decimal" value={valor} onChange={(e) => mudarTotal(e.target.value)} placeholder={c.valor_padrao != null ? `padrão: ${reais(c.valor_padrao)}` : 'Ex.: 152,30'} autoFocus />
         </label>
         {valorInvalido && <small className="erro">Valor inválido.</small>}
 
@@ -243,7 +261,7 @@ export function MesConta({ mes, aoFechar, aoHistorico, aoEditar }: { mes: ContaM
             {linhas.map((l, i) => (
               <div key={l.pessoa} className="parte">
                 <strong>{nome(l.pessoa)}</strong>
-                <input inputMode="decimal" value={l.valor} onChange={(e) => mudar(i, { valor: e.target.value })} placeholder="valor" aria-label={`Parte de ${nome(l.pessoa)}`} />
+                <input inputMode="decimal" value={l.valor} onChange={(e) => mudarParte(i, e.target.value)} placeholder="valor" aria-label={`Parte de ${nome(l.pessoa)}`} />
                 <label className="check-linha"><input type="checkbox" checked={l.pago} onChange={(e) => mudar(i, { pago: e.target.checked })} />pagou</label>
                 {l.pago && <input type="date" value={l.pago_em} max={hoje} onChange={(e) => mudar(i, { pago_em: e.target.value })} aria-label={`Data em que ${nome(l.pessoa)} pagou`} />}
               </div>
@@ -251,7 +269,7 @@ export function MesConta({ mes, aoFechar, aoHistorico, aoEditar }: { mes: ContaM
             {partesInvalidas && <small className="erro">Algum valor das partes está inválido.</small>}
             <small>
               Soma: {reais(somaPartes)}{valorLido != null && Math.abs(valorLido - somaPartes) > 0.009 ? ` · ⚠ diferente do valor do mês (${reais(valorLido)})` : ''}.
-              Dá para preencher antes de pagar. O mês fica pago quando todas as partes estiverem pagas. Quem fica sem valor e sem "pagou" não entra.
+              {linhas.length === 2 ? (totalDivisao(valor) != null ? 'Digite o valor de uma pessoa e o restante vai para a outra. ' : 'Anote o valor deste mês para o restante ir sozinho para a outra pessoa. ') : ''}Dá para preencher antes de pagar. O mês fica pago quando todas as partes estiverem pagas. Quem fica sem valor e sem "pagou" não entra.
             </small>
           </div>
         ) : (
