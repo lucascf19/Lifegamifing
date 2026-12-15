@@ -96,23 +96,28 @@ function CartaoNota({ n }: { n: Nota }) {
   const aFazer = itens.filter((i) => !i.feito)
   const feitos = itens.length - aFazer.length
   return (
-    <article className={`nota-cartao ${n.cor ? 'com-cor' : ''}`} style={estiloCor(n.cor)}>
-      <button className="nota-cartao-corpo" onClick={() => abrirNota(n.id)} aria-label={`Abrir ${nomeDaNota(n)}`}>
+    // O cartão inteiro abre a nota; só os quadradinhos da lista marcam o item.
+    <article className={`nota-cartao ${n.cor ? 'com-cor' : ''}`} style={estiloCor(n.cor)} role="button" tabIndex={0}
+      aria-label={`Abrir ${nomeDaNota(n)}`} onClick={() => abrirNota(n.id)}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirNota(n.id) } }}>
+      <div className="nota-cartao-corpo">
         {n.titulo.trim() && <strong className="nota-titulo">{n.titulo}</strong>}
         {n.tipo === 'texto' && n.texto.trim() && <p className="nota-texto">{n.texto.length > 280 ? n.texto.slice(0, 279) + '…' : n.texto}</p>}
         {n.tipo === 'texto' && notaVazia(n) && <p className="nota-texto vazia">Nota vazia</p>}
-      </button>
+      </div>
       {n.tipo === 'lista' && (
         <ul className="nota-itens mini">
           {aFazer.slice(0, 8).map((i) => (
             <li key={i.id}>
-              <Check marcado={false} rotulo={`Marcar ${i.texto}`} aoClicar={() => alternarItem(i.id)} />
+              <span className="nota-check" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                <Check marcado={false} rotulo={`Marcar ${i.texto}`} aoClicar={() => alternarItem(i.id)} />
+              </span>
               <span>{i.texto}</span>
             </li>
           ))}
-          {aFazer.length > 8 && <li className="nota-mais" onClick={() => abrirNota(n.id)}>+ {aFazer.length - 8} itens</li>}
-          {feitos > 0 && <li className="nota-mais" onClick={() => abrirNota(n.id)}>✔ {feitos} {feitos === 1 ? 'marcado' : 'marcados'}</li>}
-          {!itens.length && <li className="nota-mais" onClick={() => abrirNota(n.id)}>Lista vazia</li>}
+          {aFazer.length > 8 && <li className="nota-mais">+ {aFazer.length - 8} itens</li>}
+          {feitos > 0 && <li className="nota-mais">✔ {feitos} {feitos === 1 ? 'marcado' : 'marcados'}</li>}
+          {!itens.length && <li className="nota-mais">Lista vazia</li>}
         </ul>
       )}
       {(n.compartilhada || ligadas > 0 || n.fixada) && (
