@@ -7,7 +7,7 @@ import { horarioNoDia, rotinaDoDia } from '../lib/game'
 import { OpcoesItem, type ItemAberto } from './OpcoesItem'
 import type { Compromisso, Tarefa } from '../lib/types'
 import { textoDuracao, textoRepete } from '../lib/repete'
-import { TarefaForm } from './Tarefas'
+import { TarefaAberta } from './ResumoTarefa'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { linkAgenda } from '../lib/publico'
 import { OPCOES_PADRAO, ROTULOS_OPCOES, opcoesDoLink, type OpcoesLink } from '../lib/fotoDia'
@@ -161,7 +161,7 @@ export function Agenda() {
       {compartilhar && <Compartilhar aoFechar={() => setCompartilhar(false)} />}
       <button className="fab" onClick={() => setNovo(true)} aria-label="Criar tarefa, hábito, evento ou lembrete">+</button>
       {novo && <NovoItem dia={dia} aoFechar={() => setNovo(false)} />}
-      {editTarefa && <TarefaForm tarefa={editTarefa} prazoInicial={editTarefa.prazo} aoFechar={() => setEditTarefa(null)} />}
+      {editTarefa && <TarefaAberta key={editTarefa.id} tarefa={editTarefa} aoFechar={() => setEditTarefa(null)} />}
       {editando && (
         <CompromissoForm comp={editando === 'novo' ? null : editando} diaInicial={dia} aoFechar={() => setEditando(null)} />
       )}

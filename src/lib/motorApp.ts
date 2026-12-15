@@ -5,7 +5,7 @@ import { horarioNoDia, rotinaDoDia } from './game'
 import { deIsoDia, isoDia, somaDias } from './dates'
 import {
   alertas, avaliar, estadoDe, limiteDe, escudosAgora, simularDia, REGRA_PADRAO,
-  type GanhoPronto, type NivelAjuda, type Ocorrencia, type Regra,
+  type GanhoPronto, type NivelAjuda, type Ocorrencia, type PassoOcorrencia, type Peso, type Regra,
 } from './motor'
 
 export interface DadosMotor {
@@ -52,6 +52,17 @@ export function sugestaoFeito(dia: string, horario: string | null | undefined): 
   return x > new Date() ? new Date() : x
 }
 
+/** Passos para o motor. Os marcados junto com a conclusão (ou depois dela, por um "fiz antes")
+ *  contam como feitos no mesmo momento da tarefa. */
+export function passosDaOcorrencia(t: Tarefa, feitaEm: Date | null): PassoOcorrencia[] | undefined {
+  if (!t.passos?.length) return undefined
+  return t.passos.map((p) => {
+    let f = p.feito_em ? new Date(p.feito_em) : null
+    if (f && feitaEm && f > feitaEm) f = feitaEm
+    return { id: p.id, titulo: p.titulo, peso: (p.peso ?? 2) as Peso, feitaEm: f }
+  })
+}
+
 /** Todas as ocorrências (rotinas por dia + tarefas com data) entre `de` e `ate`. */
 export function ocorrencias(d: DadosMotor, de: string, ate: string): Ocorrencia[] {
   const out: Ocorrencia[] = []
@@ -71,6 +82,7 @@ export function ocorrencias(d: DadosMotor, de: string, ate: string): Ocorrencia[
     if (!dia || dia < de || dia > ate) continue
     out.push({
       id: `tarefa:${t.id}`, titulo: t.titulo, dia, pulada: false, feitaEm, ligaBuff: t.prazo === 'longo',
+      passos: passosDaOcorrencia(t, feitaEm),
       regra: t.data_limite
         ? { alvo: t.energia, peso: t.peso ?? 2, horario: t.hora, tolerancia_min: t.tolerancia_min ?? 60 }
         : { alvo: t.energia, peso: t.peso ?? 2, horario: null, tolerancia_min: 1440 },

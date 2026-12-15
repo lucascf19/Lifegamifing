@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, MetaRecompensa, IdeiaRecompensa, PeriodoRecompensa, Recompensa, Registro, Remedio, Sentimento, Tarefa, Conta, ContaMes, ContaParte, ContaTipo } from './types'
+import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, MetaRecompensa, IdeiaRecompensa, PeriodoRecompensa, Recompensa, Registro, Remedio, Sentimento, Tarefa, TarefaPasso, PassoRascunho, Conta, ContaMes, ContaParte, ContaTipo } from './types'
 import { competenciaDe, mesesFaltando, vencimentoOriginal } from './financeiro'
 import { inicioSemana, isoDia, somaDias } from './dates'
 import { limparNotifDose, limparNotifTarefa, ouvirAcoesItens, ouvirAcoesRemedio, reagendarLembretes } from './notify'
@@ -8,6 +8,7 @@ import { calcularAdiamento, textoData } from './adiar'
 import { cfg } from './game'
 import { pedirAcao } from './ponte'
 import { soltarConfete } from '../components/Confete'
+import { cancelarCronometro } from './cronometro'
 import { soltarFesta } from '../components/Festa'
 import { limiteMissao, limiteTarefa, sugestaoFeito } from './motorApp'
 import { horarioNoDia } from './game'
@@ -38,6 +39,8 @@ interface Dados {
   ideias: IdeiaRecompensa[]
   registros: Registro[]
   tarefas: Tarefa[]
+  /** v16: o banco já tem a tabela de passos? */
+  temPassos: boolean
   humores: Humor[]
   medidas: Medida[]
   escudos: string[]
@@ -109,7 +112,10 @@ interface Store extends Dados {
   alternarItem: (tipo: 'refeicao' | 'higiene', item: string) => Promise<void>
   registrarSono: (inicio: Date, fim: Date) => Promise<void>
   apagarRegistro: (id: string) => Promise<void>
-  salvarTarefa: (t: Partial<Tarefa> & { titulo: string; prazo: Tarefa['prazo'] }) => Promise<void>
+  /** Com `passos`, grava também o passo a passo (lista final, na ordem). Sem `passos`, não mexe neles. */
+  salvarTarefa: (t: Partial<Omit<Tarefa, 'passos'>> & { titulo: string; prazo: Tarefa['prazo']; passos?: PassoRascunho[] }) => Promise<void>
+  /** v16: marca/desmarca um passo. O último passo conclui a tarefa. */
+  alternarPasso: (passoId: string) => Promise<void>
   apagarTarefa: (id: string) => Promise<void>
   alternarTarefa: (id: string) => Promise<void>
   /** Item atrasado que acabou de ser marcado: oferece "fiz antes e esqueci de anotar". */
@@ -151,6 +157,19 @@ interface Store extends Dados {
   /** `partes`: a divisão do mês (substitui a anterior); [] = sem divisão; undefined = não mexe. */
   salvarMesConta: (mesId: string, campos: Partial<Pick<ContaMes, 'valor' | 'pago_em' | 'pago_por' | 'vencimento_manual'>>,
     partes?: { pessoa: string; valor: number | null; pago_em: string | null }[]) => Promise<void>
+}
+
+/** Grava a lista final de passos de uma tarefa: apaga os que saíram, atualiza os que ficaram e cria os novos.
+ *  Passo novo em tarefa já concluída entra como feito (a tarefa continua concluída). */
+async function gravarPassos(tarefaId: string, passos: PassoRascunho[], antes?: Tarefa) {
+  const ficam = new Set(passos.filter((p) => p.id).map((p) => p.id!))
+  const sairam = (antes?.passos ?? []).filter((p) => !ficam.has(p.id)).map((p) => p.id)
+  if (sairam.length) falhou((await supabase.from('tarefa_passos').delete().in('id', sairam)).error)
+  const campos = (p: PassoRascunho, i: number) => ({ ordem: i, titulo: p.titulo.trim(), peso: p.peso, intervalo_min: p.intervalo_min, cronometro: p.cronometro })
+  const rs = await Promise.all(passos.map((p, i) => p.id
+    ? supabase.from('tarefa_passos').update(campos(p, i)).eq('id', p.id)
+    : supabase.from('tarefa_passos').insert({ ...campos(p, i), tarefa_id: tarefaId, feito_em: antes?.concluida_em ?? null })))
+  for (const r of rs) falhou(r.error)
 }
 
 export interface FeitoAtrasado { tipo: 'tarefa' | 'missao' | 'compromisso'; id: string; dia: string; titulo: string; sugestao: Date }
@@ -216,7 +235,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [d, setD] = useState<Dados>({
     carregando: true, erro: null, heroi: null, missoes: [], compromissos: [],
     conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, metas: [], ideias: [],
-    registros: [], tarefas: [], humores: [], medidas: [], escudos: [], agendaLink: null,
+    registros: [], tarefas: [], temPassos: false, humores: [], medidas: [], escudos: [], agendaLink: null,
     etiquetas: [], parceria: null, compromissosParceiro: [], lembretes: [],
     financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [], contaPartes: [], casalFinanceiro: false,
   })
@@ -257,6 +276,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const metasP = supabase.from('metas_recompensa').select('*').gte('inicio', isoDia(somaDias(mesPassado, -7))).order('inicio')
       const ideiasP = supabase.from('recompensa_ideias').select('id,titulo,created_at').order('created_at', { ascending: false })
       const finP = carregarFinanceiro(isoDia(hoje), userId)
+      // v16: passo a passo. Sem a migração, segue sem passos.
+      const passosP = supabase.from('tarefa_passos').select('id,tarefa_id,ordem,titulo,peso,intervalo_min,cronometro,feito_em').order('ordem')
       const regrasP = supabase.from('missao_regras').select('missao_id,vale_desde,energia,peso,horario,tolerancia_min')
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
         supabase.from('heroi').select('*').maybeSingle(),
@@ -279,6 +300,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         supabase.from('missao_excecoes').select('id,missao_id,dia,novo_dia,novo_horario')
           .or(`dia.gte.${desde},novo_dia.gte.${desde}`).limit(2000),
       ])
+      const psr = await passosP
+      const passos = (psr.error ? [] : psr.data ?? []) as TarefaPasso[]
       const rgr = await regrasP
       const regras = (rgr.error ? [] : rgr.data ?? []) as MissaoRegra[]
       const [etq, par, lem, mtR, idR, fin] = await Promise.all([etqP, parP, lemP, metasP, ideiasP, finP])
@@ -309,7 +332,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         doses: (ds.data ?? []) as Dose[],
         agua: (ag.data ?? []) as Agua[],
         registros: (rg.data ?? []) as Registro[],
-        tarefas: (tf.data ?? []) as Tarefa[],
+        tarefas: ((tf.data ?? []) as Tarefa[]).map((t) => {
+          const ps = passos.filter((p) => p.tarefa_id === t.id)
+          return ps.length ? { ...t, passos: ps } : t
+        }),
+        temPassos: !psr.error,
         humores: (hm.data ?? []) as Humor[],
         medidas: (md.data ?? []) as Medida[],
         escudos: (es.data ?? []).map((e: { dia: string }) => e.dia),
@@ -360,6 +387,16 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     [recarregar, avisar],
   )
 
+  /** Depois que uma tarefa é concluída (pelo check dela ou pelo último passo). */
+  const depoisDeConcluir = (t: Tarefa) => {
+    cancelarCronometro(t.id)
+    avisar(t.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : t.repete ? '✔ Concluída! A próxima já está marcada 🔁' : '✔ Tarefa concluída!')
+    pedirHumor('tarefa', t.titulo)
+    const lim = limiteTarefa(t)
+    if (lim && new Date() > lim)
+      oferecerFeitoAntes({ tipo: 'tarefa', id: t.id, dia: t.data_limite!, titulo: t.titulo, sugestao: sugestaoFeito(t.data_limite!, t.hora) })
+  }
+
   const pontos = useMemo<Ponto[]>(() => [
     ...d.conclusoes,
     ...d.doses,
@@ -398,10 +435,15 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   // Botões das notificações de tarefa / compromisso / missão / refeição
   const dRef = useRef(d)
   dRef.current = d
-  const itensRef = useRef<{ alternarTarefa?: (id: string) => Promise<void>; adiarTarefa?: (id: string) => Promise<void>; alternarMissao?: (id: string, dia: string) => Promise<void>; alternarCompromisso?: (id: string, dia: string) => Promise<void>; alternarItem?: (t: 'refeicao' | 'higiene', i: string) => Promise<void> }>({})
+  const itensRef = useRef<{ alternarTarefa?: (id: string) => Promise<void>; alternarPasso?: (id: string) => Promise<void>; adiarTarefa?: (id: string) => Promise<void>; alternarMissao?: (id: string, dia: string) => Promise<void>; alternarCompromisso?: (id: string, dia: string) => Promise<void>; alternarItem?: (t: 'refeicao' | 'higiene', i: string) => Promise<void> }>({})
   useEffect(() => ouvirAcoesItens((tipo, ref, ac, dia) => {
     const x = dRef.current, f = itensRef.current
-    if (tipo === 'tarefa') {
+    if (tipo === 'passo') {
+      const t = x.tarefas.find((y) => y.passos?.some((p) => p.id === ref))
+      const p = t?.passos?.find((q) => q.id === ref)
+      if (ac === 'feito') { if (p && !p.feito_em) f.alternarPasso?.(ref) }
+      else if (t) pedirAcao('tarefa:' + t.id)
+    } else if (tipo === 'tarefa') {
       const t = x.tarefas.find((y) => y.id === ref)
       if (ac === 'feito') { if (t && !t.concluida_em) f.alternarTarefa?.(ref) }
       else if (ac === 'adiar') f.adiarTarefa?.(ref)
@@ -594,14 +636,36 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       acao(async () => falhou((await supabase.from('registros').delete().eq('id', id)).error), 'Registro apagado.'),
     salvarTarefa: (t) =>
       acao(async () => {
-        const { id, concluida_em: _c, xp: _x, hp: _h, mp: _m, created_at: _ca, anterior: _a, ...campos } = t
-        const r = id
-          ? await supabase.from('tarefas').update(campos).eq('id', id)
-          : await supabase.from('tarefas').insert(campos)
-        falhou(r.error)
+        const { id, concluida_em: _c, xp: _x, hp: _h, mp: _m, created_at: _ca, anterior: _a, passos, ...campos } = t
+        let tid = id
+        if (id) falhou((await supabase.from('tarefas').update(campos).eq('id', id)).error)
+        else {
+          const r = await supabase.from('tarefas').insert(campos).select('id').single()
+          falhou(r.error)
+          tid = (r.data as { id: string }).id
+        }
+        if (passos && tid) await gravarPassos(tid, passos, d.tarefas.find((x) => x.id === tid))
       }, t.id ? 'Tarefa atualizada!' : 'Tarefa anotada!'),
+    alternarPasso: async (passoId) => {
+      const t = d.tarefas.find((x) => x.passos?.some((p) => p.id === passoId))
+      const p = t?.passos?.find((x) => x.id === passoId)
+      if (!t || !p) return
+      // Marcar o último que falta conclui a tarefa inteira.
+      const conclui = !t.concluida_em && !p.feito_em && t.passos!.every((x) => x.id === passoId || x.feito_em)
+      if (conclui) soltarConfete(t.prazo === 'longo')
+      // Otimista: o check muda na hora enquanto grava.
+      setD((x) => ({ ...x, tarefas: x.tarefas.map((tt) => tt.id !== t.id ? tt : {
+        ...tt, passos: tt.passos!.map((pp) => pp.id === passoId ? { ...pp, feito_em: pp.feito_em ? null : new Date().toISOString() } : pp),
+      }) }))
+      try {
+        falhou((await supabase.rpc('alternar_passo', { p_passo: passoId })).error)
+        if (conclui) limparNotifTarefa(t.id)
+        await recarregar()
+        if (conclui) depoisDeConcluir(t)
+      } catch (e) { avisar('⚠ ' + (e as Error).message); await recarregar() }
+    },
     apagarTarefa: (id) =>
-      acao(async () => falhou((await supabase.from('tarefas').delete().eq('id', id)).error), 'Tarefa removida.'),
+      acao(async () => { falhou((await supabase.from('tarefas').delete().eq('id', id)).error); cancelarCronometro(id) }, 'Tarefa removida.'),
     alternarTarefa: async (id) => {
       const t = d.tarefas.find((x) => x.id === id)
       if (t && !t.concluida_em) soltarConfete(t.prazo === 'longo')
@@ -611,11 +675,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         if (r.data) limparNotifTarefa(id)
         await recarregar()
         if (r.data) {
-          avisar(t?.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : t?.repete ? '✔ Concluída! A próxima já está marcada 🔁' : '✔ Tarefa concluída!')
-          pedirHumor('tarefa', t?.titulo ?? null)
-          const lim = t ? limiteTarefa(t) : null
-          if (t && lim && new Date() > lim)
-            oferecerFeitoAntes({ tipo: 'tarefa', id, dia: t.data_limite!, titulo: t.titulo, sugestao: sugestaoFeito(t.data_limite!, t.hora) })
+          if (t) depoisDeConcluir(t)
+          else { avisar('✔ Tarefa concluída!'); pedirHumor('tarefa', null) }
         }
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
     },

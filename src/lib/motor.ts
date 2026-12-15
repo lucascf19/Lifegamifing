@@ -39,6 +39,17 @@ export interface Ocorrencia {
   pulada: boolean
   /** Tarefa de longo prazo: ao concluir, liga o bônus de Jornada. */
   ligaBuff?: boolean
+  /** Passo a passo: o ganho é a soma dos passos (só quando a tarefa inteira está feita)
+   *  e cada passo atrasado ou não feito perde conforme o próprio peso. */
+  passos?: PassoOcorrencia[]
+}
+
+export interface PassoOcorrencia {
+  id: string
+  titulo: string
+  peso: Peso
+  /** Quando o passo foi feito. null = não feito. */
+  feitaEm: Date | null
 }
 
 /** Pontos que já vêm prontos de outras tabelas (água, doses, registros, compromissos). */
@@ -163,6 +174,15 @@ export function janelasDeBuff(ocorrencias: readonly Ocorrencia[]): { de: Date; a
     .map((o) => ({ de: o.feitaEm!, ate: new Date(o.feitaEm!.getTime() + BUFF_HORAS * 3600_000), origem: o.id }))
 }
 
+/** O passo vira uma "ocorrência" própria só para calcular o dano com o peso dele. */
+const comoOcorrencia = (o: Ocorrencia, p: PassoOcorrencia): Ocorrencia =>
+  ({ ...o, id: `${o.id}:passo:${p.id}`, titulo: `${o.titulo} › ${p.titulo}`, regra: { ...o.regra, peso: p.peso }, feitaEm: p.feitaEm, passos: undefined })
+
+/** Soma do ganho dos passos (XP e energia). */
+export function ganhoDosPassos(passos: readonly { peso: Peso }[]): { xp: number; energia: number } {
+  return passos.reduce((s, p) => ({ xp: s.xp + XP_POR_PESO[p.peso], energia: s.energia + ENERGIA_POR_PESO[p.peso] }), { xp: 0, energia: 0 })
+}
+
 function dano(tipo: 'atraso' | 'falha', o: Ocorrencia, quando: Date, ctx: Contexto): Lancamento | null {
   const p = o.regra.peso
   const dia = isoDia(quando)
@@ -183,14 +203,26 @@ export function lancamentosDe(avaliacoes: readonly Avaliacao[], ctx: Contexto): 
   const out: Lancamento[] = []
   for (const a of avaliacoes) {
     const o = a.ocorrencia
+    const passos = o.passos?.length ? o.passos : null
     if (a.status === 'no_prazo' || a.status === 'atrasada') {
       const quando = o.feitaEm!
       const mods: string[] = []
-      let xp = XP_POR_PESO[o.regra.peso]
+      const g = passos ? ganhoDosPassos(passos) : { xp: XP_POR_PESO[o.regra.peso], energia: ENERGIA_POR_PESO[o.regra.peso] }
+      let xp = g.xp
       if (dentroDoBuff(quando, o.id, ctx)) { xp = Math.round(xp * BUFF_MULT); mods.push('buff') }
-      const { hp, mp } = dividir(o.regra.alvo, ENERGIA_POR_PESO[o.regra.peso])
+      const { hp, mp } = dividir(o.regra.alvo, g.energia)
       out.push({ ref: o.id, titulo: o.titulo, tipo: 'ganho', quando, dia: isoDia(quando), alvo: o.regra.alvo, peso: o.regra.peso, xp, hp, mp, mods })
-      if (a.status === 'atrasada') { const d = dano('atraso', o, quando, ctx); if (d) out.push(d) }
+      if (!passos && a.status === 'atrasada') { const d = dano('atraso', o, quando, ctx); if (d) out.push(d) }
+    }
+    if (passos && (a.status === 'no_prazo' || a.status === 'atrasada' || a.status === 'falhou')) {
+      // Cada passo responde pelo próprio peso: feito depois do limite = atraso; não feito e estourou = falha.
+      for (const p of passos) {
+        const po = comoOcorrencia(o, p)
+        const d = p.feitaEm
+          ? (p.feitaEm > a.limite ? dano('atraso', po, p.feitaEm, ctx) : null)
+          : (a.status === 'falhou' ? dano('falha', po, a.limite, ctx) : null)
+        if (d) out.push(d)
+      }
     } else if (a.status === 'falhou') {
       const d = dano('falha', o, a.limite, ctx); if (d) out.push(d)
     }

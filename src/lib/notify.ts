@@ -9,6 +9,7 @@ import { OPCOES_ADIAR } from './adiar'
 import { AVISOS, limiteDe } from './motor'
 import { motorLigado, regraNoDia } from './motorApp'
 import { diaDoAviso, semDiasDeEscudo } from './escudoAvisos'
+import { proximoAlarmePasso, textoIntervalo } from './passos'
 
 // Lembretes locais (funcionam sem internet, no próprio celular).
 // Toda vez que os dados mudam, apagamos tudo e agendamos de novo — simples e sem duplicatas.
@@ -17,6 +18,7 @@ const nativo = () => Capacitor.isNativePlatform()
 const CANAL = 'lembretes'
 const TIPO_REMEDIO = 'REMEDIO'
 const TIPO_TAREFA = 'TAREFA'
+const TIPO_PASSO = 'PASSO' // passo a passo: Feito (marca o passo) / +15 min
 const TIPO_AGENDA = 'AGENDA' // compromissos, missões e refeições: Feito / +15 min
 const SONECA_MIN = 15
 
@@ -67,6 +69,13 @@ async function preparar(adiar?: string) {
         actions: [
           { id: 'feito', title: '✔ Feito' },
           { id: 'adiar', title: rotuloAdiar === '…' ? '⏭ Adiar…' : `⏭ Adiar (${rotuloAdiar})` },
+        ],
+      },
+      {
+        id: TIPO_PASSO,
+        actions: [
+          { id: 'feito', title: '✔ Feito' },
+          { id: 'soneca', title: `⏰ +${SONECA_MIN} min` },
         ],
       },
       {
@@ -191,6 +200,20 @@ export async function reagendarLembretes(d: DadosLembrete) {
       title: `📜 ${t.titulo}`,
       body: t.duracao_min ? `Hora de começar · ${t.duracao_min} min` : 'Hora desta tarefa!',
       schedule: { at: ini, allowWhileIdle: true },
+    })
+  }
+
+  // Passo a passo: "avisar X min depois do anterior" (só o próximo passo que falta)
+  for (const t of d.tarefas) {
+    const a = proximoAlarmePasso(t)
+    if (!a || a.quando.getTime() <= agora.getTime()) continue
+    lista.push({
+      id: idDe('passo' + a.passo.id), channelId: CANAL,
+      actionTypeId: TIPO_PASSO, autoCancel: false,
+      extra: { tipo: 'passo', ref: a.passo.id, tarefa: t.id },
+      title: `📋 Hora de: ${a.passo.titulo}`,
+      body: `${t.titulo} · ${textoIntervalo(a.passo.intervalo_min!)} depois de "${a.anterior.titulo}"`,
+      schedule: { at: a.quando, allowWhileIdle: true },
     })
   }
 
@@ -343,8 +366,33 @@ export async function reagendarLembretes(d: DadosLembrete) {
   if (novas.length) await LocalNotifications.schedule({ notifications: novas.slice(0, 400) })
 }
 
+/** Cronômetro da tarefa: aviso de "tempo esgotado". Marcado como soneca para o reagendamento não apagar. */
+export async function agendarFimCronometro(tarefaId: string, titulo: string, fim: Date) {
+  if (!nativo()) return
+  if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
+  await preparar()
+  const id = idDe('cron' + tarefaId)
+  await LocalNotifications.cancel({ notifications: [{ id }] }).catch(() => undefined)
+  await LocalNotifications.schedule({
+    notifications: [{
+      id, channelId: CANAL, autoCancel: true,
+      extra: { tipo: 'tarefa', ref: tarefaId, soneca: true },
+      title: `⏱ Tempo esgotado: ${titulo}`,
+      body: 'O cronômetro acabou. Já terminou ou ficou pronto?',
+      schedule: { at: fim, allowWhileIdle: true },
+    }],
+  })
+}
+
+export async function cancelarFimCronometro(tarefaId: string) {
+  if (!nativo()) return
+  const id = idDe('cron' + tarefaId)
+  await LocalNotifications.cancel({ notifications: [{ id }] }).catch(() => undefined)
+  await LocalNotifications.removeDeliveredNotifications({ notifications: [{ id, title: '', body: '' }] }).catch(() => undefined)
+}
+
 export type AcaoDose = 'tomei' | 'pular' | 'abrir'
-export type TipoNotif = 'tarefa' | 'compromisso' | 'missao' | 'refeicao'
+export type TipoNotif = 'tarefa' | 'passo' | 'compromisso' | 'missao' | 'refeicao'
 export type AoAgirItem = (tipo: TipoNotif, ref: string, acao: 'feito' | 'adiar' | 'abrir', dia: string) => void
 
 let aoAgirItem: AoAgirItem | null = null
@@ -364,7 +412,7 @@ export async function ouvirAcoesRemedio(aoAgir: (remedioId: string, dia: string,
           notifications: [{
             ...a.notification,
             id: idDe('soneca' + a.notification.id),
-            channelId: CANAL, actionTypeId: TIPO_AGENDA, autoCancel: false,
+            channelId: CANAL, actionTypeId: extra.tipo === 'passo' ? TIPO_PASSO : TIPO_AGENDA, autoCancel: false,
             title: a.notification.title?.startsWith('⏰') ? a.notification.title : `⏰ ${a.notification.title ?? ''}`,
             extra: { ...extra, dia: diaItem, soneca: true },
             schedule: { at: new Date(Date.now() + SONECA_MIN * 60_000), allowWhileIdle: true },

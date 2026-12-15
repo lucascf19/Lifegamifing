@@ -693,3 +693,51 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 /* v17: checkboxes do link só-leitura e o print do dia */
 .opcoes-link { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
 .foto-velha { background: var(--superficie); border: 2px dashed var(--linha); border-radius: 8px; padding: 8px 10px; }
+
+/* Resumo rápido da tarefa (tocar abre; editar só pelo lápis) */
+.resumo-tarefa { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.resumo-cabeca { display: flex; align-items: flex-start; gap: 8px; }
+.resumo-cabeca h3 { flex: 1; margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.btn-lapis { border: 2px solid var(--linha); background: var(--superficie); border-radius: calc(6px * var(--raio)); width: 38px; height: 38px; font-size: 1.1rem; font-weight: 900; color: var(--tinta-texto); flex: none; }
+.resumo-dados { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; }
+.resumo-dados dt { font-weight: 700; white-space: nowrap; }
+.resumo-dados dd { margin: 0; }
+.resumo-notas { margin: 0; white-space: pre-wrap; }
+
+/* Passo a passo (v16) */
+.item.com-passos { flex-wrap: wrap; }
+.seta-passos { flex: none; width: 30px; height: 30px; border: 0; background: none; font-size: 18px; font-weight: 900; color: var(--tinta-texto); transition: transform .15s; margin-right: -6px; }
+.seta-passos.aberta { transform: rotate(90deg); }
+.lista-passos { flex-basis: 100%; list-style: none; margin: 0; padding: 4px 0 0 34px; display: flex; flex-direction: column; gap: 6px; }
+.lista-passos li { display: flex; align-items: center; gap: 8px; }
+.lista-passos .passo-titulo { flex: 1; font-weight: 600; font-size: 14.5px; overflow-wrap: anywhere; }
+.lista-passos li.feito .passo-titulo { text-decoration: line-through; color: var(--texto-feito); }
+.lista-passos .check { width: 30px; height: 30px; }
+.passo-peso { color: var(--texto-suave2); font-weight: 700; font-size: 12px; }
+.resumo-passos { display: flex; flex-direction: column; gap: 4px; }
+.resumo-passos .lista-passos { padding-left: 0; }
+.passos-form .linha-check { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.passos-editar { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.passos-editar li { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
+.passos-editar .passo-num { font-weight: 900; width: 20px; text-align: center; }
+.passos-editar select { grid-column: 2; }
+.passos-editar .passo-acoes { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 2px; }
+.passos-editar .passo-acoes button { border: 0; background: none; font-size: 13px; padding: 2px 6px; color: var(--tinta-texto); }
+.passos-editar .passo-acoes button:disabled { opacity: .3; }
+.resumo-tarefa .pilulas { align-items: center; }
+.resumo-prio { font-weight: 700; font-size: 13px; color: var(--texto-suave2); }
+
+/* Alarme dos passos e cronômetro (v16) */
+.passos-editar .passo-alarme { grid-column: 2; display: flex; flex-direction: column; gap: 2px; }
+.passos-editar li { grid-template-rows: auto; }
+.linha-check { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.linha-check small { font-weight: 600; color: var(--texto-suave2); }
+.linha-check.mini { font-size: 13px; font-weight: 600; }
+.passo-alarme-info { color: var(--texto-suave2); font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+.passo-alarme-info.chegou, .contagem { color: var(--tinta-texto); font-weight: 800; }
+.btn-cronometro { width: 100%; }
+.cronometro { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; border: 2px dashed var(--linha); border-radius: calc(8px * var(--raio)); }
+.cronometro-tempo { font-size: 2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.cronometro.acabou .cronometro-tempo { color: var(--perigo, #d33); }
+.cronometro-botoes { display: flex; gap: 8px; width: 100%; }
+.cronometro-botoes .btn { flex: 1; white-space: nowrap; }

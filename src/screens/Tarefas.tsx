@@ -1,7 +1,8 @@
 import { useEffect, useState, type PointerEvent as PE } from 'react'
 import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
-import type { Alvo, Etiqueta, Missao, Peso, Prazo, Repete, Tarefa } from '../lib/types'
+import type { Alvo, Etiqueta, Missao, PassoRascunho, Peso, Prazo, Repete, Tarefa } from '../lib/types'
+import { PESO_NOME, XP_POR_PESO, ganhoDosPassos } from '../lib/motor'
 import { conflitosEm } from '../lib/agenda'
 import { SeletorAlvo, SeletorDuracao, SeletorPeso, SeletorRepete } from '../components/Campos'
 import { motorLigado } from '../lib/motorApp'
@@ -11,8 +12,11 @@ import { rotinaDoDia } from '../lib/game'
 import { Caixa, Check, Modal, Vazio } from '../components/ui'
 import { MissaoForm } from './Formularios'
 import { NovoItem } from './NovoItem'
+import { TarefaAberta } from './ResumoTarefa'
 import { compararTarefas, idsDoMesmoDia, moverNaLista } from '../lib/ordemTarefas'
 import { vibrar } from '../lib/vibrar'
+import { INTERVALOS_PASSO, proximoAlarmePasso, textoContagem, textoIntervalo } from '../lib/passos'
+import { useAgora, useCronometro } from '../lib/cronometro'
 
 const PRAZOS: { id: Prazo; nome: string; desc: string; xp: number }[] = [
   { id: 'curto', nome: 'Curto', desc: 'Hoje ou nos próximos dias', xp: 10 },
@@ -175,7 +179,8 @@ export function Tarefas() {
         </>
       )}
 
-      {editando && <TarefaForm tarefa={editando === 'novo' ? null : editando} prazoInicial={prazo === 'todas' ? 'curto' : prazo} etiquetaInicial={pasta !== 'todas' && pasta !== 'sem' ? pasta : null} aoFechar={() => setEditando(null)} />}
+      {editando && editando !== 'novo' && <TarefaAberta key={editando.id} tarefa={editando} aoFechar={() => setEditando(null)} />}
+      {editando === 'novo' && <TarefaForm tarefa={null} prazoInicial={prazo === 'todas' ? 'curto' : prazo} etiquetaInicial={pasta !== 'todas' && pasta !== 'sem' ? pasta : null} aoFechar={() => setEditando(null)} />}
       {novo && <NovoItem prazo={prazo === 'todas' ? 'curto' : prazo} etiqueta={pasta !== 'todas' && pasta !== 'sem' ? pasta : null} aoFechar={() => setNovo(false)} />}
       {gaveta && (
         <Gaveta
@@ -317,10 +322,17 @@ type Alca = { arrastando: boolean; onPointerDown: (e: PE) => void }
 function LinhaTarefa({ t, hoje, etiqueta, aoAbrir, aoMarcar, alca }: { t: Tarefa; hoje: string; etiqueta?: Etiqueta; aoAbrir: () => void; aoMarcar: () => void; alca?: Alca }) {
   const atrasada = t.data_limite && t.data_limite < hoje
   const p = PRAZOS.find((x) => x.id === t.prazo)!
+  const [aberta, setAberta] = useState(false)
+  const passos = t.passos ?? []
+  const feitos = passos.filter((x) => x.feito_em).length
   return (
-    <li className={`item ${alca?.arrastando ? 'arrastando' : ''}`} data-tid={t.id}>
+    <li className={`item ${passos.length ? 'com-passos' : ''} ${alca?.arrastando ? 'arrastando' : ''}`} data-tid={t.id}>
       {alca && <span className="alca" role="button" aria-label={`Arrastar ${t.titulo}`} onPointerDown={alca.onPointerDown}>⋮⋮</span>}
       <span className={`prio p${t.prioridade}`} title={`Prioridade ${PRIO[t.prioridade]}`}>{'!'.repeat(4 - t.prioridade)}</span>
+      {passos.length > 0 && (
+        <button className={`seta-passos ${aberta ? 'aberta' : ''}`} onClick={() => setAberta((x) => !x)} aria-expanded={aberta}
+          aria-label={`${aberta ? 'Esconder' : 'Mostrar'} passos de ${t.titulo}`}>▸</button>
+      )}
       <button className="item-corpo" onClick={aoAbrir}>
         <span className="item-titulo">{t.titulo}</span>
         <small>
@@ -330,11 +342,41 @@ function LinhaTarefa({ t, hoje, etiqueta, aoAbrir, aoMarcar, alca }: { t: Tarefa
           {t.hora && ` · ${t.hora.slice(0, 5)}`}
           {t.duracao_min ? ` · ⏱${textoDuracao(t.duracao_min)}` : ''}
           {t.repete && ` · 🔁 ${textoRepete(t.repete, t.repete_dias)}`}
+          {passos.length > 0 && ` · 📋 ${feitos}/${passos.length}`}
+          <ContagensTarefa t={t} />
           {t.notas && ' · 📝'}
         </small>
       </button>
-      <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={aoMarcar} />
+      <Check marcado={false} rotulo={passos.length ? `Concluir ${t.titulo} inteira (marca todos os passos)` : `Concluir ${t.titulo}`} aoClicar={aoMarcar} />
+      {aberta && <ListaPassos t={t} />}
     </li>
+  )
+}
+
+/** Passos de uma tarefa com check. Marcar o último conclui a tarefa. */
+export function ListaPassos({ t }: { t: Tarefa }) {
+  const { alternarPasso } = useStore()
+  const alarme = proximoAlarmePasso(t)
+  const agora = useAgora(!!alarme?.passo.cronometro)
+  return (
+    <ol className="lista-passos">
+      {(t.passos ?? []).map((x) => (
+        <li key={x.id} className={x.feito_em ? 'feito' : ''}>
+          <span className="passo-titulo">
+            {x.titulo}
+            {alarme?.passo.id === x.id && (
+              <small className={`passo-alarme-info ${alarme.quando.getTime() <= agora ? 'chegou' : ''}`}>
+                {alarme.quando.getTime() <= agora ? ' ⏰ agora!'
+                  : x.cronometro ? ` ⏰ em ${textoContagem(alarme.quando.getTime() - agora)}`
+                    : ` ⏰ ${hora2(alarme.quando)}`}
+              </small>
+            )}
+          </span>
+          <small className={`passo-peso peso-${x.peso}`}>+{XP_POR_PESO[x.peso]}</small>
+          <Check marcado={!!x.feito_em} rotulo={`${x.feito_em ? 'Desmarcar' : 'Marcar'} passo ${x.titulo}`} aoClicar={() => alternarPasso(x.id)} />
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -354,9 +396,18 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
   const [peso, setPeso] = useState<Peso>(tarefa?.peso ?? 2)
   const [tol, setTol] = useState(tarefa?.tolerancia_min ?? 60)
   const [notas, setNotas] = useState(tarefa?.notas ?? '')
+  const [cron, setCron] = useState(tarefa?.cronometro ?? false)
   const [etiqueta, setEtiqueta] = useState<string | null>(tarefa ? tarefa.etiqueta_id ?? null : etiquetaInicial)
   const [novaEtq, setNovaEtq] = useState(false)
   const [ocupado, setOcupado] = useState(false)
+  // v16: passo a passo
+  const tinhaPassos = !!tarefa?.passos?.length
+  const [comPassos, setComPassos] = useState(tinhaPassos)
+  const [passos, setPassos] = useState<PassoRascunho[]>(() =>
+    tarefa?.passos?.map((p) => ({ id: p.id, titulo: p.titulo, peso: p.peso, intervalo_min: p.intervalo_min, cronometro: p.cronometro })) ?? [])
+  const passosValidos = passos.filter((p) => p.titulo.trim())
+  const usaPassos = comPassos && passosValidos.length > 0
+  const pesoFinal: Peso = usaPassos ? (Math.max(...passosValidos.map((p) => p.peso)) as Peso) : peso
 
   async function salvar() {
     if (!titulo.trim()) return
@@ -367,7 +418,11 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
       await salvarTarefa({
         id: tarefa?.id, titulo: titulo.trim(), prazo, prioridade: prio, data_limite: dataFinal || null, energia, notas: notas.trim() || null,
         hora: dataFinal && hora ? hora : null, duracao_min: dur || null, repete, repete_dias: repete === 'dias' ? dias : [],
-        ...(v5 ? { peso, tolerancia_min: tol } : {}),
+        // Com passo a passo, o peso da tarefa é o maior entre os passos (avisos e "dia consistente" usam ele).
+        ...(v5 || usaPassos ? { peso: pesoFinal, tolerancia_min: tol } : {}),
+        ...(store.temPassos && (comPassos || tinhaPassos) ? { passos: comPassos ? passosValidos : [] } : {}),
+        // v16: a coluna vem na mesma migração dos passos.
+        ...(store.temPassos ? { cronometro: cron && dur > 0 } : {}),
         // Só manda a etiqueta se o banco já tem etiquetas (migration v6 aplicada).
         ...(store.etiquetas.length || tarefa?.etiqueta_id ? { etiqueta_id: etiqueta } : {}),
       })
@@ -416,12 +471,18 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
         </div>
         {(data || repete) && hora ? <small className="dica">📅 Vai aparecer no calendário.</small> : !data && !repete ? <small className="dica">Escolha uma data para poder pôr hora.</small> : null}
         <SeletorDuracao minutos={dur} aoMudar={setDur} horaInicio={hora || undefined} opcional />
+        {store.temPassos && dur > 0 && (
+          <label className="linha-check">
+            <input type="checkbox" checked={cron} onChange={(e) => setCron(e.target.checked)} />
+            <span>⏱ Cronômetro regressivo de {textoDuracao(dur)} ao iniciar <small>(só lembrete, não conta pontos)</small></span>
+          </label>
+        )}
         <SeletorRepete repete={repete} dias={dias} aoMudar={(r, d) => { setRepete(r); setDias(d) }} />
         {repete && <small className="dica">🔁 Ao concluir, você ganha o XP e a próxima já aparece{repete === 'quinzenal' ? ' (a cada 2 semanas, mesmo dia da semana)' : ''}.{!data ? ' Começa hoje.' : ''}</small>}
         {v5 ? (
           <>
             <SeletorAlvo alvo={energia} aoMudar={setEnergia} />
-            {(data || repete) && <SeletorPeso peso={peso} tolerancia={tol} temHorario={!!hora} aoMudar={(p, t) => { setPeso(p); setTol(t) }} />}
+            {(data || repete) && <SeletorPeso peso={peso} tolerancia={tol} temHorario={!!hora} soTolerancia={usaPassos} aoMudar={(p, t) => { setPeso(p); setTol(t) }} />}
           </>
         ) : (
           <div className="campo">
@@ -432,10 +493,93 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
             </div>
           </div>
         )}
+        {store.temPassos && <CamposPassos ligado={comPassos} passos={passos} aoLigar={setComPassos} aoMudar={setPassos} />}
         <label>Notas (opcional)<textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
         <button className="btn btn-principal" disabled={!titulo.trim() || ocupado} onClick={salvar}>▶ SALVAR</button>
         {tarefa && <button className="btn btn-perigo" onClick={async () => { if (confirm(`Apagar "${tarefa.titulo}"? O XP dela também sai.`)) { await apagarTarefa(tarefa.id); aoFechar() } }}>Apagar tarefa</button>}
       </div>
     </Modal>
   )
+}
+
+/** v16: "passo a passo da tarefa" no formulário. Cada passo tem um peso; a tarefa vale a soma. */
+function CamposPassos({ ligado, passos, aoLigar, aoMudar }: {
+  ligado: boolean; passos: PassoRascunho[]; aoLigar: (v: boolean) => void; aoMudar: (p: PassoRascunho[]) => void
+}) {
+  const muda = (i: number, x: Partial<PassoRascunho>) => aoMudar(passos.map((p, j) => (j === i ? { ...p, ...x } : p)))
+  const novo = (): PassoRascunho => ({ titulo: '', peso: 1, intervalo_min: null, cronometro: false })
+  const mover = (i: number, d: -1 | 1) => {
+    const j = i + d
+    if (j < 0 || j >= passos.length) return
+    const n = [...passos]; [n[i], n[j]] = [n[j], n[i]]
+    // O 1º passo não tem "anterior": perde o alarme relativo.
+    aoMudar(n.map((x, k) => (k === 0 ? { ...x, intervalo_min: null, cronometro: false } : x)))
+  }
+  const validos = passos.filter((p) => p.titulo.trim())
+  const total = ganhoDosPassos(validos).xp
+  return (
+    <div className="campo passos-form">
+      <label className="linha-check">
+        <input type="checkbox" checked={ligado} onChange={(e) => { aoLigar(e.target.checked); if (e.target.checked && !passos.length) aoMudar([novo(), novo()]) }} />
+        <span>📋 Passo a passo da tarefa</span>
+      </label>
+      {ligado && (
+        <>
+          <ol className="passos-editar">
+            {passos.map((p, i) => (
+              <li key={p.id ?? `novo-${i}`}>
+                <span className="passo-num">{i + 1}</span>
+                <input maxLength={140} value={p.titulo} placeholder={i === 0 ? 'Ex.: Pôr a roupa na máquina' : 'Próximo passo'}
+                  onChange={(e) => muda(i, { titulo: e.target.value })} aria-label={`Passo ${i + 1}`} />
+                <select value={p.peso} onChange={(e) => muda(i, { peso: Number(e.target.value) as Peso })} aria-label={`Peso do passo ${i + 1}`}>
+                  {([1, 2, 3, 4] as const).map((w) => <option key={w} value={w}>{PESO_NOME[w]} +{XP_POR_PESO[w]}</option>)}
+                </select>
+                {i > 0 && (
+                  <div className="passo-alarme">
+                    <select value={p.intervalo_min ?? ''} aria-label={`Alarme do passo ${i + 1}`}
+                      onChange={(e) => muda(i, { intervalo_min: e.target.value === '' ? null : Number(e.target.value), ...(e.target.value === '' ? { cronometro: false } : {}) })}>
+                      <option value="">⏰ Sem alarme</option>
+                      {[...new Set([...INTERVALOS_PASSO, ...(p.intervalo_min != null ? [p.intervalo_min] : [])])].sort((a, b) => a - b)
+                        .map((m) => <option key={m} value={m}>⏰ {textoIntervalo(m)} depois do anterior</option>)}
+                    </select>
+                    {p.intervalo_min != null && (
+                      <label className="linha-check mini">
+                        <input type="checkbox" checked={p.cronometro} onChange={(e) => muda(i, { cronometro: e.target.checked })} />
+                        <span>mostrar contagem regressiva</span>
+                      </label>
+                    )}
+                  </div>
+                )}
+                <span className="passo-acoes">
+                  <button type="button" onClick={() => mover(i, -1)} disabled={i === 0} aria-label={`Subir passo ${i + 1}`}>▲</button>
+                  <button type="button" onClick={() => mover(i, 1)} disabled={i === passos.length - 1} aria-label={`Descer passo ${i + 1}`}>▼</button>
+                  <button type="button" onClick={() => aoMudar(passos.filter((_, j) => j !== i).map((x, j) => (j === 0 ? { ...x, intervalo_min: null, cronometro: false } : x)))} aria-label={`Tirar passo ${i + 1}`}>✕</button>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <button type="button" className="btn-inline" onClick={() => aoMudar([...passos, novo()])}>＋ passo</button>
+          <small className="dica">
+            {validos.length
+              ? `Vale +${total} XP (soma dos ${validos.length} passos). Os pontos só entram quando todos estiverem feitos. O alarme toca o tempo escolhido depois que você marcar o passo anterior.`
+              : 'Escreva pelo menos um passo.'}
+          </small>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Na linha da tarefa: cronômetro rodando e contagem até o próximo passo (se pediu contagem). */
+function ContagensTarefa({ t }: { t: Tarefa }) {
+  const c = useCronometro(t.id)
+  const alarme = proximoAlarmePasso(t)
+  const contaPasso = !!alarme?.passo.cronometro
+  const agora = useAgora(!!c?.fim || contaPasso)
+  const partes: string[] = []
+  if (c?.fim) partes.push(c.fim > agora ? `⏱ ${textoContagem(c.fim - agora)}` : '⏱ tempo esgotado!')
+  else if (c?.restante !== undefined) partes.push(`⏸ ${textoContagem(c.restante)}`)
+  if (alarme && contaPasso) partes.push(alarme.quando.getTime() > agora ? `${alarme.passo.titulo} em ${textoContagem(alarme.quando.getTime() - agora)}` : `hora de: ${alarme.passo.titulo}`)
+  if (!partes.length) return null
+  return <span className="contagem"> · {partes.join(' · ')}</span>
 }
