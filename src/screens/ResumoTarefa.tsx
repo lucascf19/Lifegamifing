@@ -6,6 +6,8 @@ import { PESO_NOME, XP_POR_PESO, ganhoDosPassos } from '../lib/motor'
 import { deIsoDia, dataBonita, isoDia } from '../lib/dates'
 import { textoDuracao, textoRepete } from '../lib/repete'
 import { Modal } from '../components/ui'
+import { cancelarCronometro, iniciarCronometro, pausarCronometro, retomarCronometro, useAgora, useCronometro } from '../lib/cronometro'
+import { textoContagem } from '../lib/passos'
 import { ListaPassos, TarefaForm } from './Tarefas'
 
 const NOME_PRAZO: Record<Prazo, string> = { curto: 'Curto', medio: 'Médio', longo: 'Longo' }
@@ -61,10 +63,39 @@ function ResumoTarefa({ tarefa, aoEditar, aoFechar }: { tarefa: Tarefa; aoEditar
           </div>
         )}
         {t.notas && <p className="resumo-notas">📝 {t.notas}</p>}
+        {t.cronometro && !!t.duracao_min && !t.concluida_em && <PainelCronometro t={t} />}
         <button className="btn btn-principal" onClick={async () => { await store.alternarTarefa(t.id); aoFechar() }}>
           {t.concluida_em ? '↺ REABRIR' : passos.length ? '✔ CONCLUIR TUDO' : '✔ CONCLUIR'}
         </button>
       </div>
     </Modal>
+  )
+}
+
+/** Cronômetro regressivo da tarefa: só lembrete, não conta pontos. */
+function PainelCronometro({ t }: { t: Tarefa }) {
+  const c = useCronometro(t.id)
+  const agora = useAgora(!!c?.fim)
+  const min = t.duracao_min ?? 0
+  if (!c) {
+    return (
+      <button className="btn btn-cronometro" onClick={() => iniciarCronometro(t.id, t.titulo, min)}>
+        ▶ INICIAR CRONÔMETRO · {textoDuracao(min)}
+      </button>
+    )
+  }
+  const resta = c.fim ? c.fim - agora : c.restante!
+  const acabou = !!c.fim && resta <= 0
+  return (
+    <div className={`cronometro ${acabou ? 'acabou' : ''}`} role="timer" aria-live="off">
+      <span className="cronometro-tempo">{acabou ? '⏰ 00:00' : `${c.fim ? '⏱' : '⏸'} ${textoContagem(resta)}`}</span>
+      <small>{acabou ? 'Tempo esgotado! Já terminou ou ficou pronto?' : c.fim ? 'Rodando. Te aviso quando acabar.' : 'Pausado.'}</small>
+      <div className="cronometro-botoes">
+        {!acabou && (c.fim
+          ? <button className="btn" onClick={() => pausarCronometro(t.id)}>⏸ Pausar</button>
+          : <button className="btn" onClick={() => retomarCronometro(t.id, t.titulo)}>▶ Retomar</button>)}
+        <button className="btn" onClick={() => cancelarCronometro(t.id)}>{acabou ? '✓ Fechar' : '✕ Cancelar'}</button>
+      </div>
+    </div>
   )
 }

@@ -85,7 +85,9 @@ export interface Tarefa {
   anterior: string | null
   /** v11: ordem manual dentro do mesmo dia (null = depois das ordenadas) */
   ordem?: number | null
-  /** v15: passo a passo (vem de tarefa_passos, montado pelo app; vazio = tarefa simples) */
+  /** v16: cronômetro regressivo opcional (usa duracao_min). Só lembrete. */
+  cronometro?: boolean
+  /** v16: passo a passo (vem de tarefa_passos, montado pelo app; vazio = tarefa simples) */
   passos?: TarefaPasso[]
   concluida_em: string | null
   xp: number
@@ -94,16 +96,16 @@ export interface Tarefa {
   created_at: string
 }
 
-/** v15: um passo da tarefa. O XP da tarefa é a soma dos pesos dos passos. */
+/** v16: um passo da tarefa. O XP da tarefa é a soma dos pesos dos passos. */
 export interface TarefaPasso {
   id: string
   tarefa_id: string
   ordem: number
   titulo: string
   peso: Peso
-  /** Alarme relativo: minutos depois de concluir o passo anterior (etapa 3). */
+  /** Alarme relativo: minutos depois de concluir o passo anterior. */
   intervalo_min: number | null
-  /** Cronômetro regressivo opcional (etapa 4). Só lembrete. */
+  /** Mostra a contagem regressiva até o alarme deste passo. Só lembrete. */
   cronometro: boolean
   feito_em: string | null
 }

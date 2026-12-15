@@ -62,3 +62,31 @@ describe('passo a passo', () => {
     expect(passosDaOcorrencia({ ...base, passos: [] }, null)).toBeUndefined()
   })
 })
+
+import { proximoAlarmePasso, textoContagem, textoIntervalo } from './passos'
+import type { TarefaPasso } from './types'
+
+describe('alarme relativo dos passos', () => {
+  const p = (id: string, feito: string | null, intervalo: number | null = null): TarefaPasso =>
+    ({ id, tarefa_id: 'x', ordem: 0, titulo: id, peso: 2, intervalo_min: intervalo, cronometro: false, feito_em: feito })
+  const tf = (passos: TarefaPasso[], concluida: string | null = null) => ({ id: 'x', titulo: 'Lavar', concluida_em: concluida, passos }) as unknown as Tarefa
+
+  it('toca X min depois de marcar o passo anterior', () => {
+    const a = proximoAlarmePasso(tf([p('maquina', '2026-12-15T13:00:00Z'), p('estender', null, 60), p('recolher', null, 120)]))
+    expect(a?.passo.id).toBe('estender')
+    expect(a?.quando.toISOString()).toBe('2026-12-15T14:00:00.000Z')
+  })
+  it('sem alarme, anterior não feito ou tarefa concluída: nada', () => {
+    expect(proximoAlarmePasso(tf([p('a', '2026-12-15T13:00:00Z'), p('b', null)]))).toBeNull()
+    expect(proximoAlarmePasso(tf([p('a', null), p('b', null, 30)]))).toBeNull()
+    expect(proximoAlarmePasso(tf([p('a', '2026-12-15T13:00:00Z'), p('b', null, 30)], '2026-12-15T13:10:00Z'))).toBeNull()
+  })
+  it('textos', () => {
+    expect(textoIntervalo(45)).toBe('45 min')
+    expect(textoIntervalo(90)).toBe('1h30')
+    expect(textoIntervalo(120)).toBe('2h')
+    expect(textoContagem(61_000)).toBe('01:01')
+    expect(textoContagem(3_725_000)).toBe('1:02:05')
+    expect(textoContagem(-5)).toBe('00:00')
+  })
+})

@@ -700,7 +700,7 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .resumo-dados dd { margin: 0; }
 .resumo-notas { margin: 0; white-space: pre-wrap; }
 
-/* Passo a passo (v15) */
+/* Passo a passo (v16) */
 .item.com-passos { flex-wrap: wrap; }
 .seta-passos { flex: none; width: 30px; height: 30px; border: 0; background: none; font-size: 18px; font-weight: 900; color: var(--tinta-texto); transition: transform .15s; margin-right: -6px; }
 .seta-passos.aberta { transform: rotate(90deg); }
@@ -722,3 +722,18 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .passos-editar .passo-acoes button:disabled { opacity: .3; }
 .resumo-tarefa .pilulas { align-items: center; }
 .resumo-prio { font-weight: 700; font-size: 13px; color: var(--texto-suave2); }
+
+/* Alarme dos passos e cronômetro (v16) */
+.passos-editar .passo-alarme { grid-column: 2; display: flex; flex-direction: column; gap: 2px; }
+.passos-editar li { grid-template-rows: auto; }
+.linha-check { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.linha-check small { font-weight: 600; color: var(--texto-suave2); }
+.linha-check.mini { font-size: 13px; font-weight: 600; }
+.passo-alarme-info { color: var(--texto-suave2); font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+.passo-alarme-info.chegou, .contagem { color: var(--tinta-texto); font-weight: 800; }
+.btn-cronometro { width: 100%; }
+.cronometro { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px; border: 2px dashed var(--linha); border-radius: calc(8px * var(--raio)); }
+.cronometro-tempo { font-size: 2rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.cronometro.acabou .cronometro-tempo { color: var(--perigo, #d33); }
+.cronometro-botoes { display: flex; gap: 8px; width: 100%; }
+.cronometro-botoes .btn { flex: 1; white-space: nowrap; }

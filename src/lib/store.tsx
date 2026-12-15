@@ -8,6 +8,7 @@ import { calcularAdiamento, textoData } from './adiar'
 import { cfg } from './game'
 import { pedirAcao } from './ponte'
 import { soltarConfete } from '../components/Confete'
+import { cancelarCronometro } from './cronometro'
 import { soltarFesta } from '../components/Festa'
 import { limiteMissao, limiteTarefa, sugestaoFeito } from './motorApp'
 import { horarioNoDia } from './game'
@@ -37,7 +38,7 @@ interface Dados {
   ideias: IdeiaRecompensa[]
   registros: Registro[]
   tarefas: Tarefa[]
-  /** v15: o banco já tem a tabela de passos? */
+  /** v16: o banco já tem a tabela de passos? */
   temPassos: boolean
   humores: Humor[]
   medidas: Medida[]
@@ -112,7 +113,7 @@ interface Store extends Dados {
   apagarRegistro: (id: string) => Promise<void>
   /** Com `passos`, grava também o passo a passo (lista final, na ordem). Sem `passos`, não mexe neles. */
   salvarTarefa: (t: Partial<Omit<Tarefa, 'passos'>> & { titulo: string; prazo: Tarefa['prazo']; passos?: PassoRascunho[] }) => Promise<void>
-  /** v15: marca/desmarca um passo. O último passo conclui a tarefa. */
+  /** v16: marca/desmarca um passo. O último passo conclui a tarefa. */
   alternarPasso: (passoId: string) => Promise<void>
   apagarTarefa: (id: string) => Promise<void>
   alternarTarefa: (id: string) => Promise<void>
@@ -274,7 +275,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const metasP = supabase.from('metas_recompensa').select('*').gte('inicio', isoDia(somaDias(mesPassado, -7))).order('inicio')
       const ideiasP = supabase.from('recompensa_ideias').select('id,titulo,created_at').order('created_at', { ascending: false })
       const finP = carregarFinanceiro(isoDia(hoje), userId)
-      // v15: passo a passo. Sem a migração, segue sem passos.
+      // v16: passo a passo. Sem a migração, segue sem passos.
       const passosP = supabase.from('tarefa_passos').select('id,tarefa_id,ordem,titulo,peso,intervalo_min,cronometro,feito_em').order('ordem')
       const regrasP = supabase.from('missao_regras').select('missao_id,vale_desde,energia,peso,horario,tolerancia_min')
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
@@ -372,6 +373,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
 
   /** Depois que uma tarefa é concluída (pelo check dela ou pelo último passo). */
   const depoisDeConcluir = (t: Tarefa) => {
+    cancelarCronometro(t.id)
     avisar(t.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : t.repete ? '✔ Concluída! A próxima já está marcada 🔁' : '✔ Tarefa concluída!')
     pedirHumor('tarefa', t.titulo)
     const lim = limiteTarefa(t)
@@ -417,10 +419,15 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   // Botões das notificações de tarefa / compromisso / missão / refeição
   const dRef = useRef(d)
   dRef.current = d
-  const itensRef = useRef<{ alternarTarefa?: (id: string) => Promise<void>; adiarTarefa?: (id: string) => Promise<void>; alternarMissao?: (id: string, dia: string) => Promise<void>; alternarCompromisso?: (id: string, dia: string) => Promise<void>; alternarItem?: (t: 'refeicao' | 'higiene', i: string) => Promise<void> }>({})
+  const itensRef = useRef<{ alternarTarefa?: (id: string) => Promise<void>; alternarPasso?: (id: string) => Promise<void>; adiarTarefa?: (id: string) => Promise<void>; alternarMissao?: (id: string, dia: string) => Promise<void>; alternarCompromisso?: (id: string, dia: string) => Promise<void>; alternarItem?: (t: 'refeicao' | 'higiene', i: string) => Promise<void> }>({})
   useEffect(() => ouvirAcoesItens((tipo, ref, ac, dia) => {
     const x = dRef.current, f = itensRef.current
-    if (tipo === 'tarefa') {
+    if (tipo === 'passo') {
+      const t = x.tarefas.find((y) => y.passos?.some((p) => p.id === ref))
+      const p = t?.passos?.find((q) => q.id === ref)
+      if (ac === 'feito') { if (p && !p.feito_em) f.alternarPasso?.(ref) }
+      else if (t) pedirAcao('tarefa:' + t.id)
+    } else if (tipo === 'tarefa') {
       const t = x.tarefas.find((y) => y.id === ref)
       if (ac === 'feito') { if (t && !t.concluida_em) f.alternarTarefa?.(ref) }
       else if (ac === 'adiar') f.adiarTarefa?.(ref)
@@ -642,7 +649,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       } catch (e) { avisar('⚠ ' + (e as Error).message); await recarregar() }
     },
     apagarTarefa: (id) =>
-      acao(async () => falhou((await supabase.from('tarefas').delete().eq('id', id)).error), 'Tarefa removida.'),
+      acao(async () => { falhou((await supabase.from('tarefas').delete().eq('id', id)).error); cancelarCronometro(id) }, 'Tarefa removida.'),
     alternarTarefa: async (id) => {
       const t = d.tarefas.find((x) => x.id === id)
       if (t && !t.concluida_em) soltarConfete(t.prazo === 'longo')

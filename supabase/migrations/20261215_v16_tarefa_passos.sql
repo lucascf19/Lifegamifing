@@ -1,4 +1,4 @@
--- v15: passo a passo das tarefas (subtarefas).
+-- v16: passo a passo das tarefas (subtarefas).
 -- Só ACRESCENTA: tabela nova + funções. Tarefas sem passos continuam iguais.
 --
 -- Regras (decididas pelo Lucas em 14/12/2026):
@@ -8,10 +8,14 @@
 --   * Atraso/falha: cada passo atrasado perde conforme o próprio peso.
 --   * Dá para concluir a tarefa inteira de uma vez (marca todos os passos).
 --   * `intervalo_min`: alarme relativo ao passo anterior (usado na etapa 3).
---   * `cronometro`: cronômetro regressivo opcional (etapa 4). Só lembrete, não pontua.
+--   * `tarefa_passos.cronometro`: mostra a contagem regressiva até o alarme do passo.
+--   * `tarefas.cronometro`: cronômetro regressivo da tarefa (usa duracao_min), ligado ao iniciar.
+--     Só lembrete, não pontua. O andamento do cronômetro fica no aparelho, não no banco.
 --
 -- Também corrige a recorrência: a próxima tarefa agora herda peso, tolerância e etiqueta
 -- (antes voltava para peso Moderado, tolerância 60 e sem etiqueta).
+
+alter table public.tarefas add column if not exists cronometro boolean not null default false;
 
 create table if not exists public.tarefa_passos (
   id uuid primary key default gen_random_uuid(),
@@ -78,11 +82,11 @@ begin
   where id = p_tarefa;
   if t.repete is not null then
     insert into public.tarefas (user_id, titulo, prazo, prioridade, data_limite, energia, notas, hora, duracao_min,
-                                repete, repete_dias, anterior, peso, tolerancia_min, etiqueta_id)
+                                repete, repete_dias, anterior, peso, tolerancia_min, etiqueta_id, cronometro)
     values (t.user_id, t.titulo, t.prazo, t.prioridade,
             public.proxima_data(t.repete, t.repete_dias, coalesce(t.data_limite, v_hoje), v_hoje),
             t.energia, t.notas, t.hora, t.duracao_min, t.repete, t.repete_dias, t.id,
-            t.peso, t.tolerancia_min, t.etiqueta_id)
+            t.peso, t.tolerancia_min, t.etiqueta_id, t.cronometro)
     returning id into v_nova;
     -- A próxima vem com o mesmo passo a passo, todo desmarcado.
     insert into public.tarefa_passos (user_id, tarefa_id, ordem, titulo, peso, intervalo_min, cronometro)
