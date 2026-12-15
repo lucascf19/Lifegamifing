@@ -1,10 +1,10 @@
 import { PainelRecompensas } from '../components/Recompensas'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
-import { supabase } from '../lib/supabase'
 import { CLASSES, ROTINAS, cfg, contagemHumor, cristais, nivelDe, sentimento, sequencia } from '../lib/game'
 import { px, DIAS_CURTOS, inicioSemana, isoDia, somaDias, deIsoDia, dataBonita, hora } from '../lib/dates'
 import { permissaoAtual, pedirPermissao } from '../lib/notify'
+import { sairDaConta } from '../lib/push'
 import type { Config, RotinaFixa } from '../lib/types'
 import { Barra, Caixa, Modal, Vazio } from '../components/ui'
 import { Sprite } from '../components/Sprite'
@@ -203,7 +203,7 @@ export function Heroi() {
         )}
       </Caixa>
 
-      <button className="btn btn-perigo" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
+      <button className="btn btn-perigo" onClick={() => sairDaConta()}>Sair da conta</button>
       <p className="versao">LifeGaming v4.2</p>
 
       {editHeroi && <EditarHeroi aoFechar={() => setEditHeroi(false)} />}
