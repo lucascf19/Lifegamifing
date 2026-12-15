@@ -148,6 +148,7 @@ function NotaAberta({ id, aoFechar }: { id: string; aoFechar: () => void }) {
   const [texto, setTexto] = useState(n?.texto ?? '')
   const [novoItem, setNovoItem] = useState('')
   const [verCores, setVerCores] = useState(false)
+  const [painelTarefa, setPainelTarefa] = useState(false)
   const salvos = useRef({ titulo: n?.titulo ?? '', texto: n?.texto ?? '' })
 
   // Grava título e texto um pouco depois de parar de digitar.
@@ -174,6 +175,14 @@ function NotaAberta({ id, aoFechar }: { id: string; aoFechar: () => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Esc fecha (no computador), como os outros modais.
+  const fecharRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && fecharRef.current()
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [])
+
   if (!n) return null // apagada (aqui ou no outro celular)
   const minha = n.user_id === userId
   const casal = parceria?.status === 'aceita'
@@ -187,6 +196,7 @@ function NotaAberta({ id, aoFechar }: { id: string; aoFechar: () => void }) {
     }
     aoFechar()
   }
+  fecharRef.current = fechar
   const trocarTipo = async () => {
     if (n.tipo === 'texto') {
       const itens = textoParaItens(texto)
@@ -209,12 +219,20 @@ function NotaAberta({ id, aoFechar }: { id: string; aoFechar: () => void }) {
   const feitos = itens.filter((i) => i.feito).length
 
   return (
-    <Modal aberto aoFechar={fechar} titulo={n.tipo === 'lista' ? 'LISTA' : 'NOTA'}>
-      <div className={`nota-aberta ${n.cor ? 'com-cor' : ''}`} style={estiloCor(n.cor)}>
+    <div className={`nota-tela ${n.cor ? 'com-cor' : ''}`} style={estiloCor(n.cor)} role="dialog" aria-modal aria-label={nomeDaNota({ ...n, titulo, texto })}>
+      <header className="nota-tela-topo">
+        <button className="nota-voltar" onClick={fechar} aria-label="Fechar e salvar">←</button>
+        <small className="nota-rodape">
+          {n.compartilhada ? (minha ? `👥 com ${parceria?.outro_nome ?? 'a parceria'}` : `👥 de ${parceria?.outro_nome ?? 'sua parceria'}`) : '🔒 Só você vê'}
+          {' · '}editada {dataBonita(new Date(n.updated_at))}
+        </small>
+      </header>
+
+      <div className="nota-tela-corpo">
         <input className="nota-campo-titulo" value={titulo} maxLength={140} placeholder="Título"
           onChange={(e) => setTitulo(e.target.value)} aria-label="Título da nota" />
         {n.tipo === 'texto' ? (
-          <textarea className="nota-campo-texto" value={texto} rows={8} placeholder="Escreva aqui…" autoFocus={!n.texto && !n.titulo}
+          <textarea className="nota-campo-texto" value={texto} placeholder="Escreva aqui…" autoFocus={!n.texto && !n.titulo}
             onChange={(e) => setTexto(e.target.value)} aria-label="Texto da nota" />
         ) : (
           <>
@@ -228,40 +246,37 @@ function NotaAberta({ id, aoFechar }: { id: string; aoFechar: () => void }) {
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); adicionar() } }}
                 onBlur={() => novoItem.trim() && adicionar()} aria-label="Novo item" />
             </div>
-            {feitos > 0 && <button className="btn-inline" onClick={() => notas.limparMarcados(id)}>🧹 Limpar {feitos} {feitos === 1 ? 'marcado' : 'marcados'}</button>}
+            {feitos > 0 && <button className="btn-inline nota-limpar" onClick={() => notas.limparMarcados(id)}>🧹 Limpar {feitos} {feitos === 1 ? 'marcado' : 'marcados'}</button>}
           </>
         )}
-
-        <BotaoTarefaDaNota n={n} titulo={titulo} />
-
-        <div className="nota-barra" role="toolbar" aria-label="Opções da nota">
-          <button onClick={() => setVerCores((x) => !x)} aria-expanded={verCores} title="Cor">🎨</button>
-          <button className={n.fixada ? 'on' : ''} onClick={() => notas.salvarNota(id, { fixada: !n.fixada })} aria-pressed={n.fixada} title={n.fixada ? 'Desafixar' : 'Fixar no topo'}>📌</button>
-          <button onClick={trocarTipo} title={n.tipo === 'texto' ? 'Virar lista com checkbox' : 'Virar texto'}>{n.tipo === 'texto' ? '☑' : '¶'}</button>
-          {minha && casal && (
-            <button className={n.compartilhada ? 'on' : ''} aria-pressed={n.compartilhada}
-              title={n.compartilhada ? `Parar de compartilhar com ${parceria!.outro_nome}` : `Compartilhar com ${parceria!.outro_nome}`}
-              onClick={() => notas.salvarNota(id, { compartilhada: !n.compartilhada })}>👥</button>
-          )}
-          <button onClick={async () => { await notas.salvarNota(id, { arquivada: !n.arquivada }); aoFechar() }} title={n.arquivada ? 'Desarquivar' : 'Arquivar'}>{n.arquivada ? '📤' : '🗄'}</button>
-          {minha && (
-            <button title="Apagar" onClick={async () => { if (confirm(`Apagar "${nomeDaNota({ ...n, titulo, texto })}"?`)) await notas.apagarNota(id) }}>🗑</button>
-          )}
-        </div>
-        {verCores && (
-          <div className="nota-cores" role="group" aria-label="Cor da nota">
-            {CORES_NOTA.map((c) => (
-              <button key={c.nome} className={`nota-cor ${n.cor === c.cor ? 'on' : ''}`} style={{ background: c.cor ?? 'transparent' }}
-                aria-label={c.nome} title={c.nome} onClick={() => { notas.salvarNota(id, { cor: c.cor }); setVerCores(false) }}>{c.cor ? '' : '∅'}</button>
-            ))}
-          </div>
-        )}
-        <small className="nota-rodape">
-          {n.compartilhada ? (minha ? `👥 Compartilhada com ${parceria?.outro_nome ?? 'a parceria'}` : `👥 Nota de ${parceria?.outro_nome ?? 'sua parceria'}`) : '🔒 Só você vê'}
-          {' · '}editada {dataBonita(new Date(n.updated_at))}
-        </small>
+        <TarefasDaNota n={n} />
       </div>
-    </Modal>
+
+      {painelTarefa && <PainelTarefa n={n} titulo={titulo} aoFechar={() => setPainelTarefa(false)} />}
+      {verCores && (
+        <div className="nota-cores" role="group" aria-label="Cor da nota">
+          {CORES_NOTA.map((c) => (
+            <button key={c.nome} className={`nota-cor ${n.cor === c.cor ? 'on' : ''}`} style={{ background: c.cor ?? 'transparent' }}
+              aria-label={c.nome} title={c.nome} onClick={() => { notas.salvarNota(id, { cor: c.cor }); setVerCores(false) }}>{c.cor ? '' : '∅'}</button>
+          ))}
+        </div>
+      )}
+      <div className="nota-barra" role="toolbar" aria-label="Opções da nota">
+        <button className={painelTarefa ? 'on' : ''} onClick={() => { setVerCores(false); setPainelTarefa((x) => !x) }} aria-expanded={painelTarefa} title="Virar tarefa ou ligar numa tarefa">✅</button>
+        <button className={verCores ? 'on' : ''} onClick={() => { setPainelTarefa(false); setVerCores((x) => !x) }} aria-expanded={verCores} title="Cor">🎨</button>
+        <button className={n.fixada ? 'on' : ''} onClick={() => notas.salvarNota(id, { fixada: !n.fixada })} aria-pressed={n.fixada} title={n.fixada ? 'Desafixar' : 'Fixar no topo'}>📌</button>
+        <button onClick={trocarTipo} title={n.tipo === 'texto' ? 'Virar lista com checkbox' : 'Virar texto'}>{n.tipo === 'texto' ? '☑' : '¶'}</button>
+        {minha && casal && (
+          <button className={n.compartilhada ? 'on' : ''} aria-pressed={n.compartilhada}
+            title={n.compartilhada ? `Parar de compartilhar com ${parceria!.outro_nome}` : `Compartilhar com ${parceria!.outro_nome}`}
+            onClick={() => notas.salvarNota(id, { compartilhada: !n.compartilhada })}>👥</button>
+        )}
+        <button onClick={async () => { await notas.salvarNota(id, { arquivada: !n.arquivada }); aoFechar() }} title={n.arquivada ? 'Desarquivar' : 'Arquivar'}>{n.arquivada ? '📤' : '🗄'}</button>
+        {minha && (
+          <button title="Apagar" onClick={async () => { if (confirm(`Apagar "${nomeDaNota({ ...n, titulo, texto })}"?`)) await notas.apagarNota(id) }}>🗑</button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -279,79 +294,62 @@ function LinhaItem({ i }: { i: NotaItem }) {
   )
 }
 
-/** Botão ✅ TAREFA da nota: abre a tarefa ligada, ou cria uma (escolhendo o dia), ou liga numa que já existe. */
-function BotaoTarefaDaNota({ n, titulo }: { n: Nota; titulo: string }) {
-  const { tarefas, salvarTarefa } = useStore()
-  const { abrirTarefa, ligarTarefa } = useNotas()
-  const [aberto, setAberto] = useState(false)
-  const [nome, setNome] = useState('')
-  const [dia, setDia] = useState<string>(isoDia())
-  const ligadas = tarefas.filter((t) => t.nota_id === n.id)
-    .sort((a, b) => Number(!!a.concluida_em) - Number(!!b.concluida_em) || (a.data_limite ?? '9').localeCompare(b.data_limite ?? '9'))
-  const abertas = ligadas.filter((t) => !t.concluida_em)
-  const livres = tarefas.filter((t) => !t.concluida_em && !t.nota_id)
-  const hoje = isoDia()
-  const amanha = isoDia(somaDias(new Date(), 1))
+const hojeEAmanha = () => ({ hoje: isoDia(), amanha: isoDia(somaDias(new Date(), 1)) })
+function quandoTarefa(dia: string | null) {
+  const { hoje, amanha } = hojeEAmanha()
+  return !dia ? 'sem data' : dia === hoje ? 'hoje' : dia === amanha ? 'amanhã' : dataBonita(deIsoDia(dia))
+}
 
-  const quando = (t: Tarefa) => (!t.data_limite ? 'sem data' : t.data_limite === hoje ? 'hoje' : t.data_limite === amanha ? 'amanhã' : dataBonita(deIsoDia(t.data_limite)))
-  const tocar = () => {
-    if (abertas.length === 1 && !aberto) return abrirTarefa(abertas[0].id)
-    setNome(titulo.trim() || nomeDaNota(n))
-    setAberto((x) => !x)
-  }
-  const criar = async () => {
-    if (!nome.trim()) return
-    await salvarTarefa({ titulo: nome.trim().slice(0, 140), prazo: 'curto', data_limite: dia || null, nota_id: n.id })
-    setAberto(false)
-  }
-
+/** Tarefas ligadas à nota, em pílulas pequenas: tocar abre o resumo da tarefa. */
+function TarefasDaNota({ n }: { n: Nota }) {
+  const { tarefas } = useStore()
+  const { abrirTarefa } = useNotas()
+  const abertas = tarefas.filter((t) => t.nota_id === n.id && !t.concluida_em)
+    .sort((a, b) => (a.data_limite ?? '9').localeCompare(b.data_limite ?? '9'))
+  if (!abertas.length) return null
   return (
-    <div className="nota-tarefa">
-      <button className="btn btn-principal" onClick={tocar}>
-        ✅ {abertas.length === 1 ? 'ABRIR TAREFA' : abertas.length > 1 ? `TAREFAS (${abertas.length})` : 'VIRAR TAREFA'}
-        {abertas.length === 1 && <small>{abertas[0].titulo} · {quando(abertas[0])}</small>}
-        {!abertas.length && <small>escolha o dia para fazer</small>}
-      </button>
-      {abertas.length === 1 && !aberto && (
-        <button className="btn-inline" onClick={() => { setNome(titulo.trim() || nomeDaNota(n)); setAberto(true) }}>＋ outra tarefa</button>
-      )}
-      {aberto && (
-        <div className="nota-tarefa-painel">
-          {ligadas.length > 0 && (
-            <ul className="lista">
-              {ligadas.slice(0, 6).map((t) => <LinhaTarefaLigada key={t.id} t={t} aoAbrir={() => abrirTarefa(t.id)} />)}
-            </ul>
-          )}
-          <label>Nova tarefa<input value={nome} maxLength={140} onChange={(e) => setNome(e.target.value)} /></label>
-          <div className="pilulas">
-            <button type="button" className={`pilula mini ${dia === hoje ? 'on' : ''}`} onClick={() => setDia(hoje)}>Hoje</button>
-            <button type="button" className={`pilula mini ${dia === amanha ? 'on' : ''}`} onClick={() => setDia(amanha)}>Amanhã</button>
-            <button type="button" className={`pilula mini ${!dia ? 'on' : ''}`} onClick={() => setDia('')}>Sem data</button>
-            <input type="date" className="pilula-data" value={dia} onChange={(e) => setDia(e.target.value)} aria-label="Outro dia" />
-          </div>
-          <button className="btn" disabled={!nome.trim()} onClick={criar}>▶ CRIAR TAREFA{dia ? ` PARA ${dia === hoje ? 'HOJE' : dia === amanha ? 'AMANHÃ' : dataBonita(deIsoDia(dia)).toUpperCase()}` : ''}</button>
-          {livres.length > 0 && (
-            <label>Ou ligar numa tarefa que já existe
-              <select value="" onChange={(e) => e.target.value && ligarTarefa(e.target.value, n.id).then(() => setAberto(false))}>
-                <option value="">Escolher tarefa…</option>
-                {livres.map((t) => <option key={t.id} value={t.id}>{t.titulo}</option>)}
-              </select>
-            </label>
-          )}
-        </div>
-      )}
+    <div className="nota-tarefas">
+      {abertas.slice(0, 4).map((t) => (
+        <button key={t.id} className="nota-tarefa-chip" onClick={() => abrirTarefa(t.id)} title="Abrir a tarefa">
+          ✅ <span>{t.titulo}</span> <small>· {quandoTarefa(t.data_limite)} ›</small>
+        </button>
+      ))}
     </div>
   )
 }
 
-function LinhaTarefaLigada({ t, aoAbrir }: { t: Tarefa; aoAbrir: () => void }) {
+/** Painel do ✅ da barra: cria a tarefa (escolhendo o dia) ou liga numa que já existe. */
+function PainelTarefa({ n, titulo, aoFechar }: { n: Nota; titulo: string; aoFechar: () => void }) {
+  const { tarefas, salvarTarefa } = useStore()
+  const { ligarTarefa } = useNotas()
+  const [nome, setNome] = useState(titulo.trim() || nomeDaNota(n))
+  const { hoje, amanha } = hojeEAmanha()
+  const [dia, setDia] = useState<string>(hoje)
+  const livres = tarefas.filter((t) => !t.concluida_em && !t.nota_id)
+  const criar = async () => {
+    if (!nome.trim()) return
+    await salvarTarefa({ titulo: nome.trim().slice(0, 140), prazo: 'curto', data_limite: dia || null, nota_id: n.id })
+    aoFechar()
+  }
   return (
-    <li className={`item ${t.concluida_em ? 'feito' : ''}`}>
-      <button className="item-corpo" onClick={aoAbrir}>
-        <span className="item-titulo">{t.titulo}</span>
-        <small>{t.concluida_em ? '✔ feita' : t.data_limite ? dataBonita(deIsoDia(t.data_limite)) : 'sem data'}</small>
-      </button>
-    </li>
+    <div className="nota-painel">
+      <input className="nota-painel-nome" value={nome} maxLength={140} onChange={(e) => setNome(e.target.value)} aria-label="Nome da tarefa" />
+      <div className="pilulas">
+        <button type="button" className={`pilula mini ${dia === hoje ? 'on' : ''}`} onClick={() => setDia(hoje)}>Hoje</button>
+        <button type="button" className={`pilula mini ${dia === amanha ? 'on' : ''}`} onClick={() => setDia(amanha)}>Amanhã</button>
+        <button type="button" className={`pilula mini ${!dia ? 'on' : ''}`} onClick={() => setDia('')}>Sem data</button>
+        <input type="date" className="pilula-data" value={dia} onChange={(e) => setDia(e.target.value)} aria-label="Outro dia" />
+      </div>
+      <div className="nota-painel-acoes">
+        <button className="pilula mini on" disabled={!nome.trim()} onClick={criar}>✅ Criar tarefa para {quandoTarefa(dia || null)}</button>
+        {livres.length > 0 && (
+          <select value="" onChange={(e) => e.target.value && ligarTarefa(e.target.value, n.id).then(aoFechar)} aria-label="Ligar numa tarefa que já existe">
+            <option value="">ou ligar numa tarefa…</option>
+            {livres.map((t) => <option key={t.id} value={t.id}>{t.titulo}</option>)}
+          </select>
+        )}
+      </div>
+    </div>
   )
 }
 
