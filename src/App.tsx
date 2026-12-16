@@ -25,6 +25,7 @@ import { tokenDaUrl } from './lib/publico'
 import { aplicarTema, ehTema } from './tema/tema'
 import { Permissoes } from './components/Permissoes'
 import { iniciarPush } from './lib/push'
+import { ouvirRetornoGoogle } from './lib/loginGoogle'
 
 export function App() {
   const token = tokenDaUrl()
@@ -38,7 +39,8 @@ function AppLogado() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSessao(data.session))
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSessao(s))
-    return () => data.subscription.unsubscribe()
+    const pararGoogle = ouvirRetornoGoogle()
+    return () => { data.subscription.unsubscribe(); pararGoogle() }
   }, [])
 
   if (sessao === undefined) return <Carregando />
