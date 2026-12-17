@@ -29,6 +29,20 @@ function idDe(texto: string): number {
   return Math.abs(h) % 2_000_000_000
 }
 
+/**
+ * Agenda respeitando a permissão de "alarmes no horário exato".
+ * Desde a troca de USE_EXACT_ALARM por SCHEDULE_EXACT_ALARM (exigência da Play Store para apps que
+ * não são despertador nem calendário), o Android 14+ começa com essa permissão negada. Sem este
+ * cuidado, o plugin abriria a tela de Configurações a cada agendamento. Assim: com permissão, toca
+ * na hora exata; sem permissão, o Android entrega com alguns minutos de folga. O usuário libera em
+ * Herói › Ajustes ou na tela de permissões.
+ */
+async function agendar(notifications: LocalNotificationSchema[]) {
+  let exato = false
+  try { exato = (await LocalNotifications.checkExactNotificationSetting()).exact_alarm === 'granted' } catch { exato = false }
+  await LocalNotifications.schedule({ notifications: notifications.map((n) => ({ ...n, isExactNotification: exato })) })
+}
+
 export async function pedirPermissao(): Promise<boolean> {
   if (!nativo()) return false
   const p = await LocalNotifications.checkPermissions()
@@ -363,7 +377,7 @@ export async function reagendarLembretes(d: DadosLembrete) {
   }
 
   const novas = semDiasDeEscudo(lista, escudos).filter((n) => !visiveis.has(n.id))
-  if (novas.length) await LocalNotifications.schedule({ notifications: novas.slice(0, 400) })
+  if (novas.length) await agendar(novas.slice(0, 400))
 }
 
 /** Cronômetro da tarefa: aviso de "tempo esgotado". Marcado como soneca para o reagendamento não apagar. */
@@ -373,15 +387,13 @@ export async function agendarFimCronometro(tarefaId: string, titulo: string, fim
   await preparar()
   const id = idDe('cron' + tarefaId)
   await LocalNotifications.cancel({ notifications: [{ id }] }).catch(() => undefined)
-  await LocalNotifications.schedule({
-    notifications: [{
+  await agendar([{
       id, channelId: CANAL, autoCancel: true,
       extra: { tipo: 'tarefa', ref: tarefaId, soneca: true },
       title: `⏱ Tempo esgotado: ${titulo}`,
       body: 'O cronômetro acabou. Já terminou ou ficou pronto?',
       schedule: { at: fim, allowWhileIdle: true },
-    }],
-  })
+    }])
 }
 
 export async function cancelarFimCronometro(tarefaId: string) {
@@ -408,16 +420,14 @@ export async function ouvirAcoesRemedio(aoAgir: (remedioId: string, dia: string,
       const diaItem = extra.dia ?? isoDia()
       if (a.actionId === 'soneca') {
         await preparar()
-        await LocalNotifications.schedule({
-          notifications: [{
+        await agendar([{
             ...a.notification,
             id: idDe('soneca' + a.notification.id),
             channelId: CANAL, actionTypeId: extra.tipo === 'passo' ? TIPO_PASSO : TIPO_AGENDA, autoCancel: false,
             title: a.notification.title?.startsWith('⏰') ? a.notification.title : `⏰ ${a.notification.title ?? ''}`,
             extra: { ...extra, dia: diaItem, soneca: true },
             schedule: { at: new Date(Date.now() + SONECA_MIN * 60_000), allowWhileIdle: true },
-          }],
-        })
+          }])
       } else {
         aoAgirItem?.(extra.tipo, extra.ref, a.actionId === 'feito' ? 'feito' : a.actionId === 'adiar' ? 'adiar' : 'abrir', diaItem)
       }
@@ -429,8 +439,7 @@ export async function ouvirAcoesRemedio(aoAgir: (remedioId: string, dia: string,
     else if (a.actionId === 'pular') aoAgir(extra.remedioId, dia, extra.horario, 'pular')
     else if (a.actionId === 'adiar') {
       await preparar()
-      await LocalNotifications.schedule({
-        notifications: [{
+      await agendar([{
           ...a.notification,
           id: idAdiado(extra.remedioId, dia, extra.horario),
           channelId: CANAL,
@@ -440,8 +449,7 @@ export async function ouvirAcoesRemedio(aoAgir: (remedioId: string, dia: string,
           title: a.notification.title?.startsWith('⏳') ? a.notification.title : `⏳ ${(a.notification.title ?? 'Remédio').replace(/^💊 /, '')}`,
           extra: { ...extra, dia, adiado: true },
           schedule: { at: new Date(Date.now() + 30 * 60_000), allowWhileIdle: true },
-        }],
-      })
+        }])
     } else {
       // Tocou no corpo da notificação: abre o app perguntando o que fazer
       aoAgir(extra.remedioId, dia, extra.horario, 'abrir')
