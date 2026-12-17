@@ -26,6 +26,8 @@ import { aplicarTema, ehTema } from './tema/tema'
 import { Permissoes } from './components/Permissoes'
 import { iniciarPush } from './lib/push'
 import { ouvirRetornoGoogle } from './lib/loginGoogle'
+import { temConsentimento } from './lib/consentimento'
+import { ConsentimentoTela } from './components/ConsentimentoTela'
 
 export function App() {
   const token = tokenDaUrl()
@@ -45,6 +47,9 @@ function AppLogado() {
 
   if (sessao === undefined) return <Carregando />
   if (!sessao) return <Login />
+  if (!temConsentimento(sessao.user)) {
+    return <ConsentimentoTela aoAceitar={() => supabase.auth.getSession().then(({ data }) => setSessao(data.session))} />
+  }
   return (
     <StoreProvider userId={sessao.user.id} key={sessao.user.id}>
         <NotasProvider>

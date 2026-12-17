@@ -3,21 +3,34 @@ import { supabase } from '../lib/supabase'
 import { Caixa } from '../components/ui'
 import { Sprite } from '../components/Sprite'
 import { entrarComGoogle } from '../lib/loginGoogle'
+import { SITE } from '../lib/projeto'
+import { novoConsentimento } from '../lib/consentimento'
 
 export function Login() {
-  const [modo, setModo] = useState<'entrar' | 'criar'>('entrar')
+  const [modo, setModo] = useState<'entrar' | 'criar' | 'recuperar'>('entrar')
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [aceite, setAceite] = useState(false)
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
     setOcupado(true)
     setMsg(null)
+    if (modo === 'recuperar') {
+      // O link do e-mail abre a página da web, onde a pessoa escolhe a senha nova.
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${SITE}redefinir-senha/` })
+      setOcupado(false)
+      // Mesma resposta exista ou não a conta: não revela quais e-mails estão cadastrados.
+      setMsg(error && /fetch|network/i.test(error.message)
+        ? traduz(error.message)
+        : 'Se esse e-mail tiver conta, chegou um link para criar uma senha nova. Veja também o spam.')
+      return
+    }
     const r = modo === 'entrar'
       ? await supabase.auth.signInWithPassword({ email, password: senha })
-      : await supabase.auth.signUp({ email, password: senha })
+      : await supabase.auth.signUp({ email, password: senha, options: { data: { consentimento: novoConsentimento() } } })
     setOcupado(false)
     if (r.error) {
       setMsg(traduz(r.error.message))
@@ -52,17 +65,33 @@ export function Login() {
             E-mail
             <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
-          <label>
+          {modo !== 'recuperar' && <label>
             Senha
             <input type="password" autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'} required minLength={6} value={senha} onChange={(e) => setSenha(e.target.value)} />
-          </label>
+          </label>}
+          {modo === 'criar' && (
+            <label className="check-linha">
+              <input type="checkbox" required checked={aceite} onChange={(e) => setAceite(e.target.checked)} />
+              <span>
+                Li e concordo com os <a href={`${SITE}termos/`} target="_blank" rel="noreferrer">Termos de uso</a> e a
+                {' '}<a href={`${SITE}privacidade/`} target="_blank" rel="noreferrer">Política de privacidade</a>, e autorizo o uso
+                dos meus dados de saúde (humor, sono, remédios, água e medidas) para o app funcionar.
+              </span>
+            </label>
+          )}
           {msg && <p className="msg">{msg}</p>}
-          <button className="btn btn-principal" disabled={ocupado}>
-            {ocupado ? '...' : modo === 'entrar' ? '▶ CONTINUAR AVENTURA' : '▶ NOVO JOGO'}
+          <button className="btn btn-principal" disabled={ocupado || (modo === 'criar' && !aceite)}>
+            {ocupado ? '...' : modo === 'entrar' ? '▶ CONTINUAR AVENTURA' : modo === 'criar' ? '▶ NOVO JOGO' : '▶ ENVIAR LINK'}
           </button>
           <button type="button" className="btn btn-link" onClick={() => { setModo(modo === 'entrar' ? 'criar' : 'entrar'); setMsg(null) }}>
             {modo === 'entrar' ? 'Não tem conta? Criar uma' : 'Já tenho conta'}
           </button>
+          {modo === 'entrar' && (
+            <button type="button" className="btn btn-link" onClick={() => { setModo('recuperar'); setMsg(null) }}>
+              Esqueci minha senha
+            </button>
+          )}
+
         </form>
         <div className="login-ou"><span>ou</span></div>
         <button type="button" className="btn btn-google" disabled={ocupado} onClick={google}>

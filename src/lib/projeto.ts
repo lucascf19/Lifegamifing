@@ -9,3 +9,7 @@ export const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1N
 // Push remoto (Firebase). Precisa de android/app/google-services.json:
 // sem esse arquivo, registrar o push derruba o app no Android.
 export const PUSH_FIREBASE = true
+
+// Site público do app (GitHub Pages, pasta pagina-login/): política de privacidade, termos,
+// excluir conta, criar senha nova e a página de login das IAs. Termina com barra.
+export const SITE = 'https://lucascf19.github.io/Lifegamifing/'

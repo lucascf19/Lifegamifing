@@ -39,6 +39,8 @@ export async function iniciarPush(eventos: { aoChegar: () => void; aoTocar: () =
         notifications: [{
           id: Math.floor(Math.random() * 1_000_000_000), channelId: 'agenda',
           title: n.title ?? 'Agenda', body: n.body ?? '', extra: { tipo: 'agenda-push' },
+          // Aviso imediato: não precisa de alarme exato (e assim não abre as Configurações).
+          isExactNotification: false,
         }],
       }).catch(() => {})
     })
