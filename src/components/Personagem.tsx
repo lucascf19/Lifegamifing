@@ -15,16 +15,23 @@ export const PERSONAGENS: Record<Tema, { id: string; nome: string }[]> = {
     { id: 'cachorrinho', nome: 'Cachorrinho' },
     { id: 'gatinho', nome: 'Gatinho' },
   ],
+  alien: [
+    { id: 'alienzinho', nome: 'Alienzinho' },
+    { id: 'disco', nome: 'Alien no disco voador' },
+  ],
 }
 
-/** Escolhido para o tema; sem escolha: no escuro, o desenho da classe; no claro, o cachorrinho. */
+/** Escolhido para o tema; sem escolha: no escuro, o desenho da classe; no claro, o cachorrinho;
+ *  no alienígena, o alienzinho. */
 export function personagemDe(config: Config | undefined, classe: string, tema: Tema = temaAtual()): string {
   const id = config?.personagem?.[tema]
   if (id && PERSONAGENS[tema].some((p) => p.id === id)) return id
-  return tema === 'claro' ? 'cachorrinho' : classe
+  if (tema === 'claro') return 'cachorrinho'
+  if (tema === 'alien') return 'alienzinho'
+  return classe
 }
 
-/** Desenha um personagem pelo id (pixel art no escuro, bichinho no claro). */
+/** Desenha um personagem pelo id (pixel art no escuro e no alienígena, bichinho no claro). */
 export function DesenhoPersonagem({ id, tamanho, pulando }: { id: string; tamanho?: number; pulando?: boolean }) {
   return PERSONAGENS.claro.some((p) => p.id === id)
     ? <Bicho id={id} tamanho={tamanho} pulando={pulando} />
