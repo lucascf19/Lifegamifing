@@ -5,6 +5,10 @@ import { CLASSES, ROTINAS, cfg, contagemHumor, cristais, nivelDe, sentimento, se
 import { px, DIAS_CURTOS, inicioSemana, isoDia, somaDias, deIsoDia, dataBonita, hora } from '../lib/dates'
 import { permissaoAtual, pedirPermissao } from '../lib/notify'
 import { sairDaConta } from '../lib/push'
+import { LocalNotifications } from '@capacitor/local-notifications'
+import { ExcluirConta } from '../components/ExcluirConta'
+import { IasConectadas } from '../components/IasConectadas'
+import { SITE } from '../lib/projeto'
 import type { Config, RotinaFixa } from '../lib/types'
 import { Barra, Caixa, Modal, Vazio } from '../components/ui'
 import { Sprite } from '../components/Sprite'
@@ -33,6 +37,9 @@ const ORIGEM: Record<string, string> = { diario: 'do dia', tarefa: 'após tarefa
 export function Heroi() {
   const { heroi, pontos, xpTotal, escudos, humores, medidas, recarregar, avisar, alternarEscudo, pedirHumor } = useStore()
   const [perm, setPerm] = useState<string>('…')
+  const [exato, setExato] = useState<string>('…')
+  const [excluir, setExcluir] = useState(false)
+  const [ias, setIas] = useState(false)
   const [editHeroi, setEditHeroi] = useState(false)
   const [medir, setMedir] = useState(false)
   const [rotinas, setRotinas] = useState(false)
@@ -44,7 +51,12 @@ export function Heroi() {
   const [periodo, setPeriodo] = useState(30)
   const nCristais = useCristais()
 
-  useEffect(() => { permissaoAtual().then(setPerm) }, [])
+  useEffect(() => {
+    permissaoAtual().then((p) => {
+      setPerm(p)
+      if (p !== 'web') LocalNotifications.checkExactNotificationSetting().then((r) => setExato(r.exact_alarm)).catch(() => setExato('granted'))
+    })
+  }, [])
   if (!heroi) return null
 
   const lv = nivelDe(xpTotal)
@@ -71,6 +83,14 @@ export function Heroi() {
     const ok = await pedirPermissao()
     setPerm(ok ? 'granted' : 'denied')
     if (ok) { await recarregar(); avisar('🔔 Lembretes ativados!') }
+  }
+
+  async function ativarExato() {
+    try {
+      const r = await LocalNotifications.changeExactNotificationSetting()
+      setExato(r.exact_alarm)
+      if (r.exact_alarm === 'granted') { await recarregar(); avisar('⏰ Avisos no horário exato ativados!') }
+    } catch { /* aparelho sem essa tela */ }
   }
 
   return (
@@ -194,7 +214,15 @@ export function Heroi() {
         {perm === 'web' ? (
           <p className="sub-claro">Os lembretes funcionam no app instalado no celular.</p>
         ) : perm === 'granted' ? (
-          <p className="sub-claro">🔔 Lembretes ativados.</p>
+          <>
+            <p className="sub-claro">🔔 Lembretes ativados.</p>
+            {exato !== 'granted' && exato !== '…' && (
+              <>
+                <p className="sub-claro">⏰ Sem a permissão de horário exato, os avisos podem chegar alguns minutos atrasados.</p>
+                <button className="btn" onClick={ativarExato}>⏰ Avisar no horário exato</button>
+              </>
+            )}
+          </>
         ) : (
           <>
             <p className="sub-claro">{perm === 'denied' ? 'Notificações bloqueadas. Libere em Configurações › Apps › LifeGaming › Notificações.' : 'Ative para ser avisado de remédios, refeições, água e compromissos.'}</p>
@@ -203,9 +231,18 @@ export function Heroi() {
         )}
       </Caixa>
 
+      <Caixa titulo="PRIVACIDADE">
+        <a className="btn" href={`${SITE}privacidade/`} target="_blank" rel="noreferrer">🔒 Política de privacidade</a>
+        <a className="btn" href={`${SITE}termos/`} target="_blank" rel="noreferrer">📄 Termos de uso</a>
+        <button className="btn" onClick={() => setIas(true)}>🤖 IAs conectadas (Claude e outras)</button>
+        <button className="btn btn-perigo" onClick={() => setExcluir(true)}>🗑 Excluir minha conta</button>
+      </Caixa>
+
       <button className="btn btn-perigo" onClick={() => sairDaConta()}>Sair da conta</button>
       <p className="versao">LifeGaming v4.2</p>
 
+      {ias && <IasConectadas aoFechar={() => setIas(false)} />}
+      {excluir && <ExcluirConta aoFechar={() => setExcluir(false)} />}
       {editHeroi && <EditarHeroi aoFechar={() => setEditHeroi(false)} />}
       {medir && <MedidasForm aoFechar={() => setMedir(false)} />}
       {rotinas && <ConfigRotinas aoFechar={() => setRotinas(false)} />}

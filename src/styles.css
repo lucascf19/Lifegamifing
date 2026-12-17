@@ -129,6 +129,7 @@ body::before {
   display: block; width: 100%; border: 3px solid var(--linha); border-radius: calc(8px * var(--raio)); padding: 14px;
   font-weight: 800; font-size: 15px; box-shadow: 0 4px 0 var(--sombra); text-align: center;
 }
+a.btn { text-decoration: none; color: inherit; box-sizing: border-box; }
 .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: none; }
 .btn:disabled { opacity: .5; }
 .btn-principal { background: var(--amarelo); color: var(--tinta-texto); font-family: var(--pixel); font-size: calc(11px * var(--pixel-escala)); line-height: 1.6; }

@@ -8,7 +8,8 @@ import { Modal } from './ui'
 
 // Aparece uma vez por aparelho, logo depois de entrar na conta (instalação nova e quem já usava).
 // Vale para todo mundo que ainda não viu: não precisa de código especial para contas já existentes.
-const CHAVE = 'permissoes-v1'
+// v2 (16/12/2026): a permissão de horário exato deixou de vir liberada sozinha; todos veem de novo.
+const CHAVE = 'permissoes-v2'
 
 type Estado = 'granted' | 'denied' | 'prompt' | 'web' | '…'
 
@@ -32,7 +33,10 @@ export function Permissoes() {
     if (ok) await recarregar()
   }
   const permitirExato = async () => {
-    try { const r = await LocalNotifications.changeExactNotificationSetting(); setExato(r.exact_alarm as Estado) } catch { /* sem tela */ }
+    try {
+      const r = await LocalNotifications.changeExactNotificationSetting(); setExato(r.exact_alarm as Estado)
+      if (r.exact_alarm === 'granted') await recarregar()
+    } catch { /* sem tela */ }
   }
   const testarVibrar = () => { vibrar('forte'); avisar('📳 Vibrou? Se não, confira se o celular não está sem vibração.', 3500) }
   const ok = (s: Estado) => s === 'granted'

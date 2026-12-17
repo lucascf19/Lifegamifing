@@ -21,3 +21,11 @@ input { font: inherit; padding: 12px; border: 3px solid var(--tinta); background
 .erro { color: var(--perigo); font-weight: 800; }
 .ok { color: var(--hp); font-weight: 800; }
 .miudo { font-size: .85rem; color: var(--cinza); }
+.botao.perigo { background: var(--perigo); color: #fff; }
+/* Páginas de texto (privacidade, termos): caixa mais larga e títulos menores. */
+.caixa.texto { max-width: 760px; }
+.texto h2 { font-size: 1.1rem; margin: 22px 0 6px; }
+.texto h3 { font-size: 1rem; margin: 14px 0 4px; }
+.texto table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: .92rem; }
+.texto th, .texto td { border: 2px solid var(--tinta); padding: 6px 8px; text-align: left; vertical-align: top; }
+.texto a { color: inherit; }

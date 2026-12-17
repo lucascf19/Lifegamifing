@@ -63,9 +63,10 @@ async function detalhes() {
   const nome = data.client?.name?.trim() || 'Uma IA'
   const lista = el('ul')
   for (const t of [
-    'Ver suas tarefas, hábitos, eventos e lembretes',
-    'Criar tarefas, hábitos, eventos e lembretes',
+    'Ver e criar tarefas, hábitos, eventos, lembretes, notas e contas do Financeiro',
+    'Ver e registrar dados de saúde: humor, sono, água, remédios e doses, medidas do corpo',
     'Marcar itens como feitos (ganhando o XP de sempre)',
+    'Não pode excluir sua conta nem mudar sua senha',
   ]) lista.append(el('li', t))
 
   const permitir = el('button', 'Permitir', 'botao')
