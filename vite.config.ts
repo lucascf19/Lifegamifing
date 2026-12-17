@@ -33,5 +33,11 @@ function paginasLegais(): Plugin {
 export default defineConfig({
   plugins: [react(), paginasLegais()],
   base: './',
+  build: {
+    rollupOptions: {
+      // Página de "criar senha nova" também no domínio do app web (ver redefinir-senha/index.html).
+      input: { main: resolve(__dirname, 'index.html'), redefinir: resolve(__dirname, 'redefinir-senha/index.html') },
+    },
+  },
   server: { host: true, port: 5173 },
 })

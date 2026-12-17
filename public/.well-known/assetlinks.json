@@ -1,0 +1,16 @@
+[
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": { "namespace": "web", "site": "https://app-gamificacao.vercel.app" }
+  },
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.lifegaming.app",
+      "sha256_cert_fingerprints": [
+        "7E:41:7C:71:A3:5B:5F:0F:54:4E:8C:DB:3E:C9:7D:95:E0:5E:B4:10:E6:37:3D:33:E8:33:E0:EA:ED:E4:C9:26"
+      ]
+    }
+  }
+]
