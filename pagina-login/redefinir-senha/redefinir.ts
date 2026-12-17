@@ -6,13 +6,15 @@ const supabase = criar(true)
 const caixa = document.getElementById('caixa')!
 const tela = (...filhos: Node[]) => caixa.replaceChildren(el('h1', '⚔ LifeGaming'), ...filhos)
 
-function formulario() {
+function formulario(email: string) {
   const form = el('form')
+  // Campo de e-mail (só leitura) para o gerenciador de senhas salvar a senha nova junto com a conta certa.
+  const usuario = campo('email', 'E-mail', 'username'); usuario.value = email; usuario.readOnly = true
   const s1 = campo('password', 'Senha nova', 'new-password'); s1.minLength = 6
   const s2 = campo('password', 'Repita a senha nova', 'new-password'); s2.minLength = 6
   const botao = el('button', 'Salvar senha nova', 'botao')
   const erro = el('p', '', 'erro')
-  form.append(s1, s2, botao, erro)
+  form.append(usuario, s1, s2, botao, erro)
   form.onsubmit = async (ev) => {
     ev.preventDefault()
     erro.textContent = ''
@@ -36,7 +38,7 @@ async function iniciar() {
   }
   // detectSessionInUrl lê o endereço ao iniciar; esperamos ele terminar.
   const { data } = await supabase.auth.getSession()
-  if (data.session) formulario()
+  if (data.session) formulario(data.session.user.email ?? '')
   else tela(el('p', 'Abra esta página pelo link que chegou no seu e-mail. Se ele expirou, peça outro no app, em "Esqueci minha senha".', 'erro'))
 }
 

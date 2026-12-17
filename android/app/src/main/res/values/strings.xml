@@ -12,4 +12,7 @@
     <string name="widget_tarefas_nome">LifeGaming · Tarefas</string>
     <string name="widget_calendario_nome">LifeGaming · Calendário + dia</string>
     <string name="widget_calendario_grade_nome">LifeGaming · Calendário em grade</string>
+    <!-- Liga o app ao site app-gamificacao.vercel.app para o Gerenciador de Senhas do Google
+         sugerir no app as senhas salvas no site (e vice-versa). Ver public/.well-known/assetlinks.json. -->
+    <string name="asset_statements" translatable="false">[{ \"include\": \"https://app-gamificacao.vercel.app/.well-known/assetlinks.json\" }]</string>
 </resources>

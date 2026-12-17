@@ -13,3 +13,6 @@ export const PUSH_FIREBASE = true
 // Site público do app (GitHub Pages, pasta pagina-login/): política de privacidade, termos,
 // excluir conta, criar senha nova e a página de login das IAs. Termina com barra.
 export const SITE = 'https://lucascf19.github.io/Lifegamifing/'
+// Domínio do app web. É ligado ao app Android (public/.well-known/assetlinks.json), então senhas salvas aqui
+// são sugeridas no app. Por isso o link de "esqueci minha senha" aponta para cá.
+export const SITE_APP = 'https://app-gamificacao.vercel.app/'

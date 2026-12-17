@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { Caixa } from '../components/ui'
 import { Sprite } from '../components/Sprite'
 import { entrarComGoogle } from '../lib/loginGoogle'
-import { SITE } from '../lib/projeto'
+import { SITE, SITE_APP } from '../lib/projeto'
 import { novoConsentimento } from '../lib/consentimento'
 
 export function Login() {
@@ -20,7 +20,7 @@ export function Login() {
     setMsg(null)
     if (modo === 'recuperar') {
       // O link do e-mail abre a página da web, onde a pessoa escolhe a senha nova.
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${SITE}redefinir-senha/` })
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${SITE_APP}redefinir-senha/` })
       setOcupado(false)
       // Mesma resposta exista ou não a conta: não revela quais e-mails estão cadastrados.
       setMsg(error && /fetch|network/i.test(error.message)
