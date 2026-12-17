@@ -97,29 +97,6 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         <p className="sub">{saudacao(agora)}, {heroi.nome}!</p>
       </header>
 
-      {urgentes.length > 0 && (
-        <Caixa titulo={`🚨 URGENTE · ${urgentes.length}`} className="urgentes">
-          <ul className="lista">
-            {urgentes.map((t) => {
-              const atrasada = t.data_limite! < hoje
-              return (
-                <Linha key={'u' + t.id} tarefa={t} aoDeslizar={setMudarData} className={atrasada ? 'passou' : ''}>
-                  <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)}</span>
-                  <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
-                    <span className="item-titulo">{t.titulo}</span>
-                    <small>
-                      {atrasada ? `⚠ atrasada desde ${t.data_limite!.slice(8, 10)}/${t.data_limite!.slice(5, 7)}` : `hoje${t.hora ? ` · ${t.hora.slice(0, 5)}` : ''}`}
-                      {t.peso === 4 ? ' · crítico' : ''}
-                    </small>
-                  </button>
-                  <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
-                </Linha>
-              )
-            })}
-          </ul>
-        </Caixa>
-      )}
-
       <Caixa className="status">
         <div className="status-linha">
           <div className="status-info">
@@ -200,6 +177,29 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         {atual && proximo && <p className="depois">Depois: <b>{proximo.titulo}</b> às {hora(proximo.inicio)}</p>}
         <button className="btn btn-link" onClick={() => irPara('calendario')}>Ver calendário ▶</button>
       </Caixa>
+
+      {urgentes.length > 0 && (
+        <Caixa titulo={`🚨 URGENTE · ${urgentes.length}`} className="urgentes">
+          <ul className="lista">
+            {urgentes.map((t) => {
+              const atrasada = t.data_limite! < hoje
+              return (
+                <Linha key={'u' + t.id} tarefa={t} aoDeslizar={setMudarData} className={atrasada ? 'passou' : ''}>
+                  <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)}</span>
+                  <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
+                    <span className="item-titulo">{t.titulo}</span>
+                    <small>
+                      {atrasada ? `⚠ atrasada desde ${t.data_limite!.slice(8, 10)}/${t.data_limite!.slice(5, 7)}` : `hoje${t.hora ? ` · ${t.hora.slice(0, 5)}` : ''}`}
+                      {t.peso === 4 ? ' · crítico' : ''}
+                    </small>
+                  </button>
+                  <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
+                </Linha>
+              )
+            })}
+          </ul>
+        </Caixa>
+      )}
 
       <Caixa titulo={`HOJE PELA FRENTE · ${contasHoje.length + pendentes.length + tarefasHoje.length + rotinasSemHora.length}`} className="pela-frente">
         {contasHoje.length > 0 && (
