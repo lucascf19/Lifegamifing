@@ -371,6 +371,7 @@ function ConfigVisual({ aoFechar }: { aoFechar: () => void }) {
   const [escolha, setEscolha] = useState<Record<Tema, string>>(() => ({
     escuro: personagemDe(heroi?.config, heroi?.classe ?? 'explorador', 'escuro'),
     claro: personagemDe(heroi?.config, heroi?.classe ?? 'explorador', 'claro'),
+    alien: personagemDe(heroi?.config, heroi?.classe ?? 'explorador', 'alien'),
   }))
   const trocarTema = (t: Tema) => { setTema(t); aplicarTema(t) } // prévia na hora
   const cancelar = () => { aplicarTema(original); aoFechar() }

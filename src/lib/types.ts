@@ -36,9 +36,9 @@ export interface Config {
   /** v5: dias a partir desta data usam o motor novo; antes, os pontos já gravados */
   motor_v5_desde?: string
   /** Máscara visual (só aparência) */
-  tema?: 'escuro' | 'claro'
+  tema?: 'escuro' | 'claro' | 'alien'
   /** Personagem escolhido para cada tema (id do desenho) */
-  personagem?: { escuro?: string; claro?: string }
+  personagem?: { escuro?: string; claro?: string; alien?: string }
 }
 
 export type TipoRegistro = 'refeicao' | 'higiene' | 'sono'

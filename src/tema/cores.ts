@@ -11,4 +11,5 @@ export const COR_LEMBRETE = '#8e44ad'
 export const CONFETE: Record<string, { cores: string[]; formas: string[] }> = {
   escuro: { cores: ['#ffd21f', '#ffe066', '#1a1a1a', '#ff5c5c', '#4dabf7', '#51cf66', '#ffffff'], formas: ['★', '✦', '♥'] },
   claro: { cores: ['#ffb5c8', '#ffd6e2', '#bde0fe', '#cdb4db', '#ffe5a3', '#b9f3d0', '#ff8fab'], formas: ['🐾', '♥', '✿', '★'] },
+  alien: { cores: ['#39ff8f', '#9fffc9', '#4db8ff', '#c08bff', '#e8fbf3', '#1fbf68'], formas: ['★', '✦', '👽', '🛸'] },
 }

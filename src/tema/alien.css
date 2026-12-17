@@ -1,0 +1,145 @@
+/* ===== Tema ALIENÍGENA — azul-petróleo escuro + verde neon =====
+   Só redefine as fichas que mudam; o resto vem de escuro.css.
+   Regras de legibilidade (app para TDAH):
+   - texto corrido sempre claro (#e8fbf3) ou cinza-água (#a8c7c9) sobre fundo escuro;
+   - o verde neon é DESTAQUE (botões, bordas, barras, títulos grandes), nunca texto pequeno;
+   - quando o fundo é neon, o texto em cima é quase preto (#04140c). */
+[data-tema='alien'] {
+  /* --- Paleta base --- */
+  --fundo: #071a24;          /* azul-petróleo bem escuro */
+  --fundo2: #0c2733;
+  --amarelo: #39ff8f;        /* destaque principal: verde neon */
+  --amarelo-esc: #1fbf68;
+  --papel: #0f2f3c;          /* cartões escuros */
+  --tinta: #04140c;          /* texto sobre o neon */
+  --borda: #1f5566;
+  --cinza: #7f9ea3;
+  --mp: #4db8ff;
+  --xp: #39ff8f;
+  --perigo: #ff5a5a;
+
+  /* --- Fundo do app e o que fica direto nele --- */
+  --tela-fundo: var(--fundo);
+  --tela-fundo2: #0c2733;
+  --tela-texto: #e8fbf3;
+  --tela-texto-suave: #a8c7c9;
+  --tela-texto-suave2: #a8c7c9;
+  --tela-texto-fraco: #8fb3b8;
+  --tela-texto-semana: #8fb3b8;
+  --tela-texto-dia: #e8fbf3;
+  --tela-quadriculado: transparent;
+  --tela-destaque: #39ff8f;
+  --tela-destaque-esc: #1fbf68;
+  --tela-borda: #1f4a58;
+  --tela-borda2: #1f4a58;
+  --tela-selecao: #39ff8f;
+  --tela-selecao-texto: #04140c;
+  --grade-fundo: #081f2a;
+  --grade-borda: #1f4a58;
+  --grade-linha: #123341;
+  --grade-dia-sel: #12384a;
+  --grade-hoje-fundo: #39ff8f;
+  --domingo: #ff9a9a;
+  --sabado: #7cc4ff;
+  --veu: #000000b3;
+  --veu-gaveta: rgba(0, 0, 0, .6);
+
+  /* --- Superfícies escuras (menu, avisos, chips) --- */
+  --escuro-fundo: #04121a;
+  --escuro-texto: #e8fbf3;
+  --escuro-destaque: #39ff8f;
+  --escuro-destaque-esc: #9fffc9;
+  --escuro-borda: #39ff8f;
+  --menu-brilho: #0f2f3c;
+  --menu-pontinhos: #ffffff06;
+  --menu-botao: #0f2f3c;
+  --menu-botao-borda: #1f5566;
+  --menu-texto: #a8c7c9;
+  --menu-halo: #39ff8f40;
+
+  /* --- Caixas (cartões, formulários, listas): agora escuras, texto claro --- */
+  --tinta-texto: #e8fbf3;
+  --texto-suave: #a8c7c9;
+  --texto-suave2: #a8c7c9;
+  --texto-medio: #c4dcdc;
+  --texto-fraco: #8fb3b8;
+  --texto-feito: #7f9ea3;
+  --texto-desligado: #7f9ea3;
+  --texto-hora: #c4dcdc;
+  --texto-sobre-cor: #ffffff;
+  --linha: #2b7184;
+  --linha-suave: #1f4a58;
+  --linha-tabela: #24586a;
+  --caixa-friso: #163d4c;
+  --sombra: #020b10;
+  --sombra-tinta: #020b10;
+  --sombra-chao: #39ff8f40;  /* brilho verde no chão, embaixo do personagem */
+  --superficie: #12384a;
+  --realce: #123f3a;
+  --selecionado: #134a3c;
+  --pontilhado: #24586a;
+  --trilho: #163d4c;
+  --trilho-claro: #163d4c;
+  --prio-baixa: #3a5a63;
+  --agua-botao: #103a52;
+  --ok-fundo: #0f3d2a;
+  --ok-texto: #7dffb5;
+  --verde-texto: #5cf0a0;
+  --ambar-texto: #ffcc4d;
+  --roxo-texto: #c9a6ff;
+  --alerta-fundo: #3a1620;
+  --estoque-ok2: #4ee08a;
+  --estoque-meio2: #ffcc4d;
+  --estoque-baixo2: #ff6b6b;
+  --desligado-fundo: #1a3440;
+  --desligado-borda: #3a5a63;
+  --compra-fundo: #0f3d2a;
+  --atraso-texto: #ff8a7a;
+  --atraso-texto2: #ff8a7a;
+  --aviso-amarelo: #3a3312;
+  --selecao-dia: #39ff8f;
+  --critico: #ff5252;
+  --gaveta-fundo: #0c2733;
+  --filtros-fundo: #0c2733;
+  --filtros-borda: #24586a;
+  --tipo-evento: #10304a;
+  --tipo-habito: #0f3a2c;
+  --parceiro: #ff4f8b;
+  --casal-fundo: #3a1428;
+  --casal-texto: #ffb3cf;
+  --lembrete-fundo: #2a1a3d;
+  --lembrete-cor: #c08bff;
+  --lembrete-texto: #e6d4ff;
+  --lembrete-texto2: #f3eaff;
+  --lembrete-texto3: #cbb3e0;
+
+  color-scheme: dark;
+}
+
+/* Céu com estrelinhas paradas no lugar do quadriculado (sem animação: não distrai) */
+[data-tema='alien'] body::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23bfffe0'%3E%3Ccircle cx='12' cy='18' r='1' fill-opacity='.35'/%3E%3Ccircle cx='70' cy='9' r='.8' fill-opacity='.25'/%3E%3Ccircle cx='101' cy='40' r='1.2' fill-opacity='.3'/%3E%3Ccircle cx='38' cy='62' r='.8' fill-opacity='.25'/%3E%3Ccircle cx='86' cy='88' r='1' fill-opacity='.3'/%3E%3Ccircle cx='20' cy='104' r='1.2' fill-opacity='.22'/%3E%3Ccircle cx='58' cy='112' r='.7' fill-opacity='.25'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+
+/* Onde o fundo é neon, a letra é quase preta */
+[data-tema='alien'] :is(.btn-principal, .fab, .chip-buff, .check.marcado, .segmentos button.on, .dias button.on,
+  .prio.p2, .liga-desliga button.on, .pilula.on, .btn-compra, .contador button, .btn-gaveta.ativo,
+  .gaveta-pasta.on, .btn-rapido, .modo-cal button.on, .btn-hoje, .nav-item.ativo) { color: #04140c; }
+[data-tema='alien'] .gaveta .btn-principal { color: #04140c; }
+
+/* Botões comuns: fundo petróleo (sem isso o navegador pinta de cinza no modo escuro).
+   :where() zera a força da regra, então qualquer botão colorido continua com a sua cor. */
+:where([data-tema='alien'] .btn) { background-color: var(--superficie); color: var(--tinta-texto); }
+
+/* Brilho leve (glow) só no que importa: botão principal, botão +, aba ativa */
+[data-tema='alien'] .btn-principal { box-shadow: 0 4px 0 #0a5a30, 0 0 14px #39ff8f55; }
+[data-tema='alien'] .fab { box-shadow: 0 5px 0 #0a5a30, 0 0 18px #39ff8f66; }
+[data-tema='alien'] .nav { background-image: none; background: #061620; border-top: 2px solid #1f4a58; }
+[data-tema='alien'] .nav-item.ativo { border-color: #39ff8f; box-shadow: 0 0 12px #39ff8f55; }
+[data-tema='alien'] .nav-item.ativo::before { content: '✦'; color: #39ff8f; }
+[data-tema='alien'] .caixa { box-shadow: inset 0 0 0 3px var(--papel), inset 0 0 0 5px var(--caixa-friso), 0 4px 0 var(--sombra); }
+[data-tema='alien'] .caixa-escura { border-color: #39ff8f; box-shadow: inset 0 0 0 3px var(--fundo2), inset 0 0 0 5px #1fbf6855, 0 0 16px #39ff8f22; }
+[data-tema='alien'] .logo-gaming { text-shadow: 0 0 10px #39ff8f88, 3px 3px 0 #020b10; }
+[data-tema='alien'] .form input, [data-tema='alien'] .form select, [data-tema='alien'] .form textarea { color: var(--tinta-texto); }
+[data-tema='alien'] .form input::placeholder, [data-tema='alien'] .form textarea::placeholder { color: #7f9ea3; }

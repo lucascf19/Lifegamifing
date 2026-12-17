@@ -4,6 +4,8 @@
 const PALETA: Record<string, string> = {
   k: '#111111', s: '#F2C9A0', h: '#5B3A1E', a: '#3B6FD8', b: '#FFD400',
   w: '#FFFFFF', r: '#D83B3B', g: '#3FAE5A', p: '#7B4FD8', c: '#9AA3AD', e: '#FF8FA3',
+  // tema alienígena
+  v: '#39FF8F', d: '#1FBF68', y: '#9FEFFF', l: '#FF4FD8', m: '#5B6B78', n: '#39FF8F44',
 }
 
 const SPRITES: Record<string, string[]> = {
@@ -59,6 +61,43 @@ const SPRITES: Record<string, string[]> = {
     '...k.kggggk.k...',
     '.....khkkhk.....',
     '.....kkk.kkk....',
+    '................',
+  ],
+  // Tema alienígena (desenhos originais): alienzinho verde e alien no disco voador
+  alienzinho: [
+    '...kk......kk...',
+    '...kvk....kvk...',
+    '....kk....kk....',
+    '.....kkkkkk.....',
+    '...kkvvvvvvkk...',
+    '..kvvvvvvvvvvk..',
+    '.kvvvvvvvvvvvvk.',
+    '.kvkkkvvvvkkkvk.',
+    '.kkwkkkvvkkkwkk.',
+    '.kvkkkkvvkkkkvk.',
+    '..kvkkvvvvkkvk..',
+    '...kvvvddvvvk...',
+    '....kkvvvvkk....',
+    '...kvkppppkvk...',
+    '....kppbbppk....',
+    '....kkk..kkk....',
+  ],
+  disco: [
+    '................',
+    '......kkkk......',
+    '.....kyyyyk.....',
+    '....kyvvvvyk....',
+    '....kvkvvkvk....',
+    '...kyvvddvvyk...',
+    '.kkkkkkkkkkkkkk.',
+    'kccmccccccccmcck',
+    'kclcccbcclcccbck',
+    '.kkmmmmmmmmmmkk.',
+    '...kkkkkkkkkk...',
+    '.....nnnnnn.....',
+    '....nnnnnnnn....',
+    '...nnnnnnnnnn...',
+    '..nnnnnnnnnnnn..',
     '................',
   ],
 }
