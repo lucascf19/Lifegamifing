@@ -824,3 +824,8 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .urgentes { border-color: var(--perigo); }
 .urgentes .caixa-titulo { color: var(--perigo); }
 .urgentes .passou small { color: var(--atraso-texto); font-weight: 700; }
+
+/* Login com Google */
+.login-ou { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; font-weight: 700; font-size: 13px; opacity: .8; }
+.login-ou::before, .login-ou::after { content: ''; flex: 1; border-top: 2px solid currentColor; opacity: .4; }
+.btn-google { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #1f1f1f; }
