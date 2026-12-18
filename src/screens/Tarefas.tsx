@@ -1,3 +1,4 @@
+import { Custo } from '../components/Custo'
 import { useEffect, useState, type PointerEvent as PE } from 'react'
 import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
@@ -170,7 +171,7 @@ export function Tarefas() {
                   <li key={m.id} className={`item ${feitosHoje.has(m.id) ? 'feito' : ''}`}>
                     <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : m.energia === 'ambos' ? '♥✦' : '✦'}</span>
                     <button className="item-corpo" onClick={() => setEditHabito(m)}>
-                      <span className="item-titulo">{m.titulo}</span>
+                      <span className="item-titulo">{m.titulo}<Custo missao={m} /></span>
                       <small>{m.dias.length ? m.dias.map((d) => DIAS_CURTOS[d]).join(' ') : 'todo dia'}{m.horario ? ` · ${m.horario.slice(0, 5)}` : ''}</small>
                     </button>
                     {rotinaDoDia(m, hoje) && <Check marcado={feitosHoje.has(m.id)} rotulo={`Concluir ${m.titulo}`} aoClicar={() => alternarMissao(m.id, hoje)} />}
@@ -338,7 +339,7 @@ function LinhaTarefa({ t, hoje, etiqueta, aoAbrir, aoMarcar, alca }: { t: Tarefa
           aria-label={`${aberta ? 'Esconder' : 'Mostrar'} passos de ${t.titulo}`}>▸</button>
       )}
       <button className="item-corpo" onClick={aoAbrir}>
-        <span className="item-titulo">{t.titulo}</span>
+        <span className="item-titulo">{t.titulo}{!t.concluida_em && <Custo tarefa={t} />}</span>
         <small>
           {etiqueta && <span className="badge-etq" style={{ borderColor: etiqueta.cor, color: etiqueta.cor }}>{etiqueta.nome}</span>}
           <span className={`badge-prazo ${t.prazo}`}>{p.nome}</span>

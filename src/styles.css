@@ -908,3 +908,9 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .lista-efeitos { padding-left: 18px; margin: 6px 0; }
 .lista-efeitos li { margin: 4px 0; }
 .aviso-teste .linha-botoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* Gasto de cada item (Modo RPG) */
+.custo { font-weight: 700; white-space: nowrap; }
+.custo.neg { color: var(--hp); }
+.custo.pos { color: var(--verde, #3fae5a); }
+.custo.zero { opacity: .6; font-weight: 400; }

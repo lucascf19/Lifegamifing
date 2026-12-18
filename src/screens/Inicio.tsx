@@ -1,3 +1,4 @@
+import { Custo } from '../components/Custo'
 import { LembretesDia } from '../components/LembretesDia'
 import { PerdidosEscudo } from '../components/PerdidosEscudo'
 import { PainelRecompensas } from '../components/Recompensas'
@@ -225,7 +226,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
                 <Linha key={'u' + t.id} tarefa={t} aoDeslizar={setMudarData} className={atrasada ? 'passou' : ''}>
                   <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)}</span>
                   <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
-                    <span className="item-titulo">{t.titulo}</span>
+                    <span className="item-titulo">{t.titulo}<Custo tarefa={t} /></span>
                     <small>
                       {atrasada ? `⚠ atrasada desde ${t.data_limite!.slice(8, 10)}/${t.data_limite!.slice(5, 7)}` : `hoje${t.hora ? ` · ${t.hora.slice(0, 5)}` : ''}`}
                       {t.peso === 4 ? ' · crítico' : ''}
@@ -260,7 +261,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
                 <Linha key={i.tipo + i.id} className={passou ? 'passou' : ''} tarefa={i.tipo === 'tarefa' ? i.tarefa : null} aoDeslizar={setMudarData}>
                   <span className="hora-item">{hora(i.inicio)}</span>
                   <button className="item-corpo" onClick={() => abrir(i)} disabled={i.tipo === 'remedio'}>
-                    <span className="item-titulo">{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : i.tipo === 'remedio' ? '💊 ' : '📅 '}{i.titulo}</span>
+                    <span className="item-titulo">{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : i.tipo === 'remedio' ? '💊 ' : '📅 '}{i.titulo}<Custo tarefa={i.tipo === 'tarefa' ? i.tarefa : undefined} missao={i.tipo === 'missao' ? i.missao : undefined} comp={i.tipo === 'compromisso' ? i.comp : undefined} /></span>
                     <small>{i.tipo === 'missao' ? 'rotina' : i.tipo === 'tarefa' ? 'tarefa' : i.tipo === 'remedio' ? (i.remedio.dose ?? 'remédio') : 'compromisso'}{aviso}</small>
                   </button>
                   <Check marcado={false} rotulo={`Concluir ${i.titulo}`} aoClicar={() => marcar(i)} />
@@ -271,7 +272,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
               <Linha key={'t' + t.id} tarefa={t} aoDeslizar={setMudarData}>
                 <span className="hora-item">hoje</span>
                 <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
-                  <span className="item-titulo">📜 {t.titulo}</span>
+                  <span className="item-titulo">📜 {t.titulo}<Custo tarefa={t} /></span>
                   <small>tarefa · sem hora</small>
                 </button>
                 <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
@@ -281,7 +282,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
               <li key={'m' + m.id} className="item">
                 <span className="hora-item">hoje</span>
                 <button className="item-corpo" onClick={() => setAberto({ tipo: 'missao', missao: m, dia: hoje })}>
-                  <span className="item-titulo">⚔ {m.titulo}</span>
+                  <span className="item-titulo">⚔ {m.titulo}<Custo missao={m} /></span>
                   <small>rotina · sem hora</small>
                 </button>
                 <Check marcado={false} rotulo={`Concluir ${m.titulo}`} aoClicar={() => alternarMissao(m.id, hoje)} />
@@ -303,7 +304,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
                 <Linha key={t.id} tarefa={t} aoDeslizar={setMudarData}>
                   <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)}</span>
                   <button className="item-corpo" onClick={() => setAberto({ tipo: 'tarefa', tarefa: t })}>
-                    <span className="item-titulo">{t.titulo}{t.data_limite && <small> · até {t.data_limite.slice(8, 10)}/{t.data_limite.slice(5, 7)}</small>}</span>
+                    <span className="item-titulo">{t.titulo}<Custo tarefa={t} />{t.data_limite && <small> · até {t.data_limite.slice(8, 10)}/{t.data_limite.slice(5, 7)}</small>}</span>
                   </button>
                   <Check marcado={false} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
                 </Linha>
@@ -321,7 +322,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
               <li key={m.id} className={`item ${feitos.has(m.id) ? 'feito' : ''}`}>
                 <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : m.energia === 'ambos' ? '♥✦' : '✦'}</span>
                 <button className="item-corpo" onClick={() => setAberto({ tipo: 'missao', missao: m, dia: hoje })}>
-                  <span className="item-titulo">{m.titulo}{horarioNoDia(m, hoje) && <small> · {horarioNoDia(m, hoje)!.slice(0, 5)}</small>}</span>
+                  <span className="item-titulo">{m.titulo}<Custo missao={m} />{horarioNoDia(m, hoje) && <small> · {horarioNoDia(m, hoje)!.slice(0, 5)}</small>}</span>
                 </button>
                 <Check marcado={feitos.has(m.id)} rotulo={`Concluir ${m.titulo}`} aoClicar={() => alternarMissao(m.id, hoje)} />
               </li>
@@ -374,7 +375,7 @@ const NOME_TIPO: Record<string, string> = { atraso: '⏰ Atraso: ', falha: '✖ 
 function Extrato({ lancamentos, inicio, qualidade }: {
   lancamentos: Lancamento[]; inicio: { hp: number; mp: number; base: number; divida: number; checkin: boolean }; qualidade: number | null | undefined
 }) {
-  const [aberto, setAberto] = useState(false)
+  const [aberto, setAberto] = useState(true)
   const linhas = [...lancamentos].filter((l) => l.xp || l.hp || l.mp).reverse()
   const tot = lancamentos.reduce((s, l) => ({ xp: s.xp + l.xp, hp: s.hp + l.hp, mp: s.mp + l.mp }), { xp: 0, hp: 0, mp: 0 })
   const valores = (x: { xp: number; hp: number; mp: number }) => (

@@ -1,3 +1,4 @@
+import { Custo } from '../components/Custo'
 import { useEffect, useMemo, useState } from 'react'
 import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
@@ -102,6 +103,7 @@ export function Agenda() {
                   <span className="evento-hora">{hora(i.inicio)}</span>
                   <button className="evento-corpo" onClick={() => i.tipo === 'compromisso' ? setEditando(i.comp) : i.tipo === 'tarefa' ? setEditTarefa(i.tarefa) : i.tipo === 'missao' ? setRotinaAberta({ tipo: 'missao', missao: i.missao, dia }) : undefined}>
                     <strong>{i.tipo === 'missao' ? '⚔ ' : i.tipo === 'tarefa' ? '📜 ' : i.tipo === 'remedio' ? '💊 ' : ''}{i.titulo}</strong>
+                    <Custo tarefa={i.tipo === 'tarefa' ? i.tarefa : undefined} missao={i.tipo === 'missao' ? i.missao : undefined} comp={i.tipo === 'compromisso' ? i.comp : undefined} />
                     {dele && <span className="marca-parceiro">👤 {nomeOutro}</span>}
                     <small>
                       {i.tipo === 'compromisso'
@@ -133,7 +135,7 @@ export function Agenda() {
               <li key={t.id} className={`item ${t.concluida_em ? 'feito' : ''}`}>
                 <span className={`prio p${t.prioridade}`}>{'!'.repeat(4 - t.prioridade)}</span>
                 <button className="item-corpo" onClick={() => setEditTarefa(t)}>
-                  <span className="item-titulo">{t.titulo}</span>
+                  <span className="item-titulo">{t.titulo}<Custo tarefa={t} /></span>
                   <small>{t.data_limite! < hoje && !t.concluida_em ? '⚠ atrasada · ' : ''}tarefa{t.duracao_min ? ` · ⏱${textoDuracao(t.duracao_min)}` : ''}{t.repete ? ' · 🔁' : ''}</small>
                 </button>
                 <Check marcado={!!t.concluida_em} rotulo={`Concluir ${t.titulo}`} aoClicar={() => alternarTarefa(t.id)} />
@@ -149,7 +151,7 @@ export function Agenda() {
             {semHorario.map((m) => (
               <li key={m.id} className={`item ${feitosHoje.has(m.id) ? 'feito' : ''}`}>
                 <span className={`tag ${m.energia}`}>{m.energia === 'hp' ? '♥' : m.energia === 'ambos' ? '♥✦' : '✦'}</span>
-                <button className="item-corpo" onClick={() => setRotinaAberta({ tipo: 'missao', missao: m, dia })}><span className="item-titulo">{m.titulo}</span></button>
+                <button className="item-corpo" onClick={() => setRotinaAberta({ tipo: 'missao', missao: m, dia })}><span className="item-titulo">{m.titulo}<Custo missao={m} /></span></button>
                 <Check marcado={feitosHoje.has(m.id)} rotulo={`Concluir ${m.titulo}`} aoClicar={() => alternarMissao(m.id, dia)} />
               </li>
             ))}

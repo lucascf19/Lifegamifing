@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
-import { lados, textoResultado, type Resposta } from '../lib/aprendizado'
+import { chaveItem, lados, textoEnergia, textoResultado, type Resposta } from '../lib/aprendizado'
+import { dividir } from '../lib/motor'
 import type { Sentimento } from '../lib/types'
 import { SENTIMENTOS } from '../lib/game'
 import { Modal } from './ui'
@@ -52,8 +53,13 @@ function Linha({ rotulo, valor, aoMudar }: { rotulo: string; valor: Resposta | n
  * Fechar não conta como resposta.
  */
 function JanelaResultado() {
-  const { pedidoHumor, responderResultado, fecharResultado } = useStore()
+  const { pedidoHumor, responderResultado, fecharResultado, heroi } = useStore()
   const item = pedidoHumor!.item!
+  const sugerido = !!heroi?.config?.gasto_sugerido?.includes(chaveItem(item))
+  const semGasto = !item.gasto
+  const [valor, setValor] = useState<number | null>(null)
+  const prev = dividir(item.alvo, item.gasto)
+  const s = item.recupera ? '+' : '−'
   const [corpo, setCorpo] = useState<Resposta | null>(null)
   const [cabeca, setCabeca] = useState<Resposta | null>(null)
   const [sent, setSent] = useState<Sentimento | null>(null)
@@ -63,7 +69,7 @@ function JanelaResultado() {
   const r = item.recupera
   async function enviar() {
     setOcupado(true)
-    const t = await responderResultado(l.corpo ? corpo : null, l.cabeca ? cabeca : null, sent)
+    const t = await responderResultado(l.corpo ? corpo : null, l.cabeca ? cabeca : null, sent, valor)
     setOcupado(false)
     if (t) setMudou(t)
   }
@@ -73,13 +79,30 @@ function JanelaResultado() {
       <button className="btn btn-principal" onClick={fecharResultado}>OK</button>
     </Modal>
   )
-  const algo = corpo || cabeca || sent
+  const algo = corpo || cabeca || sent || valor != null
   return (
     <Modal aberto aoFechar={fecharResultado} titulo="FEITO!">
-      <p className="dialogo-claro resultado-titulo">{textoResultado(item)}<small><br />{item.titulo}</small></p>
-      <p className="sub-claro">Me ajuda a aprender? (opcional)</p>
-      {l.corpo && <Linha rotulo={r ? '💪 O corpo recarregou' : '💪 O corpo cansou'} valor={corpo} aoMudar={setCorpo} />}
-      {l.cabeca && <Linha rotulo={r ? '🧠 A cabeça recarregou' : '🧠 A cabeça cansou'} valor={cabeca} aoMudar={setCabeca} />}
+      <p className="dialogo-claro resultado-titulo">{semGasto ? `🎉 ${item.xp > 0 ? `+${item.xp} XP` : 'Feito!'}` : textoResultado(item)}<small><br />{item.titulo}</small></p>
+      {semGasto ? (
+        <div className="campo">
+          <span>{r ? 'Quanto te recarregou?' : 'Quanto isso te cansou?'} <small>(fica anotado para as próximas vezes)</small></span>
+          <div className="pilulas">
+            {[0, 5, 10, 15, 20].map((n) => (
+              <button key={n} type="button" className={`pilula ${valor === n ? 'on' : ''}`} onClick={() => setValor(valor === n ? null : n)}>
+                {n ? textoEnergia(item.alvo, n, r) : 'nada'}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="sub-claro">{sugerido
+            ? `💡 Eu sugeri ${textoEnergia(item.alvo, item.gasto, r)} para isto. Foi mais ou menos isso?`
+            : 'Me ajuda a aprender? (opcional)'}</p>
+          {l.corpo && <Linha rotulo={`${r ? '💪 O corpo recarregou' : '💪 O corpo cansou'} (previsto: ${s}${prev.hp} HP)`} valor={corpo} aoMudar={setCorpo} />}
+          {l.cabeca && <Linha rotulo={`${r ? '🧠 A cabeça recarregou' : '🧠 A cabeça cansou'} (previsto: ${s}${prev.mp} MP)`} valor={cabeca} aoMudar={setCabeca} />}
+        </>
+      )}
       <div className="humores humores-mini">
         {SENTIMENTOS.map((s) => (
           <button key={s.id} className={`humor-btn ${sent === s.id ? 'on' : ''}`} style={{ background: s.cor }} onClick={() => setSent(sent === s.id ? null : s.id)} aria-pressed={sent === s.id}>
