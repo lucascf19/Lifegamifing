@@ -9,6 +9,7 @@ import { px, hora, inicioSemana, isoDia, minutosAte, textoTempo, dataBonita } fr
 import { Barra, Caixa, Check, Vazio } from '../components/ui'
 import { Personagem } from '../components/Personagem'
 import { ResumoNoite } from '../components/Aprendizado'
+import { AvisoTesteClasse } from '../components/TesteClasse'
 import type { Aba } from '../components/Nav'
 import { PainelRotinas } from './Rotinas'
 import { useCristais } from './Heroi'
@@ -148,6 +149,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         </div>
       </Caixa>
 
+      <AvisoTesteClasse />
       {mt && !recuperacao && <ResumoNoite />}
       {store.parceria?.status === 'pendente' && !store.parceria.eu_convidei && (
         <Caixa escura>

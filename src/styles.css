@@ -900,3 +900,11 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .item small.mudou { color: var(--texto-suave2); font-weight: 600; }
 .item strong.gasto { color: #ff7a7a; white-space: nowrap; }
 .item strong.cura { color: #4fd88a; white-space: nowrap; }
+
+/* v6 etapa 5: teste de classe */
+.opcoes-teste { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.opcoes-teste .btn { text-align: left; white-space: normal; }
+.resultado-classe { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.lista-efeitos { padding-left: 18px; margin: 6px 0; }
+.lista-efeitos li { margin: 4px 0; }
+.aviso-teste .linha-botoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

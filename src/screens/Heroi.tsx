@@ -1,7 +1,7 @@
 import { PainelRecompensas } from '../components/Recompensas'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
-import { CLASSES, ROTINAS, cfg, contagemHumor, cristais, nivelDe, sentimento, sequencia } from '../lib/game'
+import { ROTINAS, cfg, contagemHumor, cristais, nivelDe, sentimento, sequencia } from '../lib/game'
 import { px, DIAS_CURTOS, inicioSemana, isoDia, somaDias, deIsoDia, dataBonita, hora } from '../lib/dates'
 import { permissaoAtual, pedirPermissao } from '../lib/notify'
 import { sairDaConta } from '../lib/push'
@@ -11,8 +11,9 @@ import { IasConectadas } from '../components/IasConectadas'
 import { SITE } from '../lib/projeto'
 import type { Config, RotinaFixa } from '../lib/types'
 import { Barra, Caixa, Modal, Vazio } from '../components/ui'
-import { Sprite } from '../components/Sprite'
 import { OQueTeCansa } from '../components/Aprendizado'
+import { ListaClasses, TesteClasse } from '../components/TesteClasse'
+import { classeDe } from '../lib/classes'
 import { DesenhoPersonagem, Personagem, PERSONAGENS, personagemDe } from '../components/Personagem'
 import { TEMAS, aplicarTema, temaAtual, type Tema } from '../tema/tema'
 import { diaCompleto } from './Rotinas'
@@ -48,6 +49,7 @@ export function Heroi() {
   const [adiarCfg, setAdiarCfg] = useState(false)
   const [motorCfg, setMotorCfg] = useState(false)
   const [cansaco, setCansaco] = useState(false)
+  const [teste, setTeste] = useState(false)
   const [ajudaCfg, setAjudaCfg] = useState(false)
   const [visualCfg, setVisualCfg] = useState(false)
   const [periodo, setPeriodo] = useState(30)
@@ -62,7 +64,7 @@ export function Heroi() {
   if (!heroi) return null
 
   const lv = nivelDe(xpTotal)
-  const classe = CLASSES.find((c) => c.id === heroi.classe)
+  const classe = classeDe(heroi.classe)
   const semana = isoDia(inicioSemana())
   const xpSemana = pontos.filter((c) => c.dia >= semana).reduce((s, c) => s + c.xp, 0)
   const hoje = isoDia()
@@ -103,10 +105,11 @@ export function Heroi() {
         <Personagem config={heroi.config} classe={heroi.classe} tamanho={104} pulando />
         <div style={{ flex: 1 }}>
           <p className="nome-grande">{px(heroi.nome)}</p>
-          <p className="sub-claro">{classe?.nome ?? heroi.classe} · Nível {lv.nivel}</p>
+          <p className="sub-claro">{classe ? `${classe.emoji} ${classe.nome}` : heroi.classe} · Nível {lv.nivel}</p>
           <Barra rotulo="XP" valor={lv.xpNoNivel} max={lv.xpNecessario} tipo="xp" />
-          <small className="sub-claro">{classe?.desc}</small>
+          <small className="sub-claro">{classe?.legenda}</small>
           <button className="btn btn-link" onClick={() => setEditHeroi(true)}>Editar nome / classe</button>
+          <button className="btn btn-link" onClick={() => setTeste(true)}>🎲 {heroi.config?.perfil ? 'Refazer o teste de classe' : 'Fazer o teste de classe'}</button>
         </div>
       </Caixa>
 
@@ -252,6 +255,7 @@ export function Heroi() {
       {aguaCfg && <ConfigAgua aoFechar={() => setAguaCfg(false)} />}
       {adiarCfg && <ConfigAdiar aoFechar={() => setAdiarCfg(false)} />}
       {cansaco && <OQueTeCansa aoFechar={() => setCansaco(false)} />}
+      {teste && <TesteClasse aoFechar={() => setTeste(false)} />}
       {motorCfg && <ConfigMotor aoFechar={() => setMotorCfg(false)} />}
       {ajudaCfg && <ConfigAjuda aoFechar={() => setAjudaCfg(false)} />}
       {visualCfg && <ConfigVisual aoFechar={() => setVisualCfg(false)} />}
@@ -264,20 +268,12 @@ const num = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 
 function EditarHeroi({ aoFechar }: { aoFechar: () => void }) {
   const { heroi, salvarHeroi } = useStore()
   const [nome, setNome] = useState(heroi?.nome ?? '')
-  const [classe, setClasse] = useState(heroi?.classe ?? 'arquiteto')
+  const [classe, setClasse] = useState(classeDe(heroi?.classe) ? heroi!.classe : 'andarilho')
   return (
     <Modal aberto aoFechar={aoFechar} titulo="EDITAR HERÓI">
       <div className="form">
         <label>Nome<input maxLength={24} value={nome} onChange={(e) => setNome(e.target.value)} /></label>
-        <div className="classes">
-          {CLASSES.map((c) => (
-            <button key={c.id} className={`classe ${classe === c.id ? 'escolhida' : ''}`} onClick={() => setClasse(c.id)}>
-              <Sprite classe={c.id} tamanho={56} pulando={classe === c.id} />
-              <strong>{c.nome}</strong>
-              <small>{c.desc}</small>
-            </button>
-          ))}
-        </div>
+        <ListaClasses atual={classe} aoEscolher={(c) => setClasse(c.id)} />
         <button className="btn btn-principal" disabled={!nome.trim()} onClick={async () => { await salvarHeroi({ nome: nome.trim(), classe }); aoFechar() }}>▶ SALVAR</button>
       </div>
     </Modal>

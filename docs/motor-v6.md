@@ -139,20 +139,36 @@ Proposta com 2 eixos (4 classes; nomes reaproveitam os atuais e podem mudar):
 Com 3 eixos (8 classes), cada uma se divide em Planejado / Livre (lembretes e alertas mais cedo e rígidos × mais soltos).
 **Decidido: 8 classes** (os 3 eixos). Quem já usa o app faz o mini teste na atualização
 (aviso ao abrir: "As classes mudaram, descubra a sua"), com opção de fazer depois.
-Nomes propostos (a confirmar):
+Nomes simples, sempre com legenda (decidido na etapa 5; a legenda diz o que a classe é):
 
-| Eixos | Classe | Ideia |
-|---|---|---|
-| I M P | O Arquiteto de Fluxos | planeja tudo com a cabeça, sozinho |
-| I M L | O Hiperfocado | mergulha fundo no que prende a atenção |
-| I C P | Sentinela da Ordem | rotina física firme, no seu canto |
-| I C L | O Andarilho | se move sozinho, no próprio ritmo |
-| E M P | O Estrategista | pensa e organiza junto com os outros |
-| E M L | O Bardo | cria e improvisa no meio das pessoas |
-| E C P | O Capitão | puxa o grupo para a ação, com plano |
-| E C L | Explorador do Caos | ação, gente e improviso |
+| Eixos | id | Classe | Legenda |
+|---|---|---|---|
+| I M P | arquiteto | 🧭 O Planejador | cabeça forte · recarrega sozinho · gosta de plano |
+| I M L | hiperfocado | 🔍 O Focado | cabeça forte · recarrega sozinho · vai no embalo |
+| I C P | sentinela | 🛡 O Guardião | corpo forte · recarrega sozinho · gosta de plano |
+| I C L | andarilho | 🥾 O Andarilho | corpo forte · recarrega sozinho · vai no embalo |
+| E M P | estrategista | 📋 O Organizador | cabeça forte · recarrega com gente · gosta de plano |
+| E M L | bardo | 🎨 O Criativo | cabeça forte · recarrega com gente · vai no embalo |
+| E C P | capitao | ⚓ O Capitão | corpo forte · recarrega com gente · gosta de plano |
+| E C L | caos | 🧗 O Aventureiro | corpo forte · recarrega com gente · vai no embalo |
 
-No tema escuro, a classe define o desenho: 4 sprites existem, 4 são novos (Andarilho, Estrategista, Bardo, Capitão).
+Os ids antigos foram mantidos (quem já tinha classe continua com um id válido até refazer o teste).
+
+### O que a classe muda (etapa 5): só pontos de partida, a pessoa altera o que quiser
+- **Teste**: 9 perguntas A/B (3 por eixo, maioria decide) + 1 pergunta de preferência social:
+  "gastam / recarregam / depende, decido em cada uma". Resultado com nome, legenda e efeitos; "É essa!" ou
+  "Não me identifico" (escolhe qualquer uma das 8). Fica em `heroi.config.perfil`.
+- **Fôlego**: em item novo, o gasto vem sugerido pelo tipo: o lado forte 8, o fraco 12, os outros tipos 10.
+  Só HP/MP; **XP nunca muda por classe**. A sugestão para de mudar quando a pessoa mexe no número.
+- **Social**: cada tarefa, hábito e evento tem o botão "Gasta / Recupera" (coluna `recupera`; vazio = automático).
+  No automático, Social segue a preferência do teste ("decido em cada um" começa gastando); os outros tipos seguem
+  a tabela de tipos (Autocuidado e Descanso recuperam).
+- **Ritmo**: tolerância padrão dos itens novos: Planejado 30 min, Livre 1 h (o padrão de antes).
+- Sem teste feito, nada muda (gasto sem sugestão, tolerância 1 h).
+- Os bônus antigos de cristal/XP de algumas classes (Arquiteto, Sentinela, Explorador) não foram mexidos,
+  para não mudar cristais do passado; podem ser revistos depois.
+- Desenhos novos no tema escuro: Andarilho (capuz e bastão), Organizador (óculos e prancheta),
+  Criativo (bardo com alaúde) e Capitão (chapéu e luneta). Todos também podem ser escolhidos como personagem.
 
 ## Recuperação (etapa 1)
 - **Água**: não gasta nem recupera a cada copo; **bater a meta do dia recupera +10 HP uma vez** (recompensa).

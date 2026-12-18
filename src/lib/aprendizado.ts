@@ -5,7 +5,7 @@ import type { Alvo } from './motor'
 import { dividir, XP_POR_PESO, type Peso } from './motor'
 import { normalizar } from './tipos'
 import type { Compromisso, Conclusao, Config, Missao, Registro, Tarefa } from './types'
-import { recuperaTipo } from './tipos'
+import { recuperaDe } from './classes'
 import { isoDia } from './dates'
 
 export const MAX_POR_DIA = 5
@@ -107,14 +107,15 @@ const NOMES_ROTINA: Record<string, string> = {
   cafe: 'Café da manhã', almoco: 'Almoço', jantar: 'Jantar', banho: 'Banho', dentes_manha: 'Dentes (manhã)', dentes_noite: 'Dentes (noite)',
 }
 
-export const itemTarefa = (t: Tarefa): ItemResultado => ({
-  tipo: 'tarefa', id: t.id, titulo: t.titulo, alvo: t.energia, gasto: t.gasto ?? 0, recupera: recuperaTipo(t.categoria), xp: xpDoPeso(t.peso),
+export const itemTarefa = (t: Tarefa, c?: Config): ItemResultado => ({
+  tipo: 'tarefa', id: t.id, titulo: t.titulo, alvo: t.energia, gasto: t.gasto ?? 0, recupera: recuperaDe(t.recupera, t.categoria, c),
+  xp: t.passos?.length ? t.passos.reduce((n, p) => n + xpDoPeso(p.peso), 0) : xpDoPeso(t.peso),
 })
-export const itemMissao = (m: Missao): ItemResultado => ({
-  tipo: 'missao', id: m.id, titulo: m.titulo, alvo: m.energia, gasto: m.gasto ?? 0, recupera: recuperaTipo(m.categoria), xp: xpDoPeso(m.peso),
+export const itemMissao = (m: Missao, c?: Config): ItemResultado => ({
+  tipo: 'missao', id: m.id, titulo: m.titulo, alvo: m.energia, gasto: m.gasto ?? 0, recupera: recuperaDe(m.recupera, m.categoria, c), xp: xpDoPeso(m.peso),
 })
 export const itemEvento = (c: Compromisso): ItemResultado => ({
-  tipo: 'compromisso', id: c.id, titulo: c.titulo, alvo: c.energia ?? 'mp', gasto: c.gasto ?? 0, recupera: false, xp: 10,
+  tipo: 'compromisso', id: c.id, titulo: c.titulo, alvo: c.energia ?? 'mp', gasto: c.gasto ?? 0, recupera: !!c.recupera, xp: 10,
 })
 export const itemRotina = (tipo: 'refeicao' | 'higiene', id: string, c: Config | undefined): ItemResultado => ({
   tipo, id, titulo: NOMES_ROTINA[id] ?? id, alvo: 'hp', gasto: c?.recarga?.[id] ?? RECARGA_PADRAO[tipo], recupera: true, xp: tipo === 'refeicao' ? 5 : 3,
@@ -124,11 +125,11 @@ export const itemRotina = (tipo: 'refeicao' | 'higiene', id: string, c: Config |
 export function feitosHoje(d: DadosItens, agora = new Date()): ItemResultado[] {
   const hoje = isoDia(agora)
   const out: ItemResultado[] = []
-  for (const t of d.tarefas) if (t.concluida_em && isoDia(new Date(t.concluida_em)) === hoje) out.push(itemTarefa(t))
+  for (const t of d.tarefas) if (t.concluida_em && isoDia(new Date(t.concluida_em)) === hoje) out.push(itemTarefa(t, d.config))
   for (const c of d.conclusoes) {
     if (c.dia !== hoje) continue
     const m = c.missao_id ? d.missoes.find((x) => x.id === c.missao_id) : null
-    if (m) out.push(itemMissao(m))
+    if (m) out.push(itemMissao(m, d.config))
     const ev = c.compromisso_id ? d.compromissos.find((x) => x.id === c.compromisso_id && x.user_id === d.userId) : null
     if (ev) out.push(itemEvento(ev))
   }
@@ -142,9 +143,9 @@ export function perfilDeCansaco(d: DadosItens): { cansa: ItemResultado[]; recarr
   const vistos = new Set<string>()
   const todos: ItemResultado[] = []
   const add = (i: ItemResultado) => { const k = chaveItem(i); if (!vistos.has(k)) { vistos.add(k); todos.push(i) } }
-  d.missoes.forEach((m) => add(itemMissao(m)))
+  d.missoes.forEach((m) => add(itemMissao(m, d.config)))
   // Tarefas: a mais recente de cada título (as que repetem viram várias linhas).
-  ;[...d.tarefas].sort((a, b) => b.created_at.localeCompare(a.created_at)).forEach((t) => add(itemTarefa(t)))
+  ;[...d.tarefas].sort((a, b) => b.created_at.localeCompare(a.created_at)).forEach((t) => add(itemTarefa(t, d.config)))
   d.compromissos.filter((c) => c.user_id === d.userId && c.repete).forEach((c) => add(itemEvento(c)))
   for (const id of ['cafe', 'almoco', 'jantar']) add(itemRotina('refeicao', id, d.config))
   for (const id of ['banho', 'dentes_manha', 'dentes_noite']) add(itemRotina('higiene', id, d.config))

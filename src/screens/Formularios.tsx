@@ -5,7 +5,7 @@ import { DIAS_CURTOS, deIsoDia, isoDia, hora, somaDias } from '../lib/dates'
 import { conflitosEm } from '../lib/agenda'
 import { ocorreEm } from '../lib/repete'
 import { SeletorAlvo, SeletorDuracao, SeletorGasto, SeletorPeso, SeletorRepete, SeletorTipo, useTipo } from '../components/Campos'
-import { TIPOS } from '../lib/tipos'
+import { perfilDe, toleranciaPadrao } from '../lib/classes'
 import { motorLigado } from '../lib/motorApp'
 import { DIFICULDADE_NOME, XP_POR_DIFICULDADE } from '../lib/game'
 import { Modal } from '../components/ui'
@@ -19,10 +19,11 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
   const [dif, setDif] = useState<1 | 2 | 3>(missao?.dificuldade ?? 1)
   const [peso, setPeso] = useState<Peso>(missao?.peso ?? 2)
   const [gasto, setGasto] = useState<number>(missao?.gasto ?? 0)
-  const [tol, setTol] = useState(missao?.tolerancia_min ?? 60)
-  // v6 etapa 3: tipo pelo título (ajusta o "Cansa"; Autocuidado/Descanso recuperam).
-  const tp = useTipo(titulo, missao?.categoria, heroi?.config?.tipo_palavras, energia, setEnergia, !!missao)
-  const recupera = !!tp.tipo && TIPOS[tp.tipo].recupera
+  const [tol, setTol] = useState(missao?.tolerancia_min ?? toleranciaPadrao(perfilDe(heroi?.config)))
+  // v6 etapas 3 e 5: tipo pelo título, gasta ou recupera, gasto sugerido pela classe.
+  const tp = useTipo({ titulo, inicial: missao?.categoria, recuperaInicial: missao?.recupera, config: heroi?.config,
+    alvo: energia, setAlvo: setEnergia, editando: !!missao, gasto, setGasto })
+  const recupera = tp.recupera
   const [dias, setDias] = useState<number[]>(missao?.dias ?? [])
   const [horario, setHorario] = useState(missao?.horario?.slice(0, 5) ?? '')
   const [prazo, setPrazo] = useState(missao?.prazo ?? '')
@@ -40,7 +41,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
         tipo,
         energia,
         // v5 grava peso/tolerância; `dificuldade` segue para o cálculo antigo enquanto ele existir.
-        ...(v5 ? { peso, gasto, categoria: tp.tipo, tolerancia_min: tol, dificuldade: Math.min(peso, 3) as 1 | 2 | 3 } : { dificuldade: dif }),
+        ...(v5 ? { peso, gasto, categoria: tp.tipo, recupera: tp.recuperaGravar, tolerancia_min: tol, dificuldade: Math.min(peso, 3) as 1 | 2 | 3 } : { dificuldade: dif }),
         dias: tipo === 'rotina' ? dias : [],
         horario: tipo === 'rotina' && horario ? horario : null,
         prazo: tipo === 'jornada' && prazo ? prazo : null,
@@ -71,7 +72,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
           <>
             <SeletorTipo tipo={tp.tipo} auto={tp.auto} aoMudar={tp.escolher} />
             <SeletorAlvo alvo={energia} aoMudar={tp.mudarAlvo} recupera={recupera} />
-            <SeletorGasto gasto={gasto} alvo={energia} aoMudar={setGasto} recupera={recupera} />
+            <SeletorGasto gasto={gasto} alvo={energia} aoMudar={tp.mudarGasto} recupera={recupera} aoRecuperar={tp.mudarRecupera} sugerido={tp.sugerido} />
             <SeletorPeso peso={peso} tolerancia={tol} temHorario={tipo === 'rotina' && !!horario} aoMudar={(p, t) => { setPeso(p); setTol(t) }} />
           </>
         ) : (<>
@@ -149,6 +150,7 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
   const rpg = motorLigado(store.heroi?.config)
   const [energiaEv, setEnergiaEv] = useState<Alvo>(comp?.energia ?? 'mp')
   const [gastoEv, setGastoEv] = useState<number>(comp?.gasto ?? 0)
+  const [recuperaEv, setRecuperaEv] = useState<boolean>(!!comp?.recupera)
 
   async function salvar() {
     if (!titulo.trim() || !dia || !hr) return
@@ -168,7 +170,7 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
         repete,
         repete_dias: repDias,
         // Modo RPG: o que cansa e quanto vale para quem é dono do evento.
-        ...(rpg && !doParceiro && !doOutro ? { energia: energiaEv, gasto: gastoEv } : {}),
+        ...(rpg && !doParceiro && !doOutro ? { energia: energiaEv, gasto: gastoEv, recupera: recuperaEv } : {}),
       }, !comp && !!casal && doOutro)
       // Aviso de conflito (não impede): olha a data e, se repete, as próximas 8 semanas
       const conflitos: string[] = []
@@ -219,8 +221,8 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
         </label>
         {rpg && !doParceiro && !doOutro && (
           <>
-            <SeletorAlvo alvo={energiaEv} aoMudar={setEnergiaEv} />
-            <SeletorGasto gasto={gastoEv} alvo={energiaEv} aoMudar={setGastoEv} />
+            <SeletorAlvo alvo={energiaEv} aoMudar={setEnergiaEv} recupera={recuperaEv} />
+            <SeletorGasto gasto={gastoEv} alvo={energiaEv} aoMudar={setGastoEv} recupera={recuperaEv} aoRecuperar={setRecuperaEv} />
           </>
         )}
         <label>Onde? (opcional)<input maxLength={120} value={local} onChange={(e) => setLocal(e.target.value)} /></label>

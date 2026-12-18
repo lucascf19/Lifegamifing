@@ -13,6 +13,10 @@ export const PERSONAGENS: Record<Tema, { id: string; nome: string }[]> = {
     { id: 'mago', nome: 'Mago' },
     { id: 'hiperfocado', nome: 'Mago de capa vermelha' },
     { id: 'explorador', nome: 'Explorador' },
+    { id: 'andarilho', nome: 'Andarilho de capuz' },
+    { id: 'estrategista', nome: 'Organizador de óculos' },
+    { id: 'bardo', nome: 'Bardo com alaúde' },
+    { id: 'capitao', nome: 'Capitão' },
   ],
   claro: [
     { id: 'cachorrinho', nome: 'Cachorrinho' },
