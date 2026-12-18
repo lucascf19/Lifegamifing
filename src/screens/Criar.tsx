@@ -13,7 +13,7 @@ export function Criar() {
   async function criar() {
     if (!nome.trim()) return
     setOcupado(true)
-    try { await criarHeroi(nome.trim(), 'andarilho', { ajuda, desligadas: desligadasDoNivel(ajuda) }) } finally { setOcupado(false) }
+    try { await criarHeroi(nome.trim(), 'aventureiro', { ajuda, desligadas: desligadasDoNivel(ajuda) }) } finally { setOcupado(false) }
   }
 
   return (

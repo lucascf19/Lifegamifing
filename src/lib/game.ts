@@ -105,7 +105,7 @@ export function excecaoDoDia(m: Missao, dia: string) {
   return (m.excecoes ?? []).find((x) => x.dia === dia || x.novo_dia === dia) ?? null
 }
 
-// Classes: ver lib/classes.ts (8 classes, etapa 5). Os bônus antigos de cristal abaixo continuam iguais.
+// Classes: ver lib/classes.ts.
 
 // ===== Rotinas fixas =====
 
@@ -168,20 +168,8 @@ export function contagemHumor(humores: Humor[], desde: string) {
 
 // ===== Cristais 💎 =====
 // 1 cristal por "dia completo" (meta de água + todos os remédios + 4 ou mais rotinas feitas).
-// Sentinela: em dobro quando a sequência chegou a 3+ dias. Arquiteto: +1 por dia completo.
+// (Os bônus das classes antigas saíram na etapa 5; como recompensa, os cristais ainda serão repensados.)
 
-export function cristais(diasCompletos: string[], classe: string, diasComPontos: Set<string>) {
-  let total = 0
-  for (const dia of diasCompletos) {
-    let c = 1
-    if (classe === 'arquiteto') c += 1
-    if (classe === 'sentinela') {
-      let seq = 0
-      let d = somaDias(deIsoDia(dia), -1)
-      while (seq < 3 && diasComPontos.has(isoDia(d))) { seq++; d = somaDias(d, -1) }
-      if (seq >= 2) c *= 2
-    }
-    total += c
-  }
-  return total
+export function cristais(diasCompletos: string[]) {
+  return diasCompletos.length
 }

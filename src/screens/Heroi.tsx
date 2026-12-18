@@ -29,7 +29,7 @@ export function useCristais() {
     if (!s.heroi) return 0
     const dias = new Set(s.pontos.map((p) => p.dia))
     const completos = [...dias].filter((d) => diaCompleto(s, d))
-    return cristais(completos, s.heroi.classe, dias)
+    return cristais(completos)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.heroi, s.pontos, s.agua, s.registros, s.remedios, s.doses])
 }
@@ -268,7 +268,7 @@ const num = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 
 function EditarHeroi({ aoFechar }: { aoFechar: () => void }) {
   const { heroi, salvarHeroi } = useStore()
   const [nome, setNome] = useState(heroi?.nome ?? '')
-  const [classe, setClasse] = useState(classeDe(heroi?.classe) ? heroi!.classe : 'andarilho')
+  const [classe, setClasse] = useState(classeDe(heroi?.classe) ? heroi!.classe : 'aventureiro')
   return (
     <Modal aberto aoFechar={aoFechar} titulo="EDITAR HERÓI">
       <div className="form">

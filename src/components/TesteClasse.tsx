@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { isoDia } from '../lib/dates'
-import { CLASSES8, PERGUNTAS, classeDe, classeDosEixos, efeitos, resultado, type Classe, type EnergiaSocial } from '../lib/classes'
+import { CLASSES, PERGUNTAS, classeDe, classeDosEixos, efeitos, resultado, type Classe, type EnergiaSocial } from '../lib/classes'
 import { Caixa, Modal } from './ui'
 import { Sprite } from './Sprite'
 
@@ -19,7 +19,7 @@ export function AvisoTesteClasse() {
     <>
       {!depois && (
         <Caixa escura className="aviso-teste">
-          <p className="dialogo">{novo ? '🎲 Descubra sua classe: 10 perguntas rápidas, sem certo nem errado.' : '🎲 As classes mudaram! Descubra a sua: 10 perguntas rápidas.'}</p>
+          <p className="dialogo">{novo ? '🎲 Descubra sua classe: 7 perguntas rápidas, sem certo nem errado.' : '🎲 As classes mudaram! Descubra a sua: 7 perguntas rápidas.'}</p>
           <div className="linha-botoes">
             <button className="btn btn-principal" onClick={() => setAberto(true)}>▶ FAZER AGORA</button>
             <button className="btn btn-link" onClick={() => { localStorage.setItem(CHAVE_DEPOIS, isoDia()); setDepois(true) }}>Depois</button>
@@ -89,7 +89,7 @@ export function TesteClasse({ aoFechar }: { aoFechar: () => void }) {
   }
 
   const e = resultado(resp)
-  const cl = classeDosEixos(e.social, e.folego, e.ritmo)
+  const cl = classeDosEixos(e.folego, e.ritmo)
   if (escolhendo) {
     return (
       <Modal aberto aoFechar={aoFechar} titulo="ESCOLHA SUA CLASSE">
@@ -101,7 +101,7 @@ export function TesteClasse({ aoFechar }: { aoFechar: () => void }) {
   return (
     <Modal aberto aoFechar={aoFechar} titulo="SUA CLASSE">
       <div className="resultado-classe">
-        <Sprite classe={cl.id} tamanho={104} pulando emocao="radiante" />
+        <Sprite classe={cl.desenho} tamanho={104} pulando emocao="radiante" />
         <p className="nome-grande">{cl.emoji} {cl.nome}</p>
         <p className="sub-claro">{cl.legenda}</p>
       </div>
@@ -118,9 +118,9 @@ export function TesteClasse({ aoFechar }: { aoFechar: () => void }) {
 export function ListaClasses({ atual, aoEscolher, desabilitado }: { atual: string; aoEscolher: (c: Classe) => void; desabilitado?: boolean }) {
   return (
     <div className="classes">
-      {CLASSES8.map((c) => (
+      {CLASSES.map((c) => (
         <button key={c.id} type="button" disabled={desabilitado} className={`classe ${atual === c.id ? 'escolhida' : ''}`} onClick={() => aoEscolher(c)}>
-          <Sprite classe={c.id} tamanho={56} pulando={atual === c.id} />
+          <Sprite classe={c.desenho} tamanho={56} pulando={atual === c.id} />
           <strong>{c.emoji} {c.nome}</strong>
           <small>{c.legenda}</small>
         </button>

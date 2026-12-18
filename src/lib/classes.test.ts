@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { CLASSES8, PERGUNTAS, classeDosEixos, gastoSugerido, recuperaDe, resultado, toleranciaPadrao, type Perfil } from './classes'
+import { CLASSES, PERGUNTAS, classeDosEixos, desenhoDaClasse, gastoSugerido, recuperaDe, resultado, toleranciaPadrao, type Perfil } from './classes'
 import type { Config } from './types'
 
-const perfil = (p: Partial<Perfil>): Perfil => ({ social: 'I', folego: 'M', ritmo: 'P', energia_social: 'decido', feito_em: '2026-12-18', ...p })
+const perfil = (p: Partial<Perfil>): Perfil => ({ folego: 'M', ritmo: 'P', energia_social: 'decido', feito_em: '2026-12-18', ...p })
 const cfg = (p?: Partial<Perfil>) => ({ perfil: p ? perfil(p) : undefined }) as Config
 
 describe('classes', () => {
-  it('8 classes, uma para cada combinação de eixos', () => {
-    expect(new Set(CLASSES8.map((c) => c.eixos)).size).toBe(8)
-    expect(new Set(CLASSES8.map((c) => c.id)).size).toBe(8)
-    expect(classeDosEixos('I', 'M', 'L').id).toBe('hiperfocado')
+  it('4 classes, uma para cada combinação de fôlego e ritmo, cada uma com um desenho diferente', () => {
+    expect(new Set(CLASSES.map((c) => c.eixos)).size).toBe(4)
+    expect(new Set(CLASSES.map((c) => c.desenho)).size).toBe(4)
+    expect(classeDosEixos('M', 'L').id).toBe('focado')
+    expect(desenhoDaClasse('guardiao')).toBe('guerreiro')
+    expect(desenhoDaClasse('mago')).toBe('mago')
   })
   it('3 perguntas por eixo, maioria de 2 decide', () => {
-    for (const e of ['social', 'folego', 'ritmo']) expect(PERGUNTAS.filter((p) => p.eixo === e)).toHaveLength(3)
-    expect(resultado(Array(9).fill('a'))).toEqual({ social: 'I', folego: 'M', ritmo: 'P' })
-    expect(resultado(Array(9).fill('b'))).toEqual({ social: 'E', folego: 'C', ritmo: 'L' })
-    // social: a, a, b → I; fôlego: b, b, a → C; ritmo: a, b, b → L
-    const r = ['a', 'b', 'a', 'a', 'b', 'b', 'b', 'a', 'b'] as ('a' | 'b')[]
-    expect(resultado(r)).toEqual({ social: 'I', folego: 'C', ritmo: 'L' })
+    for (const e of ['folego', 'ritmo']) expect(PERGUNTAS.filter((p) => p.eixo === e)).toHaveLength(3)
+    expect(resultado(Array(6).fill('a'))).toEqual({ folego: 'M', ritmo: 'P' })
+    expect(resultado(Array(6).fill('b'))).toEqual({ folego: 'C', ritmo: 'L' })
+    // fôlego: b, b, a → C; ritmo: a, b, b → L
+    expect(resultado(['b', 'a', 'b', 'b', 'a', 'b'])).toEqual({ folego: 'C', ritmo: 'L' })
   })
   it('fôlego: o lado forte gasta menos; sem teste ou sem tipo, nada é sugerido', () => {
     expect(gastoSugerido('mental', perfil({ folego: 'M' }))).toBe(8)

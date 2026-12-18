@@ -231,10 +231,6 @@ const HEROIS: Record<string, (p: P) => JSX.Element> = {
   bardo: Bardo,
   capitao: Capitao,
 }
-// Classes novas usam os desenhos existentes.
-HEROIS.sentinela = HEROIS.guerreiro
-HEROIS.arquiteto = HEROIS.mago
-HEROIS.caos = HEROIS.explorador
 
 export function Sprite({ classe, tamanho = 96, pulando = false, emocao = 'bem' }: { classe: string; tamanho?: number; pulando?: boolean; emocao?: Emocao }) {
   const Desenho = HEROIS[classe] ?? HEROIS.explorador
