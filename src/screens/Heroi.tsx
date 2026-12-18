@@ -208,7 +208,7 @@ export function Heroi() {
         <button className="btn" onClick={() => setRotinas(true)}>⚙ Rotinas fixas, refeições e sono</button>
         <button className="btn" onClick={() => setAdiarCfg(true)}>⏭ Adiar tarefa (notificação): {OPCOES_ADIAR.find((o) => o.id === cfg(heroi?.config).adiar_para)?.nome}</button>
         <button className="btn" onClick={() => setAjudaCfg(true)}>🧠 Nível de ajuda: {NIVEIS_AJUDA.find((n) => n.id === nivelAjuda(heroi?.config))?.nome}</button>
-        <button className="btn" onClick={() => setMotorCfg(true)}>🎯 Pontuação: {motorLigado(heroi?.config) ? 'motor v5' : 'clássica'}</button>
+        <button className="btn" onClick={() => setMotorCfg(true)}>🎲 Modo RPG: {motorLigado(heroi?.config) ? 'ligado' : 'desligado'}</button>
         <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
         <small className="sub-claro">Modo Recuperação (escudo): um dia que não conta. Nada tira energia, o que fizer ainda dá XP, nenhuma notificação toca e a sequência não quebra. Você ganha 1 por semana (toda segunda) e guarda até 2.</small>
         {perm === 'web' ? (
@@ -419,10 +419,11 @@ function ConfigMotor({ aoFechar }: { aoFechar: () => void }) {
     aoFechar()
   }
   return (
-    <Modal aberto aoFechar={aoFechar} titulo="PONTUAÇÃO">
+    <Modal aberto aoFechar={aoFechar} titulo="MODO RPG">
       <div className="form">
-        <label className="linha-check"><input type="checkbox" checked={ligado} onChange={(e) => setLigado(e.target.checked)} /> Motor v5 (teste): peso, tolerância, exaustão e escudo</label>
-        <small>Conta a partir de hoje. Antes disso, nada muda. Pode desligar a qualquer momento.</small>
+        <label className="linha-check"><input type="checkbox" checked={ligado} onChange={(e) => setLigado(e.target.checked)} /> Ligar o Modo RPG</label>
+        <small>Seu herói passa a ter energia de verdade: o dia começa conforme o seu sono, cada coisa que você faz gasta o HP (corpo) ou o MP (mente) que você disser, e comer, beber água e descansar recuperam. Serve para perceber o que te cansa e se regular. Atrasos e esquecimentos tiram XP. Nada é bloqueado.</small>
+        <small>Conta a partir de hoje. Pode desligar a qualquer momento.</small>
         <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
       </div>
     </Modal>

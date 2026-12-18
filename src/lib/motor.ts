@@ -1,4 +1,7 @@
-// ===== Motor v5: peso, janela de tolerância, atraso, falha, exaustão e escudo =====
+// ===== Modo RPG (motor v6): energia que se gasta, peso (importância), gasto, tolerância e escudo =====
+//
+// v6 (docs/motor-v6.md): HP/MP começam o dia cheios (conforme o sono) e DESCEM com o que cada item gasta.
+// Atraso e falha tiram XP, não energia. Comer, beber água etc. recuperam.
 //
 // Regra central: nada aqui guarda saldo. Tudo é calculado a partir de FATOS
 // (missões com suas regras, conclusões com horário, dias de escudo, ganhos já registrados).
@@ -23,6 +26,8 @@ export interface Regra {
   horario: string | null
   /** Minutos de tolerância depois do horário (ou depois do fim do dia, se não há horário). */
   tolerancia_min: number
+  /** v6: pontos de energia que a pessoa diz que isso gasta (0 = não gasta). */
+  gasto?: number
 }
 
 /** Uma missão num dia: a unidade que o motor avalia. */
@@ -60,6 +65,8 @@ export interface GanhoPronto {
   xp: number
   hp: number
   mp: number
+  /** Nome para o extrato (ex.: "Água 250 ml"). */
+  titulo?: string
 }
 
 export type Status = 'no_prazo' | 'atrasada' | 'falhou' | 'pendente' | 'pulada'
@@ -86,7 +93,7 @@ export interface Lancamento {
   xp: number
   hp: number
   mp: number
-  /** O que mexeu no valor: 'buff', 'exaustao', 'escudo-zera', 'escudo-metade' */
+  /** O que mexeu no valor: 'buff', 'escudo-zera', 'escudo-metade' */
   mods: string[]
 }
 
@@ -104,23 +111,28 @@ export interface EstadoDia {
 
 // ---------- Tabelas do jogo (um lugar só para ajustar) ----------
 
-export const ENERGIA_BASE = 40
+/** Começo do dia sem check-in do sono ("Ok"). Com check-in, vale o que o sono der (ver sono.ts). */
+export const ENERGIA_BASE = 75
 export const ENERGIA_MAX = 100
+/** Abaixo disso, a barra está quase vazia: o app só avisa (nada é bloqueado). */
 export const LIMIAR_EXAUSTAO = 30
-export const FATOR_EXAUSTAO = 0.5
 export const BUFF_MULT = 1.25
 export const BUFF_HORAS = 24
 
 export const PESO_NOME: Record<Peso, string> = { 1: 'Leve', 2: 'Moderado', 3: 'Alto', 4: 'Crítico' }
 export const XP_POR_PESO: Record<Peso, number> = { 1: 10, 2: 25, 3: 50, 4: 80 }
+/** v5 (não usado no cálculo v6; fica para o texto antigo e testes). */
 export const ENERGIA_POR_PESO: Record<Peso, number> = { 1: 10, 2: 15, 3: 25, 4: 30 }
-/** Atraso ainda compensa: o ganho é maior que o dano. */
+/** v6: atalhos de "quanto gasta" nos formulários (a pessoa pode digitar outro valor). */
+export const GASTOS_RAPIDOS = [0, 5, 10, 15, 20, 30] as const
+/** v6: o dano vira perda de XP. Atraso ainda compensa: o ganho é maior que a perda. */
 export const DANO_ATRASO: Record<Peso, number> = { 1: 3, 2: 6, 3: 10, 4: 15 }
 export const DANO_FALHA: Record<Peso, number> = { 1: 5, 2: 10, 3: 20, 4: 35 }
 /** Escudo = dia de folga "que nunca existiu": nenhuma perda, de nenhum peso. */
 export const FATOR_ESCUDO: Record<Peso, number> = { 1: 0, 2: 0, 3: 0, 4: 0 }
 
-export const REGRA_PADRAO: Regra = { alvo: 'mp', peso: 2, horario: null, tolerancia_min: 60 }
+export const REGRA_PADRAO: Regra = { alvo: 'mp', peso: 2, horario: null, tolerancia_min: 60, gasto: 0 }
+export const gastoDe = (r: Regra): number => Math.max(0, r.gasto ?? 0)
 
 // ---------- Datas (locais, sem depender de outros módulos) ----------
 
@@ -178,7 +190,7 @@ export function janelasDeBuff(ocorrencias: readonly Ocorrencia[]): { de: Date; a
 const comoOcorrencia = (o: Ocorrencia, p: PassoOcorrencia): Ocorrencia =>
   ({ ...o, id: `${o.id}:passo:${p.id}`, titulo: `${o.titulo} › ${p.titulo}`, regra: { ...o.regra, peso: p.peso }, feitaEm: p.feitaEm, passos: undefined })
 
-/** Soma do ganho dos passos (XP e energia). */
+/** Soma do XP dos passos. (`energia` = soma v5, só informativa; o gasto v6 vem da tarefa.) */
 export function ganhoDosPassos(passos: readonly { peso: Peso }[]): { xp: number; energia: number } {
   return passos.reduce((s, p) => ({ xp: s.xp + XP_POR_PESO[p.peso], energia: s.energia + ENERGIA_POR_PESO[p.peso] }), { xp: 0, energia: 0 })
 }
@@ -194,8 +206,8 @@ function dano(tipo: 'atraso' | 'falha', o: Ocorrencia, quando: Date, ctx: Contex
     mods.push(FATOR_ESCUDO[p] === 0 ? 'escudo-zera' : 'escudo-metade')
   }
   if (valor === 0 && mods.length === 0) return null
-  const { hp, mp } = dividir(o.regra.alvo, valor)
-  return { ref: o.id, titulo: o.titulo, tipo, quando, dia, alvo: o.regra.alvo, peso: p, xp: 0, hp: -hp || 0, mp: -mp || 0, mods }
+  // v6: atraso e falha tiram XP, não energia.
+  return { ref: o.id, titulo: o.titulo, tipo, quando, dia, alvo: o.regra.alvo, peso: p, xp: -valor || 0, hp: 0, mp: 0, mods }
 }
 
 /** Transforma avaliações em lançamentos. O dia de cada lançamento é o dia em que ele ACONTECE. */
@@ -207,11 +219,11 @@ export function lancamentosDe(avaliacoes: readonly Avaliacao[], ctx: Contexto): 
     if (a.status === 'no_prazo' || a.status === 'atrasada') {
       const quando = o.feitaEm!
       const mods: string[] = []
-      const g = passos ? ganhoDosPassos(passos) : { xp: XP_POR_PESO[o.regra.peso], energia: ENERGIA_POR_PESO[o.regra.peso] }
-      let xp = g.xp
+      let xp = passos ? ganhoDosPassos(passos).xp : XP_POR_PESO[o.regra.peso]
       if (dentroDoBuff(quando, o.id, ctx)) { xp = Math.round(xp * BUFF_MULT); mods.push('buff') }
-      const { hp, mp } = dividir(o.regra.alvo, g.energia)
-      out.push({ ref: o.id, titulo: o.titulo, tipo: 'ganho', quando, dia: isoDia(quando), alvo: o.regra.alvo, peso: o.regra.peso, xp, hp, mp, mods })
+      // v6: fazer GASTA a energia que a pessoa disse (o XP é o prêmio).
+      const { hp, mp } = dividir(o.regra.alvo, gastoDe(o.regra))
+      out.push({ ref: o.id, titulo: o.titulo, tipo: 'ganho', quando, dia: isoDia(quando), alvo: o.regra.alvo, peso: o.regra.peso, xp, hp: -hp || 0, mp: -mp || 0, mods })
       if (!passos && a.status === 'atrasada') { const d = dano('atraso', o, quando, ctx); if (d) out.push(d) }
     }
     if (passos && (a.status === 'no_prazo' || a.status === 'atrasada' || a.status === 'falhou')) {
@@ -230,11 +242,11 @@ export function lancamentosDe(avaliacoes: readonly Avaliacao[], ctx: Contexto): 
   return out
 }
 
-/** Ganhos prontos de outras tabelas entram no mesmo extrato. "Mental" = só MP. */
+/** Pontos prontos de outras tabelas entram no mesmo extrato (positivo = recupera, negativo = gasta). */
 export function lancamentosProntos(ganhos: readonly GanhoPronto[]): Lancamento[] {
   return ganhos.map((g) => ({
-    ref: g.id, titulo: '', tipo: 'ganho' as const, quando: g.quando, dia: g.dia,
-    alvo: g.hp > 0 && g.mp > 0 ? 'ambos' as const : g.mp > 0 ? 'mp' as const : 'hp' as const,
+    ref: g.id, titulo: g.titulo ?? '', tipo: 'ganho' as const, quando: g.quando, dia: g.dia,
+    alvo: g.hp !== 0 && g.mp !== 0 ? 'ambos' as const : g.mp !== 0 ? 'mp' as const : 'hp' as const,
     peso: null, xp: g.xp, hp: g.hp, mp: g.mp, mods: [],
   }))
 }
@@ -244,29 +256,25 @@ export function lancamentosProntos(ganhos: readonly GanhoPronto[]): Lancamento[]
 const limitar = (v: number) => Math.max(0, Math.min(ENERGIA_MAX, v))
 
 /**
- * HP e MP começam em ENERGIA_BASE e os lançamentos são aplicados em ordem de horário.
- * Exaustão: enquanto HP < LIMIAR_EXAUSTAO, ganhos de MP valem metade; se o ganho
- * for só mental (alvo 'mp'), o XP também vale metade. Sai da exaustão quando o HP sobe.
+ * HP e MP começam em `inicio` (o check-in do sono; sem ele, ENERGIA_BASE) e os lançamentos
+ * são aplicados em ordem de horário. Nada é bloqueado: barra baixa só gera aviso.
+ * O XP da recompensa só soma ganhos (perdas não atrasam a recompensa da semana).
  */
-export function simularDia(dia: string, lancamentos: readonly Lancamento[], escudo: boolean, agora?: Date): EstadoDia {
+export function simularDia(dia: string, lancamentos: readonly Lancamento[], escudo: boolean, agora?: Date,
+  inicio: { hp: number; mp: number } = { hp: ENERGIA_BASE, mp: ENERGIA_BASE }): EstadoDia {
   const doDia = lancamentos
     .filter((l) => l.dia === dia && (!agora || l.quando <= agora))
     .sort((a, b) => a.quando.getTime() - b.quando.getTime())
-  let hp = ENERGIA_BASE, mp = ENERGIA_BASE, xp = 0
+  let hp = limitar(inicio.hp), mp = limitar(inicio.mp), xp = 0, xpRecompensa = 0
   const aplicados: Lancamento[] = []
-  for (const l0 of doDia) {
-    const l = { ...l0, mods: [...l0.mods] }
-    if (l.tipo === 'ganho' && hp < LIMIAR_EXAUSTAO && l.mp > 0) {
-      l.mp = Math.round(l.mp * FATOR_EXAUSTAO)
-      if (l.alvo === 'mp') l.xp = Math.round(l.xp * FATOR_EXAUSTAO)
-      l.mods.push('exaustao')
-    }
+  for (const l of doDia) {
     hp = limitar(hp + l.hp)
     mp = limitar(mp + l.mp)
     xp += l.xp
+    if (l.xp > 0) xpRecompensa += l.xp
     aplicados.push(l)
   }
-  return { dia, hp, mp, xp, xpRecompensa: xp, exausto: hp < LIMIAR_EXAUSTAO, escudo, lancamentos: aplicados }
+  return { dia, hp, mp, xp, xpRecompensa, exausto: hp < LIMIAR_EXAUSTAO || mp < LIMIAR_EXAUSTAO, escudo, lancamentos: aplicados }
 }
 
 // ---------- Escudo: cargas calculadas do histórico ----------
@@ -376,7 +384,10 @@ export function alertas(
     }
   }
   const falhasHoje = avaliacoes.filter((a) => a.status === 'falhou' && isoDia(a.limite) === estado.dia)
-  if (estado.exausto) out.push({ tipo: 'exaustao', urgencia: 90, texto: '😵 Exausto: MP rende metade até o HP subir. Uma missão de corpo ajuda.' })
+  if (estado.exausto) {
+    const qual = estado.hp < LIMIAR_EXAUSTAO && estado.mp < LIMIAR_EXAUSTAO ? 'HP e MP estão' : estado.hp < LIMIAR_EXAUSTAO ? 'O HP (corpo) está' : 'O MP (mente) está'
+    out.push({ tipo: 'exaustao', urgencia: 90, texto: `😵 ${qual} no fim. Uma pausa, comer ou beber água ajuda. Prefira coisas leves.` })
+  }
   if (!estado.escudo && saldo > 0 && falhasHoje.length >= 2) {
     out.push({ tipo: 'escudo', urgencia: 80, texto: `🛡 Dia pesado? Você tem ${saldo} escudo${saldo > 1 ? 's' : ''}.` })
   }
@@ -390,11 +401,13 @@ export interface Entrada {
   ganhosProntos: readonly GanhoPronto[]
   escudos: ReadonlySet<string>
   agora: Date
+  /** v6: HP/MP do começo do dia (check-in do sono). */
+  inicio?: { hp: number; mp: number }
 }
 
 export function estadoDe(dia: string, e: Entrada) {
   const avaliacoes = e.ocorrencias.map((o) => avaliar(o, e.agora))
   const ctx: Contexto = { escudos: e.escudos, buffs: janelasDeBuff(e.ocorrencias) }
   const lanc = [...lancamentosDe(avaliacoes, ctx), ...lancamentosProntos(e.ganhosProntos)]
-  return { avaliacoes, estado: simularDia(dia, lanc, e.escudos.has(dia), e.agora), lancamentos: lanc }
+  return { avaliacoes, estado: simularDia(dia, lanc, e.escudos.has(dia), e.agora, e.inicio), lancamentos: lanc }
 }

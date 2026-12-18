@@ -33,8 +33,10 @@ export interface Config {
   adiar_para?: '1h' | 'amanha' | 'segunda' | 'sabado' | 'livre' | 'perguntar'
   /** v5: intensidade dos lembretes e alertas (não mexe no cálculo) */
   ajuda?: NivelAjuda
-  /** v5: dias a partir desta data usam o motor novo; antes, os pontos já gravados */
+  /** Modo RPG ligado a partir desta data (nome antigo da chave: motor v5); antes, os pontos já gravados */
   motor_v5_desde?: string
+  /** Marco interno (não aparece na tela): XP no dia em que o motor v6 começou, para comparar quando houver níveis. */
+  xp_marco?: { dia: string; xp: number }
   /** Máscara visual (só aparência) */
   tema?: 'escuro' | 'claro' | 'alien'
   /** Personagem escolhido para cada tema (id do desenho) */
@@ -54,6 +56,10 @@ export interface Registro {
   xp: number
   hp: number
   mp: number
+  /** v21 (sono): 0 Péssimo … 4 Ótimo; null = registro sem check-in */
+  qualidade?: number | null
+  corpo_cansado?: boolean
+  cabeca_cansada?: boolean
   created_at: string
 }
 
@@ -71,6 +77,8 @@ export interface Tarefa {
   energia: Alvo
   /** v5: 1 Leve · 2 Moderado · 3 Alto · 4 Crítico */
   peso: Peso
+  /** v21: pontos de energia que a pessoa diz que isso gasta (0 = não gasta) */
+  gasto?: number
   tolerancia_min: number
   /** v5: quando foi feita, se diferente de concluida_em ("esqueci de marcar") */
   feito_em: string | null
@@ -172,6 +180,8 @@ export interface Missao {
   dificuldade: 1 | 2 | 3
   /** v5 */
   peso: Peso
+  /** v21: pontos de energia que a pessoa diz que isso gasta (0 = não gasta) */
+  gasto?: number
   tolerancia_min: number
   /** Rotina: dias da semana (0 = domingo … 6 = sábado). Vazio = todo dia. */
   dias: number[]
@@ -219,6 +229,9 @@ export interface Compromisso {
   notas: string | null
   repete: Repete
   repete_dias: number[]
+  /** v21: o que cansa e quanto (vale para o dono do evento) */
+  energia?: Alvo
+  gasto?: number
   created_at: string
 }
 

@@ -830,3 +830,37 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .login-ou { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; font-weight: 700; font-size: 13px; opacity: .8; }
 .login-ou::before, .login-ou::after { content: ''; flex: 1; border-top: 2px solid currentColor; opacity: .4; }
 .btn-google { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #1f1f1f; }
+
+/* ===== v6: emoções do personagem (todos os temas) ===== */
+.personagem-emocao { position: relative; display: inline-block; line-height: 0; }
+.personagem-emocao .sprite { transform-origin: 50% 100%; transition: filter .6s; }
+.emocao-balao {
+  position: absolute; top: -4px; right: -10px; line-height: 1; font-size: 16px; font-weight: bold;
+  animation: balao-flutua 2.4s ease-in-out infinite;
+}
+.emocao-corpo .sprite { animation: emocao-curvado 3.2s ease-in-out infinite; }
+.emocao-cabeca .sprite { animation: emocao-balanca 2.8s ease-in-out infinite; }
+.emocao-exausto .sprite { transform: rotate(-80deg) translate(-20%, 10%); filter: saturate(.4) brightness(.85); }
+.emocao-sono .sprite { animation: emocao-respira 4s ease-in-out infinite; filter: saturate(.8); }
+.emocao-exausto .emocao-balao { font-size: 13px; color: var(--tela-destaque, #9ad); }
+@keyframes emocao-curvado { 0%, 100% { transform: rotate(0) scaleY(.94); } 50% { transform: rotate(4deg) scaleY(.9); } }
+@keyframes emocao-balanca { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes emocao-respira { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.95); } }
+@keyframes balao-flutua { 0%, 100% { transform: translateY(0); opacity: .9; } 50% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .personagem-emocao .sprite, .emocao-balao { animation: none !important; }
+}
+
+/* ===== v6: check-in do sono e extrato ===== */
+.sono-barra { display: flex; align-items: center; gap: 10px; font-size: 26px; }
+.sono-barra input[type=range] { flex: 1; accent-color: var(--tela-destaque, #ffd400); height: 32px; }
+.sono-escolha { text-align: center; font-size: 18px; margin: 0; }
+.sono-escolha span { font-size: 28px; vertical-align: middle; }
+.extrato { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.extrato li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed rgba(127,127,127,.3); }
+.extrato li:last-child { border-bottom: 0; }
+.extrato .ext-valores { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.extrato .neg { color: #ef5350; }
+.extrato .pos { color: #66bb6a; }
+.extrato .ext-hora { opacity: .6; margin-right: 6px; }
+.gasto-num { width: 64px; }

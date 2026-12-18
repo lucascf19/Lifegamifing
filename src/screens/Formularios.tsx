@@ -4,7 +4,7 @@ import type { Alvo, Compromisso, Missao, Peso, Repete, TipoMissao } from '../lib
 import { DIAS_CURTOS, deIsoDia, isoDia, hora, somaDias } from '../lib/dates'
 import { conflitosEm } from '../lib/agenda'
 import { ocorreEm } from '../lib/repete'
-import { SeletorAlvo, SeletorDuracao, SeletorPeso, SeletorRepete } from '../components/Campos'
+import { SeletorAlvo, SeletorDuracao, SeletorGasto, SeletorPeso, SeletorRepete } from '../components/Campos'
 import { motorLigado } from '../lib/motorApp'
 import { DIFICULDADE_NOME, XP_POR_DIFICULDADE } from '../lib/game'
 import { Modal } from '../components/ui'
@@ -17,6 +17,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
   const [energia, setEnergia] = useState<Alvo>(missao?.energia ?? (v5 ? 'mp' : 'hp'))
   const [dif, setDif] = useState<1 | 2 | 3>(missao?.dificuldade ?? 1)
   const [peso, setPeso] = useState<Peso>(missao?.peso ?? 2)
+  const [gasto, setGasto] = useState<number>(missao?.gasto ?? 0)
   const [tol, setTol] = useState(missao?.tolerancia_min ?? 60)
   const [dias, setDias] = useState<number[]>(missao?.dias ?? [])
   const [horario, setHorario] = useState(missao?.horario?.slice(0, 5) ?? '')
@@ -35,7 +36,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
         tipo,
         energia,
         // v5 grava peso/tolerância; `dificuldade` segue para o cálculo antigo enquanto ele existir.
-        ...(v5 ? { peso, tolerancia_min: tol, dificuldade: Math.min(peso, 3) as 1 | 2 | 3 } : { dificuldade: dif }),
+        ...(v5 ? { peso, gasto, tolerancia_min: tol, dificuldade: Math.min(peso, 3) as 1 | 2 | 3 } : { dificuldade: dif }),
         dias: tipo === 'rotina' ? dias : [],
         horario: tipo === 'rotina' && horario ? horario : null,
         prazo: tipo === 'jornada' && prazo ? prazo : null,
@@ -63,6 +64,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
         {v5 ? (
           <>
             <SeletorAlvo alvo={energia} aoMudar={setEnergia} />
+            <SeletorGasto gasto={gasto} alvo={energia} aoMudar={setGasto} />
             <SeletorPeso peso={peso} tolerancia={tol} temHorario={tipo === 'rotina' && !!horario} aoMudar={(p, t) => { setPeso(p); setTol(t) }} />
           </>
         ) : (<>
@@ -137,6 +139,9 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
   const [notas, setNotas] = useState(comp?.notas ?? '')
   const [ocupado, setOcupado] = useState(false)
   const [doOutro, setDoOutro] = useState(false)
+  const rpg = motorLigado(store.heroi?.config)
+  const [energiaEv, setEnergiaEv] = useState<Alvo>(comp?.energia ?? 'mp')
+  const [gastoEv, setGastoEv] = useState<number>(comp?.gasto ?? 0)
 
   async function salvar() {
     if (!titulo.trim() || !dia || !hr) return
@@ -155,6 +160,8 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
         notas: notas.trim() || null,
         repete,
         repete_dias: repDias,
+        // Modo RPG: o que cansa e quanto vale para quem é dono do evento.
+        ...(rpg && !doParceiro && !doOutro ? { energia: energiaEv, gasto: gastoEv } : {}),
       }, !comp && !!casal && doOutro)
       // Aviso de conflito (não impede): olha a data e, se repete, as próximas 8 semanas
       const conflitos: string[] = []
@@ -203,6 +210,12 @@ export function CompromissoForm({ comp, diaInicial, aoFechar }: { comp: Compromi
             {LEMBRETES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
         </label>
+        {rpg && !doParceiro && !doOutro && (
+          <>
+            <SeletorAlvo alvo={energiaEv} aoMudar={setEnergiaEv} />
+            <SeletorGasto gasto={gastoEv} alvo={energiaEv} aoMudar={setGastoEv} />
+          </>
+        )}
         <label>Onde? (opcional)<input maxLength={120} value={local} onChange={(e) => setLocal(e.target.value)} /></label>
         <label>Notas (opcional)<textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
         {casal && !comp && (
