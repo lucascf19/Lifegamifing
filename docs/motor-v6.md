@@ -63,7 +63,14 @@ Depois da tarefa, junto com o humor, dois toques que podem ser pulados:
 "🧠 a cabeça cansou: menos / o esperado / mais" · "💪 o corpo cansou: menos / o esperado / mais".
 **Problema relatado pelo usuário:** um pedido de humor por tarefa é demais; ele fecha a janela sem pensar,
 principalmente quando está bem. Isso também distorce o aprendizado (sobram mais respostas dos dias ruins).
-A pergunta de cansaço não pode ser mais uma janela: ela substitui ou se junta ao pedido de humor, com frequência menor (em aberto).
+Decidido:
+- **Uma janela só depois da tarefa**, que mostra o resultado e dá a pergunta opcional:
+  "🎉 +25 XP ao custo de apenas 6 HP!" + toques de humor/cansaço.
+- Só pergunta enquanto o app ainda aprende aquele tipo (primeiras 5–10 vezes); no máximo ~3 por dia.
+- **Resumo opcional à noite**: "hoje te cansou mais ou menos do que o app achou?"
+- Fechar a janela não conta como resposta.
+- **A resposta tem de mudar algo visível na hora**: "Anotado: Social te cansa mais do que eu achava. Da próxima vez: −18 MP em vez de −15."
+- Tela "O que te cansa" (Herói): quanto cada tipo gasta ou recupera de você, mudando com o tempo.
 
 O valor do tipo anda ~20% em direção à resposta. Em 5–10 respostas reflete a pessoa.
 Limite: não diferencia situações dentro do mesmo tipo e não entende o texto.
@@ -95,7 +102,20 @@ Proposta com 2 eixos (4 classes; nomes reaproveitam os atuais e podem mudar):
 Com 3 eixos (8 classes), cada uma se divide em Planejado / Livre (lembretes e alertas mais cedo e rígidos × mais soltos).
 **Decidido: 8 classes** (os 3 eixos). Quem já usa o app faz o mini teste na atualização
 (aviso ao abrir: "As classes mudaram, descubra a sua"), com opção de fazer depois.
-Nomes das 8 ainda a definir.
+Nomes propostos (a confirmar):
+
+| Eixos | Classe | Ideia |
+|---|---|---|
+| I M P | O Arquiteto de Fluxos | planeja tudo com a cabeça, sozinho |
+| I M L | O Hiperfocado | mergulha fundo no que prende a atenção |
+| I C P | Sentinela da Ordem | rotina física firme, no seu canto |
+| I C L | O Andarilho | se move sozinho, no próprio ritmo |
+| E M P | O Estrategista | pensa e organiza junto com os outros |
+| E M L | O Bardo | cria e improvisa no meio das pessoas |
+| E C P | O Capitão | puxa o grupo para a ação, com plano |
+| E C L | Explorador do Caos | ação, gente e improviso |
+
+No tema escuro, a classe define o desenho: 4 sprites existem, 4 são novos (Andarilho, Estrategista, Bardo, Capitão).
 
 ## 9. Emoções do personagem (todos os temas)
 O personagem mostra como está a energia, para ficar visual:
