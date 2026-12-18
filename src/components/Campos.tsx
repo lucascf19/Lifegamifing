@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Alvo, Peso } from '../lib/motor'
 import { DANO_FALHA, GASTOS_RAPIDOS, PESO_NOME, XP_POR_PESO, dividir } from '../lib/motor'
 import type { Repete } from '../lib/types'
 import { DIAS_CURTOS } from '../lib/dates'
 import { OPCOES_REPETE, textoDuracao } from '../lib/repete'
+import { LISTA_TIPOS, TIPOS, aprenderTipo, detectarTipo, type TipoTarefa } from '../lib/tipos'
 
 /** Atalhos de repetição + seletor de dias da semana. */
 export function SeletorRepete({ repete, dias, aoMudar }: { repete: Repete; dias: number[]; aoMudar: (r: Repete, d: number[]) => void }) {
@@ -73,10 +74,10 @@ export function SeletorDuracao({ minutos, aoMudar, horaInicio, opcional = false 
 const TOLERANCIAS = [0, 15, 30, 60, 120, 180, 360] as const
 export const textoTolerancia = (m: number) => (m === 0 ? 'sem tolerância' : m < 60 ? `${m} min` : `${m / 60} h`)
 
-export function SeletorAlvo({ alvo, aoMudar }: { alvo: Alvo; aoMudar: (a: Alvo) => void }) {
+export function SeletorAlvo({ alvo, aoMudar, recupera = false }: { alvo: Alvo; aoMudar: (a: Alvo) => void; recupera?: boolean }) {
   return (
     <div className="campo">
-      <span>Cansa</span>
+      <span>{recupera ? 'Recupera' : 'Cansa'}</span>
       <div className="segmentos">
         <button type="button" className={alvo === 'hp' ? 'on hp' : ''} onClick={() => aoMudar('hp')}>♥ Corpo<br /><small>HP</small></button>
         <button type="button" className={alvo === 'mp' ? 'on mp' : ''} onClick={() => aoMudar('mp')}>✦ Mente<br /><small>MP</small></button>
@@ -122,12 +123,13 @@ export function SeletorPeso({ peso, tolerancia, temHorario, aoMudar, soToleranci
 }
 
 /** v6: quantos pontos de energia isso gasta. Quem decide é a pessoa (0 = não gasta). */
-export function SeletorGasto({ gasto, alvo, aoMudar }: { gasto: number; alvo: Alvo; aoMudar: (g: number) => void }) {
+export function SeletorGasto({ gasto, alvo, aoMudar, recupera = false }: { gasto: number; alvo: Alvo; aoMudar: (g: number) => void; recupera?: boolean }) {
   const { hp, mp } = dividir(alvo, gasto)
-  const texto = gasto === 0 ? 'não gasta energia' : [hp ? `−${hp} HP` : '', mp ? `−${mp} MP` : ''].filter(Boolean).join(' · ')
+  const s = recupera ? '+' : '−'
+  const texto = gasto === 0 ? (recupera ? 'não mexe na energia' : 'não gasta energia') : [hp ? `${s}${hp} HP` : '', mp ? `${s}${mp} MP` : ''].filter(Boolean).join(' · ')
   return (
     <div className="campo">
-      <span>Quanto gasta?</span>
+      <span>{recupera ? 'Quanto recupera?' : 'Quanto gasta?'}</span>
       <div className="pilulas">
         {GASTOS_RAPIDOS.map((g) => (
           <button key={g} type="button" className={`pilula ${gasto === g ? 'on' : ''}`} onClick={() => aoMudar(g)}>{g === 0 ? 'Nada' : g}</button>
@@ -135,7 +137,53 @@ export function SeletorGasto({ gasto, alvo, aoMudar }: { gasto: number; alvo: Al
         <input className="gasto-num" type="number" min={0} max={100} inputMode="numeric" aria-label="Outro valor"
           value={gasto} onChange={(e) => aoMudar(Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))))} />
       </div>
-      <small className="dica">{texto}. Você decide: com o tempo dá para perceber o que realmente te cansa.</small>
+      <small className="dica">{texto}. Você decide: com o tempo dá para perceber o que realmente {recupera ? 'te recarrega' : 'te cansa'}.</small>
     </div>
   )
+}
+
+/** v6 etapa 3: tipo da atividade. Descoberto pelo título; tocar num tipo corrige (e o app lembra as palavras). */
+export function SeletorTipo({ tipo, auto, aoMudar }: { tipo: TipoTarefa | null; auto: boolean; aoMudar: (t: TipoTarefa | null) => void }) {
+  return (
+    <div className="campo">
+      <span>Tipo</span>
+      <div className="pilulas">
+        {LISTA_TIPOS.map((t) => (
+          <button key={t} type="button" className={`pilula mini ${tipo === t ? 'on' : ''}`} onClick={() => aoMudar(tipo === t ? null : t)}>
+            {TIPOS[t].emoji} {TIPOS[t].nome}
+          </button>
+        ))}
+      </div>
+      <small className="dica">
+        {tipo && auto ? 'Descobri pelo título. Errei? Toque no certo e eu aprendo. ' : !tipo ? 'Não reconheci pelo título: escolha se quiser. ' : ''}
+        {tipo && TIPOS[tipo].recupera ? 'Este tipo RECUPERA energia.' : tipo ? 'Este tipo gasta energia.' : ''}
+      </small>
+    </div>
+  )
+}
+
+/**
+ * Estado do tipo num formulário: detecta pelo título enquanto a pessoa não escolher, e já ajusta o "Cansa".
+ * `aprender()` devolve as correções novas para guardar (ou null se não houve correção).
+ */
+export function useTipo(titulo: string, inicial: TipoTarefa | null | undefined, correcoes: Record<string, TipoTarefa> | undefined,
+  alvo: Alvo, setAlvo: (a: Alvo) => void, alvoInicialManual: boolean) {
+  const [tipo, setTipo] = useState<TipoTarefa | null>(inicial ?? null)
+  const [manual, setManual] = useState(!!inicial)
+  const [alvoManual, setAlvoManual] = useState(alvoInicialManual)
+  useEffect(() => {
+    if (manual) return
+    const t = detectarTipo(titulo, correcoes)
+    setTipo(t)
+    if (t && !alvoManual && TIPOS[t].alvo !== alvo) setAlvo(TIPOS[t].alvo)
+  }, [titulo, manual]) // eslint-disable-line react-hooks/exhaustive-deps
+  return {
+    tipo, auto: !manual,
+    escolher: (t: TipoTarefa | null) => { setManual(true); setTipo(t); if (t) setAlvo(TIPOS[t].alvo) },
+    mudarAlvo: (a: Alvo) => { setAlvoManual(true); setAlvo(a) },
+    aprender: (): Record<string, TipoTarefa> | null => {
+      if (!manual || !tipo || detectarTipo(titulo, correcoes) === tipo) return null
+      return aprenderTipo(titulo, tipo, correcoes)
+    },
+  }
 }

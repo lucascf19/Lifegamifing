@@ -869,3 +869,25 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .pular-refeicao { background: transparent; border: 2px dashed var(--pontilhado); color: var(--texto-suave2); border-radius: 10px; padding: 4px 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .pular-refeicao.ativo { border-style: solid; }
 .item.pulada .item-titulo { color: var(--texto-suave2); }
+
+/* ===== v6 etapa 3: o personagem sente a energia mudar ===== */
+.efeito-dano { animation: efeito-treme .5s ease-in-out 2, efeito-vermelho 1.2s ease-out; }
+.efeito-cura { animation: efeito-brilha 1.2s ease-out; }
+.efeito-num {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; line-height: 1;
+  font-size: 13px; font-weight: 800; pointer-events: none; text-shadow: 0 1px 0 #000, 0 0 3px #000;
+  animation: efeito-sobe 1.6s ease-out forwards; z-index: 2;
+}
+.efeito-num.dano { color: #ff5a5a; }
+.efeito-num.cura { color: #6dff9b; }
+.alerta-excesso { border-left: 4px solid #ffb02e; padding-left: 8px; }
+@keyframes efeito-treme {
+  0%, 100% { transform: translateX(0); } 15% { transform: translateX(-5px) rotate(-3deg); } 35% { transform: translateX(5px) rotate(3deg); }
+  55% { transform: translateX(-4px) rotate(-2deg); } 75% { transform: translateX(3px); }
+}
+@keyframes efeito-vermelho { 0%, 40% { filter: drop-shadow(0 0 6px #ff3b3b) sepia(.6) saturate(4) hue-rotate(-30deg); } 100% { filter: none; } }
+@keyframes efeito-brilha { 0% { filter: drop-shadow(0 0 10px #6dff9b) brightness(1.25); } 100% { filter: none; } }
+@keyframes efeito-sobe { 0% { opacity: 0; transform: translate(-50%, 6px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -26px); } }
+@media (prefers-reduced-motion: reduce) {
+  .efeito-dano, .efeito-cura { animation: none; }
+}

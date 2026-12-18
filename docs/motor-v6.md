@@ -1,6 +1,6 @@
 # Modo RPG (motor v6): energia que se gasta, sono, perfil de cansaço e classes
 
-Status: **etapas 1 e 2 em código** (migrações v21 e v22). Vale para quem liga o **Modo RPG** (Herói › Modo RPG; antes chamado "motor v5").
+Status: **etapas 1, 2 e 3 em código** (migrações v21, v22 e v23). Vale para quem liga o **Modo RPG** (Herói › Modo RPG; antes chamado "motor v5").
 Substitui o motor v5 (`docs/motor-v5.md`), que ficou ligado por dias sem efeito perceptível.
 
 ## Princípio
@@ -34,7 +34,7 @@ A curva de XP só é recalibrada depois que o extrato estiver na tela.
 - O dano começa depois do **horário + tolerância**.
 - Cresce com o tempo: até 1 h depois do limite −5, de 1 a 2 h −10, mais de 2 h −15 (máximo).
 - "Não vou comer" informado: **um dano só**, o menor (−5), sem crescer. Se já tinha tomado mais antes de avisar,
-  o que já foi fica (senão avisar tarde viraria atalho). Interpretação de "muda pra 1 dano só": a confirmar com o usuário.
+  o que já foi fica (senão avisar tarde viraria atalho). Confirmado pelo usuário: "1 dano só" = um dano, não 1 ponto.
 - Comer atrasado devolve metade (arredondada para cima) do dano já tomado.
 - O dano tira **XP e HP** (decidido pelo usuário: não comer cansa o corpo). Em dia de escudo, só HP.
 - Tolerância fixa de 60 min sobre o horário de cada refeição (aba Herói › Rotinas). Rotina Refeições desligada = sem dano.
@@ -56,6 +56,16 @@ Base: Van Dongen et al. 2003 (Sleep 26:117) — restrição crônica acumula pre
 
 ## 6. Tipos de tarefa e perfil de cansaço
 Cada tarefa tem um **tipo**: Físico · Mental · Social · Autocuidado · Descanso.
+
+**Feito na etapa 3** (coluna `categoria` em tarefas e hábitos, migração v23; `missoes.tipo` já existia):
+- O tipo vem do título (`src/lib/tipos.ts`): primeiro as correções da pessoa (`config.tipo_palavras`), depois a lista;
+  a primeira palavra do título que bate decide ("Marcar dentista" = Mental).
+- O tipo preenche o "Cansa": Físico → Corpo, Mental e Social → Mente, Autocuidado e Descanso → Ambos.
+- Decisão do usuário: **Autocuidado e Descanso RECUPERAM** o valor que a pessoa põe (o campo vira "Quanto recupera?").
+  O valor continua sendo da pessoa; o app não chuta número.
+- Corrigir o tipo guarda as palavras do título (≥ 4 letras); corrigir de volta para o tipo da lista apaga a correção.
+- Corrigido junto: tarefa que repete passa a herdar o gasto e o tipo na próxima (antes saía com gasto 0).
+- Ainda não: o conector MCP mandar o tipo; a tabela por pessoa (etapa 4, aprendizado).
 Cada pessoa tem uma **tabela** que diz quanto cada tipo gasta ou recupera de HP e de MP.
 (Ex.: Social gasta muito MP para o usuário; para a Irene gasta pouco ou recupera.)
 
@@ -87,6 +97,10 @@ Nota: Leikas & Ilmarinen 2017 viram cansaço ~3 h depois de socializar, independ
 
 ## 7. Alerta de excesso
 "Previsão do dia": soma do gasto das tarefas de hoje × barra atual.
+**Feito na etapa 3**: soma o que ainda falta hoje (hábitos e tarefas pendentes, eventos seus de hoje que ainda não passaram;
+Autocuidado/Descanso descontam). Aparece na tela inicial e no formulário da tarefa para hoje, quando passa de HP ou MP atual.
+**Animação**: o personagem treme e pisca vermelho quando a energia cai (com "−5 HP" subindo), e brilha quando recupera;
+também ao abrir o app, se caiu desde a última vez no mesmo dia (pedido do usuário: "pra pessoa notar que está baixando").
 Ex.: "As tarefas de hoje gastam uns 120 de MP e você tem 80. Quer mover alguma?"
 Nas primeiras semanas a previsão é grosseira.
 

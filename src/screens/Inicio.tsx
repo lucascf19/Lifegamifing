@@ -17,7 +17,7 @@ import { MudarData } from '../components/MudarData'
 import { compararTarefas } from '../lib/ordemTarefas'
 import { tarefasUrgentes } from '../lib/urgentes'
 import type { Tarefa } from '../lib/types'
-import { motorHoje, motorLigado } from '../lib/motorApp'
+import { motorHoje, motorLigado, previsaoHoje, textoExcesso } from '../lib/motorApp'
 import { contasDoDia } from '../lib/financeiro'
 import { CheckinSono, faltaCheckin } from '../components/CheckinSono'
 import { emocao as emocaoDe, DIVIDA_POR_NOITE, EMOCOES, QUALIDADES } from '../lib/sono'
@@ -67,6 +67,8 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
     ? motorHoje({ ...store, config: heroi.config, metaAguaMl: heroi.meta_agua_ml }, agora, 2, semana)
     : null
   const { hp, mp } = mt ? mt.estado : energiaHoje(pontos, hoje)
+  // v6 etapa 3: alerta de excesso (o que falta hoje gasta mais do que a barra tem).
+  const excesso = mt ? textoExcesso(previsaoHoje({ ...store, config: heroi.config }, mt.pendentesHoje, agora), mt.estado) : null
   const lv = nivelDe(xpTotal + (mt?.xpAjuste ?? 0))
   const pendente = new Map((mt?.pendentesHoje ?? []).map((a) => [a.ocorrencia.id, a]))
   const avalDe = (i: ItemAgenda) => pendente.get(i.tipo === 'missao' ? `missao:${i.id}:${hoje}` : `tarefa:${i.id}`)
@@ -131,7 +133,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
             <Barra rotulo="XP" valor={lv.xpNoNivel} max={lv.xpNecessario} tipo="xp" />
           </div>
           <div className="status-sprite">
-            <Personagem config={heroi.config} classe={heroi.classe} tamanho={84} pulando={!recuperacao} emocao={emo ?? undefined} />
+            <Personagem config={heroi.config} classe={heroi.classe} tamanho={84} pulando={!recuperacao} emocao={emo ?? undefined} energia={mt ? { hp, mp } : undefined} />
             {!emo && <span className="humor">{humorHoje ? sentimento(humorHoje.sentimento).emoji : h.emoji}</span>}
           </div>
         </div>
@@ -162,6 +164,12 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
             mt.alertas.map((a) => <p key={a.texto} className={`dialogo alerta-${a.tipo}`}>{a.texto}</p>)
           ) : (
             <p className="dialogo">{heroi.nome.toUpperCase()} {frase}</p>
+          )}
+          {!recuperacao && excesso && (
+            <>
+              <p className="dialogo alerta-excesso">{excesso}</p>
+              <button className="btn btn-link" onClick={() => irPara('tarefas')}>Ver tarefas ▶</button>
+            </>
           )}
           {!mt.inicio.checkin && <button className="btn btn-link" onClick={() => setCheckin(true)}>🌙 Fazer o check-in do sono</button>}
           {recuperacao ? <button className="btn btn-link" onClick={usarEscudo}>Desligar escudo (a carga volta)</button>

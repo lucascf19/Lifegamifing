@@ -28,6 +28,8 @@ export interface Regra {
   tolerancia_min: number
   /** v6: pontos de energia que a pessoa diz que isso gasta (0 = não gasta). */
   gasto?: number
+  /** v6 etapa 3: tipo Autocuidado/Descanso — o valor do gasto RECUPERA em vez de gastar. */
+  recupera?: boolean
 }
 
 /** Uma missão num dia: a unidade que o motor avalia. */
@@ -222,8 +224,10 @@ export function lancamentosDe(avaliacoes: readonly Avaliacao[], ctx: Contexto): 
       let xp = passos ? ganhoDosPassos(passos).xp : XP_POR_PESO[o.regra.peso]
       if (dentroDoBuff(quando, o.id, ctx)) { xp = Math.round(xp * BUFF_MULT); mods.push('buff') }
       // v6: fazer GASTA a energia que a pessoa disse (o XP é o prêmio).
+      // Etapa 3: Autocuidado/Descanso recuperam o mesmo valor.
       const { hp, mp } = dividir(o.regra.alvo, gastoDe(o.regra))
-      out.push({ ref: o.id, titulo: o.titulo, tipo: 'ganho', quando, dia: isoDia(quando), alvo: o.regra.alvo, peso: o.regra.peso, xp, hp: -hp || 0, mp: -mp || 0, mods })
+      const sinal = o.regra.recupera ? 1 : -1
+      out.push({ ref: o.id, titulo: o.titulo, tipo: 'ganho', quando, dia: isoDia(quando), alvo: o.regra.alvo, peso: o.regra.peso, xp, hp: sinal * hp || 0, mp: sinal * mp || 0, mods })
       if (!passos && a.status === 'atrasada') { const d = dano('atraso', o, quando, ctx); if (d) out.push(d) }
     }
     if (passos && (a.status === 'no_prazo' || a.status === 'atrasada' || a.status === 'falhou')) {
