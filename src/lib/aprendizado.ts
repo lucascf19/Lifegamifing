@@ -7,6 +7,7 @@ import { normalizar } from './tipos'
 import type { Compromisso, Conclusao, Config, Missao, Registro, Tarefa } from './types'
 import { recuperaDe } from './classes'
 import { isoDia } from './dates'
+import { XP_TREINO, treinoPor30, treinosDoDia, type SaudeDia } from './saude'
 
 export const MAX_POR_DIA = 5
 export const PERGUNTAS_POR_ITEM = 6
@@ -15,7 +16,7 @@ export const PASSO = 0.2
 export const GASTO_INICIAL = 5
 
 export type Resposta = 'menos' | 'esperado' | 'mais'
-export type TipoItem = 'tarefa' | 'missao' | 'compromisso' | 'refeicao' | 'higiene'
+export type TipoItem = 'tarefa' | 'missao' | 'compromisso' | 'refeicao' | 'higiene' | 'treino'
 
 export interface ItemResultado {
   tipo: TipoItem
@@ -101,6 +102,8 @@ export const xpDoPeso = (p: Peso | null | undefined) => XP_POR_PESO[(p ?? 2) as 
 export interface DadosItens {
   tarefas: Tarefa[]; missoes: Missao[]; compromissos: Compromisso[]; conclusoes: Conclusao[]; registros: Registro[]
   config: Config | undefined; userId: string
+  /** v6 etapa 6: treinos do Health Connect. */
+  saude?: SaudeDia[]
 }
 
 const NOMES_ROTINA: Record<string, string> = {
@@ -121,6 +124,11 @@ export const itemRotina = (tipo: 'refeicao' | 'higiene', id: string, c: Config |
   tipo, id, titulo: NOMES_ROTINA[id] ?? id, alvo: 'hp', gasto: c?.recarga?.[id] ?? RECARGA_PADRAO[tipo], recupera: true, xp: tipo === 'refeicao' ? 5 : 3,
 })
 
+/** Treinos do Health Connect: um item só ("Treino"), com o gasto a cada 30 min (config.recarga.treino). */
+export const itemTreino = (c: Config | undefined): ItemResultado => ({
+  tipo: 'treino', id: 'treino', titulo: 'Treino (a cada 30 min)', alvo: 'hp', gasto: treinoPor30(c), recupera: false, xp: XP_TREINO,
+})
+
 /** O que foi feito hoje (para o resumo da noite). */
 export function feitosHoje(d: DadosItens, agora = new Date()): ItemResultado[] {
   const hoje = isoDia(agora)
@@ -135,6 +143,7 @@ export function feitosHoje(d: DadosItens, agora = new Date()): ItemResultado[] {
   }
   for (const r of d.registros)
     if (r.dia === hoje && !r.pulada && r.item && (r.tipo === 'refeicao' || r.tipo === 'higiene')) out.push(itemRotina(r.tipo, r.item, d.config))
+  if (d.config?.saude?.ligado && treinosDoDia(d.saude ?? [], hoje).length) out.push(itemTreino(d.config))
   return out
 }
 
@@ -148,6 +157,7 @@ export function perfilDeCansaco(d: DadosItens): { cansa: ItemResultado[]; recarr
   ;[...d.tarefas].sort((a, b) => b.created_at.localeCompare(a.created_at)).forEach((t) => add(itemTarefa(t, d.config)))
   d.compromissos.filter((c) => c.user_id === d.userId && c.repete).forEach((c) => add(itemEvento(c)))
   for (const id of ['cafe', 'almoco', 'jantar']) add(itemRotina('refeicao', id, d.config))
+  if (d.config?.saude?.ligado) add(itemTreino(d.config))
   for (const id of ['banho', 'dentes_manha', 'dentes_noite']) add(itemRotina('higiene', id, d.config))
   const com = todos.filter((i) => i.gasto > 0)
   return {

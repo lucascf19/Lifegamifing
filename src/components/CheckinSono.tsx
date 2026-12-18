@@ -19,14 +19,17 @@ export function faltaCheckin(registros: { dia: string; tipo: string; qualidade?:
 
 /** v6: primeira coisa do dia. Barra do sono (5 pontos), horários e como acordou. */
 export function CheckinSono({ divida, aoFechar }: { divida: number; aoFechar: () => void }) {
-  const { heroi, registros, registrarNoite } = useStore()
+  const { heroi, registros, registrarNoite, saude } = useStore()
   const c = cfg(heroi?.config)
   const hoje = isoDia()
   // Se já marcou "vou dormir / acordei", aproveita os horários.
   const reg = registros.find((r) => r.dia === hoje && r.tipo === 'sono')
+  // v6 etapa 6: senão, os horários do relógio (Health Connect). A sensação continua sendo da pessoa.
+  const hc = heroi?.config?.saude?.ligado ? saude.find((s) => s.dia === hoje && s.sono_inicio && s.sono_fim) : undefined
+  const doRelogio = !reg?.inicio && !!hc
   const [q, setQ] = useState<Qualidade>(2)
-  const [ini, setIni] = useState(reg?.inicio ? hhmm(new Date(reg.inicio)) : c.dormir)
-  const [fim, setFim] = useState(reg?.fim ? hhmm(new Date(reg.fim)) : hhmm(new Date()))
+  const [ini, setIni] = useState(reg?.inicio ? hhmm(new Date(reg.inicio)) : hc ? hhmm(new Date(hc.sono_inicio!)) : c.dormir)
+  const [fim, setFim] = useState(reg?.fim ? hhmm(new Date(reg.fim)) : hc ? hhmm(new Date(hc.sono_fim!)) : hhmm(new Date()))
   const [corpo, setCorpo] = useState(false)
   const [cabeca, setCabeca] = useState(false)
   const [ocupado, setOcupado] = useState(false)
@@ -69,6 +72,7 @@ export function CheckinSono({ divida, aoFechar }: { divida: number; aoFechar: ()
           <label>Dormi às<input type="time" value={ini} onChange={(e) => setIni(e.target.value)} /></label>
           <label>Acordei às<input type="time" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
         </div>
+        {doRelogio && <small className="dica">⌚ Horários do Health Connect ({Math.floor(hc!.sono_min! / 60)} h {hc!.sono_min! % 60} min). Dá para corrigir.</small>}
 
         <label className="linha-check"><input type="checkbox" checked={corpo} onChange={(e) => setCorpo(e.target.checked)} /> Acordei com o corpo cansado</label>
         <label className="linha-check"><input type="checkbox" checked={cabeca} onChange={(e) => setCabeca(e.target.checked)} /> Acordei com a cabeça cansada</label>

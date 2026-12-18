@@ -15,4 +15,6 @@
     <!-- Liga o app ao site app-gamificacao.vercel.app para o Gerenciador de Senhas do Google
          sugerir no app as senhas salvas no site (e vice-versa). Ver public/.well-known/assetlinks.json. -->
     <string name="asset_statements" translatable="false">[{ \"include\": \"https://app-gamificacao.vercel.app/.well-known/assetlinks.json\" }]</string>
+    <!-- Health Connect: política de privacidade mostrada na tela de permissões (seção 2 da política). -->
+    <string name="health_connect_privacy_policy_url" translatable="false">https://lucascf19.github.io/Lifegamifing/privacidade/</string>
 </resources>

@@ -11,6 +11,7 @@ import {
   type Alvo, type GanhoPronto, type NivelAjuda, type Ocorrencia, type PassoOcorrencia, type Peso, type Regra,
 } from './motor'
 import { inicioDoDia, type Noite, type Qualidade } from './sono'
+import { ganhosSaude, type SaudeDia } from './saude'
 
 export interface DadosMotor {
   missoes: Missao[]
@@ -24,6 +25,8 @@ export interface DadosMotor {
   config: Config | undefined
   /** Meta diária de água (ml). Bater a meta recupera HP uma vez no dia. */
   metaAguaMl?: number
+  /** v6 etapa 6: resumos do Health Connect (passos e treinos entram como ganhos). */
+  saude?: SaudeDia[]
 }
 
 /** v6: recompensa de bater a meta de água no dia. */
@@ -147,6 +150,7 @@ export function ganhosProntos(d: DadosMotor, de: string, agora = new Date()): Ga
     ...metaBatida,
     ...d.doses.filter((x) => x.dia >= de && !x.pulada).map((x) => ({ id: `dose:${x.id}`, titulo: '💊 Remédio', quando: new Date(x.tomado_em), dia: x.dia, xp: x.xp, hp: 0, mp: 0 })),
     ...danosRefeicoes(d, de, agora),
+    ...ganhosSaude(d.saude ?? [], de, d.config, agora),
     // Etapa 4: a recarga de cada refeição/higiene pode ter sido ajustada pelas respostas (config.recarga).
     ...d.registros.filter((r) => r.dia >= de && !r.pulada).map((r) => ({ id: `reg:${r.id}`, titulo: NOME_REGISTRO[r.tipo] ?? r.tipo, quando: new Date(r.created_at), dia: r.dia, xp: r.xp,
       hp: r.tipo === 'sono' ? 0 : (r.item ? d.config?.recarga?.[r.item] : undefined) ?? r.hp, mp: r.tipo === 'sono' ? 0 : r.mp })),
@@ -236,8 +240,8 @@ export function motorHoje(d: DadosMotor, agora = new Date(), maxAlertas = 2, ini
   const xpPorDia: Record<string, number> = {}
   for (let x = de; x <= hoje; x = isoDia(somaDias(deIsoDia(x), 1))) {
     const e = x === hoje ? estado : simularDia(x, lancamentos, escudos.has(x), undefined, inicioDoDia(ns, x, meta))
-    // Refeições: o dano não é gravado no banco, então entra aqui (não está no xp_total).
-    xpMotor += e.lancamentos.filter((l) => l.ref.startsWith('missao:') || l.ref.startsWith('tarefa:') || l.ref.startsWith('refeicao:')).reduce((s, l) => s + l.xp, 0)
+    // Refeições e Health Connect: não são gravados no banco, então entram aqui (não estão no xp_total).
+    xpMotor += e.lancamentos.filter((l) => /^(missao|tarefa|refeicao|saude):/.test(l.ref)).reduce((s, l) => s + l.xp, 0)
     xpPorDia[x] = e.xpRecompensa
     if (inicioSemana && x >= inicioSemana) xpSemana += e.xpRecompensa
   }

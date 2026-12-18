@@ -1,3 +1,5 @@
+import { disponivel, pedirPermissao, sincronizar, temHealthConnect } from './healthConnect'
+import type { SaudeDia } from './saude'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
 import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, MetaRecompensa, IdeiaRecompensa, PeriodoRecompensa, Recompensa, Registro, Remedio, Sentimento, Tarefa, TarefaPasso, PassoRascunho, Conta, ContaMes, ContaParte, ContaTipo } from './types'
@@ -63,6 +65,8 @@ interface Dados {
   /** v13: partes dos meses (quem paga quanto). `casalFinanceiro` = a v13 está no banco. */
   contaPartes: ContaParte[]
   casalFinanceiro: boolean
+  /** v6 etapa 6: resumos do Health Connect (vazio sem a migração v26). */
+  saude: SaudeDia[]
 }
 
 export interface PedidoHumor {
@@ -121,6 +125,10 @@ interface Store extends Dados {
   registrarSono: (inicio: Date, fim: Date) => Promise<void>
   /** v6: check-in do sono (qualidade 0–4 e como acordou). */
   registrarNoite: (inicio: Date, fim: Date, qualidade: number, corpo: boolean, cabeca: boolean) => Promise<void>
+  /** v6 etapa 6: pede a permissão do Health Connect, liga e sincroniza. */
+  conectarSaude: () => Promise<void>
+  desligarSaude: () => Promise<void>
+  sincronizarSaude: (silencioso?: boolean) => Promise<void>
   apagarRegistro: (id: string) => Promise<void>
   /** Com `passos`, grava também o passo a passo (lista final, na ordem). Sem `passos`, não mexe neles. */
   salvarTarefa: (t: Partial<Omit<Tarefa, 'passos'>> & { titulo: string; prazo: Tarefa['prazo']; passos?: PassoRascunho[] }) => Promise<void>
@@ -242,6 +250,8 @@ export function useStore(): Store {
   return s
 }
 
+const CHAVE_SAUDE = 'saude-sincronizado'
+
 function falhou(e: { message: string } | null) {
   if (e) throw new Error(e.message)
 }
@@ -252,7 +262,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, metas: [], ideias: [],
     registros: [], tarefas: [], temPassos: false, humores: [], medidas: [], escudos: [], agendaLink: null,
     etiquetas: [], parceria: null, compromissosParceiro: [], lembretes: [],
-    financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [], contaPartes: [], casalFinanceiro: false,
+    financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [], contaPartes: [], casalFinanceiro: false, saude: [],
   })
   const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
   const [doseAberta, setDoseAberta] = useState<{ remedioId: string; dia: string; horario: string } | null>(null)
@@ -293,6 +303,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const finP = carregarFinanceiro(isoDia(hoje), userId)
       // v16: passo a passo. Sem a migração, segue sem passos.
       const passosP = supabase.from('tarefa_passos').select('id,tarefa_id,ordem,titulo,peso,intervalo_min,cronometro,feito_em').order('ordem')
+      const saudeP = supabase.from('saude_dia').select('dia,passos,sono_inicio,sono_fim,sono_min,exercicios,sincronizado_em').gte('dia', desde).order('dia')
       const regrasP = supabase.from('missao_regras').select('missao_id,vale_desde,energia,peso,horario,tolerancia_min')
       const [h, m, c, cc, xp, r, rm, ds, ag] = await Promise.all([
         supabase.from('heroi').select('*').maybeSingle(),
@@ -317,6 +328,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       ])
       const psr = await passosP
       const passos = (psr.error ? [] : psr.data ?? []) as TarefaPasso[]
+      const sdr = await saudeP
       const rgr = await regrasP
       const regras = (rgr.error ? [] : rgr.data ?? []) as MissaoRegra[]
       const [etq, par, lem, mtR, idR, fin] = await Promise.all([etqP, parP, lemP, metasP, ideiasP, finP])
@@ -356,6 +368,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         medidas: (md.data ?? []) as Medida[],
         escudos: (es.data ?? []).map((e: { dia: string }) => e.dia),
         agendaLink: lk.data as AgendaLink | null,
+        saude: (sdr.error ? [] : sdr.data ?? []) as SaudeDia[],
         ...fin,
       }
       setD(novo)
@@ -372,6 +385,36 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [recarregar, userId])
+
+  // v6 etapa 6: com o Health Connect ligado, sincroniza ao abrir/voltar ao app (no máximo a cada 15 min).
+  const saudeLigada = !!d.heroi?.config?.saude?.ligado
+  const sincronizandoSaude = useRef(false)
+  const sincronizarSaude = useCallback(async (silencioso = true) => {
+    if (!temHealthConnect() || sincronizandoSaude.current) return
+    sincronizandoSaude.current = true
+    try {
+      const n = await sincronizar(userId)
+      localStorage.setItem(CHAVE_SAUDE, String(Date.now()))
+      await recarregar()
+      if (!silencioso) avisar(n ? `❤ Health Connect: ${n} ${n === 1 ? 'dia' : 'dias'} com dados.` : '❤ Health Connect: nada novo nos últimos 7 dias.')
+    } catch (e) {
+      if (!silencioso) avisar('⚠ Health Connect: ' + (e as Error).message)
+      else console.warn('health connect', e)
+    } finally {
+      sincronizandoSaude.current = false
+    }
+  }, [userId, recarregar, avisar])
+  useEffect(() => {
+    if (!saudeLigada || d.carregando) return
+    const talvez = () => {
+      if (document.visibilityState !== 'visible') return
+      if (Date.now() - Number(localStorage.getItem(CHAVE_SAUDE) ?? 0) < 15 * 60_000) return
+      sincronizarSaude(true)
+    }
+    talvez()
+    document.addEventListener('visibilitychange', talvez)
+    return () => document.removeEventListener('visibilitychange', talvez)
+  }, [saudeLigada, d.carregando, sincronizarSaude])
 
   // v17: mantém o "print do dia" do link só-leitura em dia. Regrava só quando muda algo (ou virou o dia).
   const fotoEnviada = useRef<FotoDia | null>(null)
@@ -428,7 +471,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
 
   /** v6 etapa 4: grava o novo gasto do item (ou a recarga da rotina) junto com a config, e recarrega. */
   const gravarAjuste = useCallback(async (item: ItemResultado, novo: number, config: Config) => {
-    const rotina = item.tipo === 'refeicao' || item.tipo === 'higiene'
+    const rotina = item.tipo === 'refeicao' || item.tipo === 'higiene' || item.tipo === 'treino'
     if (novo !== item.gasto && !rotina) {
       const tabela = item.tipo === 'tarefa' ? 'tarefas' : item.tipo === 'missao' ? 'missoes' : 'compromissos'
       const q = supabase.from(tabela).update({ gasto: novo })
@@ -697,6 +740,21 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     },
     registrarSono: (inicio, fim) =>
       acao(async () => falhou((await supabase.rpc('registrar_sono', { p_inicio: inicio.toISOString(), p_fim: fim.toISOString(), p_dia: isoDia(fim) })).error), '🌙 Sono registrado!'),
+    sincronizarSaude,
+    conectarSaude: async () => {
+      const disp = await disponivel()
+      if (!disp.ok) { avisar('⚠ ' + (disp.motivo ?? 'Health Connect indisponível.'), 4000); return }
+      const ok = await pedirPermissao()
+      if (!ok.length) { avisar('Nenhuma permissão liberada. Dá para liberar depois nas configurações do Health Connect.', 4000); return }
+      const c = d.heroi?.config ?? {}
+      falhou((await supabase.from('heroi').update({ config: { ...c, saude: { ...c.saude, ligado: true } } }).eq('user_id', userId)).error)
+      await sincronizarSaude(false)
+    },
+    desligarSaude: () => {
+      const c = d.heroi?.config ?? {}
+      return acao(async () => falhou((await supabase.from('heroi').update({ config: { ...c, saude: { ...c.saude, ligado: false } } }).eq('user_id', userId)).error),
+        'Health Connect desligado. Os resumos já gravados ficam, mas não contam mais.')
+    },
     registrarNoite: (inicio, fim, qualidade, corpo, cabeca) =>
       acao(async () => falhou((await supabase.rpc('registrar_noite', {
         p_inicio: inicio.toISOString(), p_fim: fim.toISOString(), p_dia: isoDia(fim),
