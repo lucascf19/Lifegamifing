@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { Alvo, Esforco, Peso } from '../lib/motor'
-import { DANO_FALHA, ESFORCO_NOME, GASTO_POR_ESFORCO, PESO_NOME, XP_POR_PESO, dividir } from '../lib/motor'
+import type { Alvo, Peso } from '../lib/motor'
+import { DANO_FALHA, GASTOS_RAPIDOS, PESO_NOME, XP_POR_PESO, dividir } from '../lib/motor'
 import type { Repete } from '../lib/types'
 import { DIAS_CURTOS } from '../lib/dates'
 import { OPCOES_REPETE, textoDuracao } from '../lib/repete'
@@ -121,23 +121,21 @@ export function SeletorPeso({ peso, tolerancia, temHorario, aoMudar, soToleranci
   )
 }
 
-/** v6: quanto a tarefa GASTA de energia (separado da importância). */
-export function SeletorEsforco({ esforco, alvo, aoMudar }: { esforco: Esforco; alvo: Alvo; aoMudar: (e: Esforco) => void }) {
-  const custo = (e: Esforco) => {
-    const { hp, mp } = dividir(alvo, GASTO_POR_ESFORCO[e])
-    return [hp ? `−${hp} HP` : '', mp ? `−${mp} MP` : ''].filter(Boolean).join(' ')
-  }
+/** v6: quantos pontos de energia isso gasta. Quem decide é a pessoa (0 = não gasta). */
+export function SeletorGasto({ gasto, alvo, aoMudar }: { gasto: number; alvo: Alvo; aoMudar: (g: number) => void }) {
+  const { hp, mp } = dividir(alvo, gasto)
+  const texto = gasto === 0 ? 'não gasta energia' : [hp ? `−${hp} HP` : '', mp ? `−${mp} MP` : ''].filter(Boolean).join(' · ')
   return (
     <div className="campo">
-      <span>Esforço</span>
-      <div className="segmentos">
-        {([1, 2, 3] as const).map((e) => (
-          <button key={e} type="button" className={esforco === e ? 'on' : ''} onClick={() => aoMudar(e)}>
-            {ESFORCO_NOME[e]}<br /><small>{custo(e)}</small>
-          </button>
+      <span>Quanto gasta?</span>
+      <div className="pilulas">
+        {GASTOS_RAPIDOS.map((g) => (
+          <button key={g} type="button" className={`pilula ${gasto === g ? 'on' : ''}`} onClick={() => aoMudar(g)}>{g === 0 ? 'Nada' : g}</button>
         ))}
+        <input className="gasto-num" type="number" min={0} max={100} inputMode="numeric" aria-label="Outro valor"
+          value={gasto} onChange={(e) => aoMudar(Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))))} />
       </div>
-      <small className="dica">Quanto isso cansa você. A importância (acima ou abaixo) diz quanto XP vale.</small>
+      <small className="dica">{texto}. Você decide: com o tempo dá para perceber o que realmente te cansa.</small>
     </div>
   )
 }

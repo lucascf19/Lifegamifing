@@ -142,7 +142,7 @@ interface Store extends Dados {
   responderHumor: (s: Sentimento | null) => Promise<void>
   registrarMedidas: (m: { peso: number | null; gordura: number | null; massa_magra: number | null; cintura: number | null }) => Promise<void>
   salvarHeroi: (c: Partial<Pick<Heroi, 'nome' | 'classe' | 'altura_cm'>>) => Promise<void>
-  salvarConfig: (c: Config) => Promise<void>
+  salvarConfig: (c: Config, silencioso?: boolean) => Promise<void>
   alternarEscudo: () => Promise<void>
   criarLinkAgenda: (esconder: boolean, opcoes: OpcoesLink) => Promise<void>
   apagarLinkAgenda: () => Promise<void>
@@ -745,8 +745,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     },
     salvarHeroi: (c) =>
       acao(async () => falhou((await supabase.from('heroi').update(c).eq('user_id', userId)).error), 'Herói atualizado!'),
-    salvarConfig: (c) =>
-      acao(async () => falhou((await supabase.from('heroi').update({ config: c }).eq('user_id', userId)).error), 'Configuração salva!'),
+    salvarConfig: (c, silencioso = false) =>
+      acao(async () => falhou((await supabase.from('heroi').update({ config: c }).eq('user_id', userId)).error), silencioso ? undefined : 'Configuração salva!'),
     alternarEscudo: async () => {
       const hoje = isoDia()
       const tem = d.escudos.includes(hoje)

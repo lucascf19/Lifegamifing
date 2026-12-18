@@ -1,6 +1,6 @@
-// ===== Motor v6: energia que se gasta, peso (importância), esforço, tolerância e escudo =====
+// ===== Modo RPG (motor v6): energia que se gasta, peso (importância), gasto, tolerância e escudo =====
 //
-// v6 (docs/motor-v6.md): HP/MP começam o dia cheios (conforme o sono) e DESCEM com o esforço.
+// v6 (docs/motor-v6.md): HP/MP começam o dia cheios (conforme o sono) e DESCEM com o que cada item gasta.
 // Atraso e falha tiram XP, não energia. Comer, beber água etc. recuperam.
 //
 // Regra central: nada aqui guarda saldo. Tudo é calculado a partir de FATOS
@@ -17,8 +17,6 @@ export type Alvo = 'hp' | 'mp' | 'ambos'
 /** 1 Leve · 2 Moderado · 3 Alto · 4 Crítico (não-negociável) */
 export type Peso = 1 | 2 | 3 | 4
 export type NivelAjuda = 'leve' | 'moderado' | 'intenso'
-/** v6: quanto a missão gasta de energia. 1 leve · 2 médio · 3 pesado (separado da importância). */
-export type Esforco = 1 | 2 | 3
 
 /** Regra de pontuação de uma missão (vale para qualquer missão criada do zero). */
 export interface Regra {
@@ -28,8 +26,8 @@ export interface Regra {
   horario: string | null
   /** Minutos de tolerância depois do horário (ou depois do fim do dia, se não há horário). */
   tolerancia_min: number
-  /** v6: esforço (padrão médio). */
-  esforco?: Esforco
+  /** v6: pontos de energia que a pessoa diz que isso gasta (0 = não gasta). */
+  gasto?: number
 }
 
 /** Uma missão num dia: a unidade que o motor avalia. */
@@ -125,17 +123,16 @@ export const PESO_NOME: Record<Peso, string> = { 1: 'Leve', 2: 'Moderado', 3: 'A
 export const XP_POR_PESO: Record<Peso, number> = { 1: 10, 2: 25, 3: 50, 4: 80 }
 /** v5 (não usado no cálculo v6; fica para o texto antigo e testes). */
 export const ENERGIA_POR_PESO: Record<Peso, number> = { 1: 10, 2: 15, 3: 25, 4: 30 }
-export const ESFORCO_NOME: Record<Esforco, string> = { 1: 'Leve', 2: 'Médio', 3: 'Pesado' }
-/** v6: energia que a missão GASTA, pelo esforço. */
-export const GASTO_POR_ESFORCO: Record<Esforco, number> = { 1: 5, 2: 10, 3: 20 }
+/** v6: atalhos de "quanto gasta" nos formulários (a pessoa pode digitar outro valor). */
+export const GASTOS_RAPIDOS = [0, 5, 10, 15, 20, 30] as const
 /** v6: o dano vira perda de XP. Atraso ainda compensa: o ganho é maior que a perda. */
 export const DANO_ATRASO: Record<Peso, number> = { 1: 3, 2: 6, 3: 10, 4: 15 }
 export const DANO_FALHA: Record<Peso, number> = { 1: 5, 2: 10, 3: 20, 4: 35 }
 /** Escudo = dia de folga "que nunca existiu": nenhuma perda, de nenhum peso. */
 export const FATOR_ESCUDO: Record<Peso, number> = { 1: 0, 2: 0, 3: 0, 4: 0 }
 
-export const REGRA_PADRAO: Regra = { alvo: 'mp', peso: 2, horario: null, tolerancia_min: 60, esforco: 2 }
-export const esforcoDe = (r: Regra): Esforco => r.esforco ?? 2
+export const REGRA_PADRAO: Regra = { alvo: 'mp', peso: 2, horario: null, tolerancia_min: 60, gasto: 0 }
+export const gastoDe = (r: Regra): number => Math.max(0, r.gasto ?? 0)
 
 // ---------- Datas (locais, sem depender de outros módulos) ----------
 
@@ -193,7 +190,7 @@ export function janelasDeBuff(ocorrencias: readonly Ocorrencia[]): { de: Date; a
 const comoOcorrencia = (o: Ocorrencia, p: PassoOcorrencia): Ocorrencia =>
   ({ ...o, id: `${o.id}:passo:${p.id}`, titulo: `${o.titulo} › ${p.titulo}`, regra: { ...o.regra, peso: p.peso }, feitaEm: p.feitaEm, passos: undefined })
 
-/** Soma do XP dos passos. (`energia` = soma v5, só informativa; o gasto v6 vem do esforço da tarefa.) */
+/** Soma do XP dos passos. (`energia` = soma v5, só informativa; o gasto v6 vem da tarefa.) */
 export function ganhoDosPassos(passos: readonly { peso: Peso }[]): { xp: number; energia: number } {
   return passos.reduce((s, p) => ({ xp: s.xp + XP_POR_PESO[p.peso], energia: s.energia + ENERGIA_POR_PESO[p.peso] }), { xp: 0, energia: 0 })
 }
@@ -224,8 +221,8 @@ export function lancamentosDe(avaliacoes: readonly Avaliacao[], ctx: Contexto): 
       const mods: string[] = []
       let xp = passos ? ganhoDosPassos(passos).xp : XP_POR_PESO[o.regra.peso]
       if (dentroDoBuff(quando, o.id, ctx)) { xp = Math.round(xp * BUFF_MULT); mods.push('buff') }
-      // v6: fazer GASTA energia, conforme o esforço (o XP é o prêmio).
-      const { hp, mp } = dividir(o.regra.alvo, GASTO_POR_ESFORCO[esforcoDe(o.regra)])
+      // v6: fazer GASTA a energia que a pessoa disse (o XP é o prêmio).
+      const { hp, mp } = dividir(o.regra.alvo, gastoDe(o.regra))
       out.push({ ref: o.id, titulo: o.titulo, tipo: 'ganho', quando, dia: isoDia(quando), alvo: o.regra.alvo, peso: o.regra.peso, xp, hp: -hp || 0, mp: -mp || 0, mods })
       if (!passos && a.status === 'atrasada') { const d = dano('atraso', o, quando, ctx); if (d) out.push(d) }
     }

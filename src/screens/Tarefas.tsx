@@ -1,10 +1,10 @@
 import { useEffect, useState, type PointerEvent as PE } from 'react'
 import { aoReceberAcao } from '../lib/ponte'
 import { useStore } from '../lib/store'
-import type { Alvo, Esforco, Etiqueta, Missao, PassoRascunho, Peso, Prazo, Repete, Tarefa } from '../lib/types'
+import type { Alvo, Etiqueta, Missao, PassoRascunho, Peso, Prazo, Repete, Tarefa } from '../lib/types'
 import { PESO_NOME, XP_POR_PESO, ganhoDosPassos } from '../lib/motor'
 import { conflitosEm } from '../lib/agenda'
-import { SeletorAlvo, SeletorDuracao, SeletorEsforco, SeletorPeso, SeletorRepete } from '../components/Campos'
+import { SeletorAlvo, SeletorDuracao, SeletorGasto, SeletorPeso, SeletorRepete } from '../components/Campos'
 import { motorLigado } from '../lib/motorApp'
 import { DIAS_CURTOS, deIsoDia, hora as hora2, isoDia, somaDias } from '../lib/dates'
 import { textoDuracao, textoRepete } from '../lib/repete'
@@ -397,7 +397,7 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
   const [energia, setEnergia] = useState<Alvo>(tarefa?.energia ?? 'mp')
   const v5 = motorLigado(store.heroi?.config)
   const [peso, setPeso] = useState<Peso>(tarefa?.peso ?? 2)
-  const [esforco, setEsforco] = useState<Esforco>(tarefa?.esforco ?? 2)
+  const [gasto, setGasto] = useState<number>(tarefa?.gasto ?? 0)
   const [tol, setTol] = useState(tarefa?.tolerancia_min ?? 60)
   const [notas, setNotas] = useState(tarefa?.notas ?? '')
   const [cron, setCron] = useState(tarefa?.cronometro ?? false)
@@ -426,7 +426,7 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
         hora: dataFinal && hora ? hora : null, duracao_min: dur || null, repete, repete_dias: repete === 'dias' ? dias : [],
         // Com passo a passo, o peso da tarefa é o maior entre os passos (avisos e "dia consistente" usam ele).
         ...(v5 || usaPassos ? { peso: pesoFinal, tolerancia_min: tol } : {}),
-        ...(v5 ? { esforco } : {}),
+        ...(v5 ? { gasto } : {}),
         ...(store.temPassos && (comPassos || tinhaPassos) ? { passos: comPassos ? passosValidos : [] } : {}),
         // v16: a coluna vem na mesma migração dos passos.
         ...(store.temPassos ? { cronometro: cron && dur > 0 } : {}),
@@ -491,7 +491,7 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
         {v5 ? (
           <>
             <SeletorAlvo alvo={energia} aoMudar={setEnergia} />
-            <SeletorEsforco esforco={esforco} alvo={energia} aoMudar={setEsforco} />
+            <SeletorGasto gasto={gasto} alvo={energia} aoMudar={setGasto} />
             {(data || repete) && <SeletorPeso peso={peso} tolerancia={tol} temHorario={!!hora} soTolerancia={usaPassos} aoMudar={(p, t) => { setPeso(p); setTol(t) }} />}
           </>
         ) : (

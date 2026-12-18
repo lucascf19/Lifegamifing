@@ -51,12 +51,20 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hoje, v6])
 
+  // Marco interno do XP no começo do v6 (não aparece): para comparar quando os níveis existirem.
+  const xpMostrado = heroi && v6 ? xpTotal : null
+  useEffect(() => {
+    if (!heroi || !v6 || heroi.config?.xp_marco || xpMostrado == null) return
+    store.salvarConfig({ ...heroi.config, xp_marco: { dia: hoje, xp: xpMostrado } }, true).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v6, !!heroi?.config?.xp_marco])
+
   if (!heroi) return null
   const agora = new Date()
-  // v5 (Ajustes › Motor v5): HP/MP/XP vêm do motor (peso, tolerância, exaustão, escudo).
+  // Modo RPG (Herói › Modo RPG): HP/MP/XP vêm do motor v6 (sono, gasto, importância, tolerância, escudo).
   const semana = isoDia(inicioSemana())
   const mt = motorLigado(heroi.config)
-    ? motorHoje({ ...store, config: heroi.config }, agora, 2, semana)
+    ? motorHoje({ ...store, config: heroi.config, metaAguaMl: heroi.meta_agua_ml }, agora, 2, semana)
     : null
   const { hp, mp } = mt ? mt.estado : energiaHoje(pontos, hoje)
   const lv = nivelDe(xpTotal + (mt?.xpAjuste ?? 0))

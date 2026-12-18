@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   alertas, avaliar, dividir, escudosDisponiveis, estadoDe, lancamentosDe, limiteDe, resumoDoDia, saldoEscudos, simularDia,
-  DANO_ATRASO, DANO_FALHA, ENERGIA_BASE, GASTO_POR_ESFORCO, XP_POR_PESO,
+  DANO_ATRASO, DANO_FALHA, ENERGIA_BASE, XP_POR_PESO,
   type Ocorrencia, type Regra, type Lancamento,
 } from './motor'
 
@@ -43,20 +43,20 @@ describe('ganho e dano por peso e atributo', () => {
     expect(dividir('hp', 10)).toEqual({ hp: 10, mp: 0 })
   })
 
-  it('no prazo: XP pela importância e GASTO de energia pelo esforço', () => {
-    const a = avaliar(oc({ regra: { peso: 3, alvo: 'hp', esforco: 3 }, feitaEm: t('2026-12-10T10:00') }), t('2026-12-10T12:00'))
+  it('no prazo: XP pela importância e GASTA a energia que a pessoa disse', () => {
+    const a = avaliar(oc({ regra: { peso: 3, alvo: 'hp', gasto: 18 }, feitaEm: t('2026-12-10T10:00') }), t('2026-12-10T12:00'))
     const [g] = lancamentosDe([a], semEscudo)
-    expect(g).toMatchObject({ tipo: 'ganho', xp: XP_POR_PESO[3], hp: -GASTO_POR_ESFORCO[3], mp: 0 })
+    expect(g).toMatchObject({ tipo: 'ganho', xp: XP_POR_PESO[3], hp: -18, mp: 0 })
   })
 
-  it('importância e esforço são separados: crítico e leve gasta pouco', () => {
-    const a = avaliar(oc({ regra: { peso: 4, esforco: 1 }, feitaEm: t('2026-12-10T10:00') }), t('2026-12-10T12:00'))
-    expect(lancamentosDe([a], semEscudo)[0]).toMatchObject({ xp: XP_POR_PESO[4], mp: -GASTO_POR_ESFORCO[1] })
+  it('importância e gasto são separados: crítico que gasta pouco', () => {
+    const a = avaliar(oc({ regra: { peso: 4, gasto: 2 }, feitaEm: t('2026-12-10T10:00') }), t('2026-12-10T12:00'))
+    expect(lancamentosDe([a], semEscudo)[0]).toMatchObject({ xp: XP_POR_PESO[4], mp: -2 })
   })
 
-  it('sem esforço definido vale médio', () => {
+  it('sem gasto informado não gasta nada (o app não chuta)', () => {
     const a = avaliar(oc({ feitaEm: t('2026-12-10T10:00') }), t('2026-12-10T12:00'))
-    expect(lancamentosDe([a], semEscudo)[0].mp).toBe(-GASTO_POR_ESFORCO[2])
+    expect(lancamentosDe([a], semEscudo)[0]).toMatchObject({ hp: 0, mp: 0 })
   })
 
   it('atrasada: tira XP (não energia) e o saldo de XP ainda é positivo', () => {
@@ -74,11 +74,11 @@ describe('ganho e dano por peso e atributo', () => {
   })
 
   it('desfazer = apagar a conclusão → volta a ser falha (nada guardado para corrigir)', () => {
-    const feita = oc({ regra: { horario: '08:00' }, feitaEm: t('2026-12-10T07:50') })
+    const feita = oc({ regra: { horario: '08:00', gasto: 10 }, feitaEm: t('2026-12-10T07:50') })
     const desfeita = { ...feita, feitaEm: null }
     const agora = t('2026-12-10T12:00')
     const e1 = estadoDe('2026-12-10', { ocorrencias: [feita], ganhosProntos: [], escudos: new Set(), agora }).estado
-    expect(e1).toMatchObject({ mp: ENERGIA_BASE - GASTO_POR_ESFORCO[2], xp: XP_POR_PESO[2] })
+    expect(e1).toMatchObject({ mp: ENERGIA_BASE - 10, xp: XP_POR_PESO[2] })
     const e2 = estadoDe('2026-12-10', { ocorrencias: [desfeita], ganhosProntos: [], escudos: new Set(), agora }).estado
     expect(e2).toMatchObject({ mp: ENERGIA_BASE, xp: -DANO_FALHA[2] })
   })

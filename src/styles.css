@@ -863,3 +863,4 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 .extrato .neg { color: #ef5350; }
 .extrato .pos { color: #66bb6a; }
 .extrato .ext-hora { opacity: .6; margin-right: 6px; }
+.gasto-num { width: 64px; }

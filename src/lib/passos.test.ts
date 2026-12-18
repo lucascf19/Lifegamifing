@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avaliar, lancamentosDe, DANO_ATRASO, DANO_FALHA, GASTO_POR_ESFORCO, XP_POR_PESO, type Ocorrencia, type PassoOcorrencia } from './motor'
+import { avaliar, lancamentosDe, DANO_ATRASO, DANO_FALHA, XP_POR_PESO, type Ocorrencia, type PassoOcorrencia } from './motor'
 import { passosDaOcorrencia } from './motorApp'
 import type { Tarefa } from './types'
 
@@ -20,8 +20,8 @@ describe('passo a passo', () => {
     const l = lanc(tarefa(ps, t('2026-12-10T10:30')), t('2026-12-10T12:00'))
     expect(l).toHaveLength(1)
     expect(l[0].xp).toBe(XP_POR_PESO[1] + XP_POR_PESO[2] + XP_POR_PESO[3])
-    // A energia vem do esforço da tarefa (médio), não dos passos.
-    expect(l[0].mp).toBe(-GASTO_POR_ESFORCO[2])
+    // A energia vem do gasto da tarefa (aqui não informado = 0), não dos passos.
+    expect(l[0].mp).toBe(0)
   })
 
   it('pendente com passos feitos não ganha nada ainda', () => {
