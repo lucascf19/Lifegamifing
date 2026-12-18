@@ -66,7 +66,10 @@ principalmente quando está bem. Isso também distorce o aprendizado (sobram mai
 Decidido:
 - **Uma janela só depois da tarefa**, que mostra o resultado e dá a pergunta opcional:
   "🎉 +25 XP ao custo de apenas 6 HP!" + toques de humor/cansaço.
-- Só pergunta enquanto o app ainda aprende aquele tipo (primeiras 5–10 vezes); no máximo ~3 por dia.
+- Só pergunta enquanto o app ainda aprende aquele tipo (primeiras 5–10 vezes); no máximo **5 por dia**.
+- Vale também para as rotinas (refeições, remédios, higiene, sono), cada uma aprendida separadamente:
+  rotina também pode cansar ou recuperar. A água não pergunta (é registrada muitas vezes por dia).
+- Quando sobram mais tipos aprendendo do que perguntas no dia, pergunta primeiro o tipo com menos respostas.
 - **Resumo opcional à noite**: "hoje te cansou mais ou menos do que o app achou?"
 - Fechar a janela não conta como resposta.
 - **A resposta tem de mudar algo visível na hora**: "Anotado: Social te cansa mais do que eu achava. Da próxima vez: −18 MP em vez de −15."
