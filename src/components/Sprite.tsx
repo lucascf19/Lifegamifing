@@ -129,6 +129,96 @@ function Disco({ emocao }: P) {
   )
 }
 
+function Andarilho({ emocao }: P) {
+  return (
+    <g stroke={LINHA} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round">
+      {/* bastão */}
+      <path d="M16 30 Q12 34 15 38 L18 97" stroke="#8a5a2b" strokeWidth={4.5} fill="none" />
+      <circle cx={17} cy={58} r={3} fill="#3fae5a" strokeWidth={1.4} />
+      {/* capa */}
+      <path d="M24 97 Q26 70 50 66 Q74 70 76 97 Z" fill="#9c6b3f" />
+      <path d="M40 68 L50 80 L60 68" fill="none" stroke="#6b4423" />
+      <circle cx={50} cy={80} r={3} fill="#ffd400" strokeWidth={1.4} />
+      {/* capuz atrás e cabeça */}
+      <path d="M22 54 Q20 22 50 18 Q80 22 78 54 Q72 70 50 72 Q28 70 22 54 Z" fill="#6b4423" />
+      <circle cx={50} cy={49} r={22} fill={PELE} />
+      <path d="M28 42 Q34 26 50 25 Q66 26 72 42 Q62 34 50 34 Q38 34 28 42 Z" fill="#6b4423" />
+      <Cara emocao={emocao} y={51} boca={60} boch={[59, 14]} suor={[74, 50]} />
+    </g>
+  )
+}
+
+function Organizador({ emocao }: P) {
+  return (
+    <g stroke={LINHA} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round">
+      {/* corpo (túnica) */}
+      <path d="M28 97 L31 74 Q50 65 69 74 L72 97 Z" fill="#2fa3a3" />
+      <path d="M50 70 L50 97" stroke="#1f7a7a" />
+      {/* prancheta */}
+      <rect x={60} y={72} width={24} height={26} rx={2.5} fill="#c99a5b" />
+      <rect x={64} y={77} width={16} height={18} fill="#fff" strokeWidth={1.6} />
+      <path d="M66 82 h12 M66 86 h12 M66 90 h8" strokeWidth={1.4} />
+      <rect x={68} y={70} width={8} height={4} rx={1} fill="#9aa3ad" strokeWidth={1.4} />
+      {/* cabeça e cabelo */}
+      <circle cx={50} cy={46} r={24} fill={PELE} />
+      <path d="M26 44 Q24 20 50 20 Q76 20 74 44 Q70 30 58 30 Q52 36 40 32 Q30 34 26 44 Z" fill="#2a1f2d" />
+      {/* óculos */}
+      <g fill="none" strokeWidth={1.8}>
+        <circle cx={40} cy={50} r={7.5} />
+        <circle cx={60} cy={50} r={7.5} />
+        <path d="M47.5 50 L52.5 50" />
+      </g>
+      <Cara emocao={emocao} y={50} r={3.8} boca={61} boch={[60, 16]} suor={[76, 50]} />
+    </g>
+  )
+}
+
+function Bardo({ emocao }: P) {
+  return (
+    <g stroke={LINHA} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round">
+      {/* corpo */}
+      <path d="M28 97 L31 74 Q50 65 69 74 L72 97 Z" fill="#e0679a" />
+      <path d="M31 80 L69 80" stroke="#ffd400" strokeWidth={3} />
+      {/* alaúde */}
+      <path d="M72 62 L88 46" stroke="#8a5a2b" strokeWidth={4} />
+      <rect x={85} y={40} width={8} height={6} rx={1.5} fill="#6b4423" transform="rotate(-45 89 43)" />
+      <ellipse cx={66} cy={82} rx={13} ry={11} fill="#d9a05b" transform="rotate(-45 66 82)" />
+      <circle cx={66} cy={82} r={3} fill="#6b4423" strokeWidth={1.4} />
+      {/* cabeça e cabelo */}
+      <circle cx={50} cy={48} r={23} fill={PELE} />
+      <path d="M27 48 Q25 62 32 66 Q31 54 34 48 Z M73 48 Q75 62 68 66 Q69 54 66 48 Z" fill="#c0502b" />
+      {/* chapéu com pena */}
+      <path d="M44 30 Q30 4 18 12 Q30 14 40 32 Z" fill="#ffd400" strokeWidth={1.8} />
+      <path d="M24 38 Q26 22 50 20 Q72 22 78 36 Q60 30 50 32 Q36 32 24 38 Z" fill="#7b4fd8" />
+      <path d="M22 38 Q50 30 80 38 L78 42 Q50 34 24 42 Z" fill="#5a35a8" />
+      <Cara emocao={emocao} y={51} boca={60} boch={[59, 14]} suor={[74, 50]} />
+    </g>
+  )
+}
+
+function Capitao({ emocao }: P) {
+  return (
+    <g stroke={LINHA} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round">
+      {/* casaco */}
+      <path d="M26 97 L30 74 Q50 64 70 74 L74 97 Z" fill="#1f3f7a" />
+      <path d="M50 68 L50 97" stroke="#14295a" />
+      {[78, 86, 94].map((y) => <circle key={y} cx={45} cy={y} r={1.8} fill="#ffd400" strokeWidth={1} />)}
+      {[78, 86, 94].map((y) => <circle key={y} cx={55} cy={y} r={1.8} fill="#ffd400" strokeWidth={1} />)}
+      <path d="M24 72 Q30 66 36 70 L34 76 Z M76 72 Q70 66 64 70 L66 76 Z" fill="#ffd400" strokeWidth={1.6} />
+      {/* luneta */}
+      <rect x={76} y={72} width={18} height={6} rx={2} fill="#c99a5b" transform="rotate(-20 85 75)" />
+      {/* cabeça e barba */}
+      <circle cx={50} cy={48} r={24} fill={PELE} />
+      <path d="M30 56 Q34 74 50 74 Q66 74 70 56 Q64 66 50 66 Q36 66 30 56 Z" fill="#6b4423" />
+      {/* chapéu de capitão */}
+      <path d="M18 36 Q50 6 82 36 Q66 30 50 32 Q34 30 18 36 Z" fill="#1f3f7a" />
+      <path d="M18 36 Q50 26 82 36" fill="none" stroke="#ffd400" strokeWidth={2} />
+      <circle cx={50} cy={24} r={4} fill="#fff" strokeWidth={1.6} />
+      <Cara emocao={emocao} y={50} boca={60} boch={[58, 15]} suor={[76, 50]} />
+    </g>
+  )
+}
+
 const HEROIS: Record<string, (p: P) => JSX.Element> = {
   guerreiro: Guerreiro,
   mago: Mago,
@@ -136,6 +226,10 @@ const HEROIS: Record<string, (p: P) => JSX.Element> = {
   explorador: Explorador,
   alienzinho: Alienzinho,
   disco: Disco,
+  andarilho: Andarilho,
+  estrategista: Organizador,
+  bardo: Bardo,
+  capitao: Capitao,
 }
 // Classes novas usam os desenhos existentes.
 HEROIS.sentinela = HEROIS.guerreiro

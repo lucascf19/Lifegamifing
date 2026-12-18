@@ -105,12 +105,7 @@ export function excecaoDoDia(m: Missao, dia: string) {
   return (m.excecoes ?? []).find((x) => x.dia === dia || x.novo_dia === dia) ?? null
 }
 
-export const CLASSES = [
-  { id: 'hiperfocado', nome: 'O Hiperfocado', desc: 'Bônus em revisão.' },
-  { id: 'caos', nome: 'Explorador do Caos', desc: '15% de chance de XP em dobro nas rotinas.' },
-  { id: 'sentinela', nome: 'Sentinela da Ordem', desc: 'Cristais em dobro com 3+ dias de sequência.' },
-  { id: 'arquiteto', nome: 'O Arquiteto de Fluxos', desc: '+1 cristal em dia completo (bônus de XP em revisão).' },
-] as const
+// Classes: ver lib/classes.ts (8 classes, etapa 5). Os bônus antigos de cristal abaixo continuam iguais.
 
 // ===== Rotinas fixas =====
 

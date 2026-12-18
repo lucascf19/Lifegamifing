@@ -11,8 +11,7 @@ import { soltarConfete } from '../components/Confete'
 import { cancelarCronometro } from './cronometro'
 import { soltarFesta } from '../components/Festa'
 import { limiteMissao, limiteTarefa, motorLigado, sugestaoFeito } from './motorApp'
-import { RECARGA_PADRAO, ajustarGasto, chaveItem, contar, podePerguntar, textoMudanca, textoResultado, xpDoPeso, type ItemResultado, type Resposta } from './aprendizado'
-import { recuperaTipo } from './tipos'
+import { RECARGA_PADRAO, ajustarGasto, chaveItem, contar, itemEvento, itemMissao, itemTarefa, podePerguntar, textoMudanca, textoResultado, type ItemResultado, type Resposta } from './aprendizado'
 import { HIGIENE, REFEICOES } from './game'
 import { horarioNoDia } from './game'
 import { escudosAgora } from './motor'
@@ -406,8 +405,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   /** Depois que uma tarefa é concluída (pelo check dela ou pelo último passo). */
   const depoisDeConcluir = (t: Tarefa) => {
     cancelarCronometro(t.id)
-    const xp = t.passos?.length ? t.passos.reduce((n, p) => n + xpDoPeso(p.peso), 0) : xpDoPeso(t.peso)
-    concluiu('tarefa', { tipo: 'tarefa', id: t.id, titulo: t.titulo, alvo: t.energia, gasto: t.gasto ?? 0, recupera: recuperaTipo(t.categoria), xp },
+    concluiu('tarefa', itemTarefa(t, dRef.current.heroi?.config),
       '✔ Tarefa concluída!',
       t.prazo === 'longo' ? '★ Longo prazo: +25% XP por 24h' : t.repete ? 'A próxima já está marcada 🔁' : '')
     const lim = limiteTarefa(t)
@@ -596,8 +594,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         falhou(r.error)
         await recarregar()
         if (r.data) {
-          concluiu('habito', missao ? { tipo: 'missao', id: missao.id, titulo: missao.titulo, alvo: missao.energia, gasto: missao.gasto ?? 0,
-            recupera: recuperaTipo(missao.categoria), xp: xpDoPeso(missao.peso) } : null, '✔ Hábito cumprido!')
+          concluiu('habito', missao ? itemMissao(missao, dRef.current.heroi?.config) : null, '✔ Hábito cumprido!')
           if (missao && new Date() > limiteMissao(missao, dia))
             oferecerFeitoAntes({ tipo: 'missao', id, dia, titulo: missao.titulo, sugestao: sugestaoFeito(dia, horarioNoDia(missao, dia)) })
         }
@@ -651,7 +648,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
           const comp = d.compromissos.find((c) => c.id === id)
           // Só o dono do evento tem gasto nele (o do parceiro segue a pergunta de humor).
           concluiu('compromisso', comp && comp.user_id === userId
-            ? { tipo: 'compromisso', id: comp.id, titulo: comp.titulo, alvo: comp.energia ?? 'mp', gasto: comp.gasto ?? 0, recupera: false, xp: 10 }
+            ? itemEvento(comp)
             : null, '🛡 Compromisso cumprido! +10 XP')
           // Atrasado = passou 1 h do fim do evento naquele dia sem marcar.
           if (comp) {

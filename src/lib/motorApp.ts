@@ -3,7 +3,7 @@
 import type { Agua, Compromisso, Conclusao, Config, Dose, Missao, MissaoRegra, Registro, Tarefa } from './types'
 import { cfg, horarioNoDia, ligada, rotinaDoDia } from './game'
 import { danosRefeicao, REFEICOES_DESDE } from './refeicoes'
-import { recuperaTipo } from './tipos'
+import { recuperaDe } from './classes'
 import { ocorreEm } from './repete'
 import { deIsoDia, isoDia, somaDias } from './dates'
 import {
@@ -33,7 +33,7 @@ export const motorLigado = (c: Config | undefined) => !!c?.motor_v5_desde
 export const nivelAjuda = (c: Config | undefined): NivelAjuda => c?.ajuda ?? 'moderado'
 
 /** Regra que valia num dia: a mais recente com vale_desde <= dia; sem histórico, a atual da missão. */
-export function regraNoDia(m: Missao, dia: string): Regra {
+export function regraNoDia(m: Missao, dia: string, cfgRpg?: Config): Regra {
   const hist = (m.regras ?? []).filter((r) => r.vale_desde <= dia).sort((a, b) => b.vale_desde.localeCompare(a.vale_desde))[0] as MissaoRegra | undefined
   const base = hist ?? m
   return {
@@ -43,7 +43,7 @@ export function regraNoDia(m: Missao, dia: string): Regra {
     tolerancia_min: base.tolerancia_min ?? REGRA_PADRAO.tolerancia_min,
     // O gasto (e o tipo) não têm histórico por dia: vale o atual da missão.
     gasto: m.gasto ?? 0,
-    recupera: recuperaTipo(m.categoria),
+    recupera: recuperaDe(m.recupera, m.categoria, cfgRpg),
   }
 }
 
@@ -83,7 +83,7 @@ export function ocorrencias(d: DadosMotor, de: string, ate: string): Ocorrencia[
       const pulada = (m.excecoes ?? []).some((e) => e.dia === dia && e.novo_dia === null)
       if (!rotinaDoDia(m, dia) && !pulada) continue
       const c = d.conclusoes.find((x) => x.missao_id === m.id && x.dia === dia)
-      out.push({ id: `missao:${m.id}:${dia}`, titulo: m.titulo, dia, regra: regraNoDia(m, dia), pulada,
+      out.push({ id: `missao:${m.id}:${dia}`, titulo: m.titulo, dia, regra: regraNoDia(m, dia, d.config), pulada,
         feitaEm: c ? quando(c.feito_em, c.created_at) : null })
     }
   }
@@ -96,8 +96,8 @@ export function ocorrencias(d: DadosMotor, de: string, ate: string): Ocorrencia[
       id: `tarefa:${t.id}`, titulo: t.titulo, dia, pulada: false, feitaEm, ligaBuff: t.prazo === 'longo',
       passos: passosDaOcorrencia(t, feitaEm),
       regra: t.data_limite
-        ? { alvo: t.energia, peso: t.peso ?? 2, horario: t.hora, tolerancia_min: t.tolerancia_min ?? 60, gasto: t.gasto ?? 0, recupera: recuperaTipo(t.categoria) }
-        : { alvo: t.energia, peso: t.peso ?? 2, horario: null, tolerancia_min: 1440, gasto: t.gasto ?? 0, recupera: recuperaTipo(t.categoria) },
+        ? { alvo: t.energia, peso: t.peso ?? 2, horario: t.hora, tolerancia_min: t.tolerancia_min ?? 60, gasto: t.gasto ?? 0, recupera: recuperaDe(t.recupera, t.categoria, d.config) }
+        : { alvo: t.energia, peso: t.peso ?? 2, horario: null, tolerancia_min: 1440, gasto: t.gasto ?? 0, recupera: recuperaDe(t.recupera, t.categoria, d.config) },
     })
   }
   return out
@@ -153,7 +153,8 @@ export function ganhosProntos(d: DadosMotor, de: string, agora = new Date()): Ga
     ...d.conclusoes.filter((c) => c.compromisso_id && c.dia >= de).map((c) => {
       const ev = d.compromissos.find((x) => x.id === c.compromisso_id)
       const { hp, mp } = dividir(ev?.energia ?? 'mp', Math.max(0, ev?.gasto ?? 0))
-      return { id: `comp:${c.id}`, titulo: `📅 ${ev?.titulo ?? 'Compromisso'}`, quando: new Date(c.created_at), dia: c.dia, xp: c.xp, hp: -hp || 0, mp: -mp || 0 }
+      const sinal = ev?.recupera ? 1 : -1
+      return { id: `comp:${c.id}`, titulo: `📅 ${ev?.titulo ?? 'Compromisso'}`, quando: new Date(c.created_at), dia: c.dia, xp: c.xp, hp: sinal * hp || 0, mp: sinal * mp || 0 }
     }),
   ]
 }
@@ -192,7 +193,7 @@ export function previsaoHoje(d: DadosMotor, pendentes: readonly { ocorrencia: Oc
     if (!ocorreEm(c.repete, c.repete_dias ?? [], isoDia(ini), hoje)) continue
     const fim = new Date(agora); fim.setHours(ini.getHours(), ini.getMinutes() + c.duracao_min, 0, 0)
     if (fim <= agora) continue  // já passou: não é mais previsão
-    somar(c.energia ?? 'mp', c.gasto)
+    somar(c.energia ?? 'mp', c.gasto, !!c.recupera)
   }
   if (extra) somar(extra.alvo, extra.gasto, extra.recupera)
   return { hp: Math.max(0, hp), mp: Math.max(0, mp), itens }

@@ -1,42 +1,28 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
-import { CLASSES } from '../lib/game'
 import { Caixa } from '../components/ui'
-import { Sprite } from '../components/Sprite'
 import { NIVEIS_AJUDA, desligadasDoNivel } from '../lib/ajuda'
 import type { NivelAjuda } from '../lib/types'
 
 export function Criar() {
   const { criarHeroi } = useStore()
   const [nome, setNome] = useState('')
-  const [classe, setClasse] = useState<string>('arquiteto')
   const [ajuda, setAjuda] = useState<NivelAjuda>('moderado')
   const [ocupado, setOcupado] = useState(false)
 
   async function criar() {
     if (!nome.trim()) return
     setOcupado(true)
-    try { await criarHeroi(nome.trim(), classe, { ajuda, desligadas: desligadasDoNivel(ajuda) }) } finally { setOcupado(false) }
+    try { await criarHeroi(nome.trim(), 'andarilho', { ajuda, desligadas: desligadasDoNivel(ajuda) }) } finally { setOcupado(false) }
   }
 
   return (
     <div className="tela-criar">
       <Caixa>
-        <p className="dialogo">Olá! Bem-vindo ao mundo da sua própria vida. Primeiro, como devo te chamar?</p>
+        <p className="dialogo">Olá! Bem-vindo ao mundo da sua própria vida. Primeiro, como devo te chamar? (A sua classe você descobre logo depois, num teste rápido.)</p>
       </Caixa>
       <Caixa titulo="SEU NOME">
         <input className="input-grande" maxLength={24} placeholder="Nome do herói" value={nome} onChange={(e) => setNome(e.target.value)} />
-      </Caixa>
-      <Caixa titulo="ESCOLHA SUA CLASSE">
-        <div className="classes">
-          {CLASSES.map((c) => (
-            <button key={c.id} className={`classe ${classe === c.id ? 'escolhida' : ''}`} onClick={() => setClasse(c.id)}>
-              <Sprite classe={c.id} tamanho={64} pulando={classe === c.id} />
-              <strong>{c.nome}</strong>
-              <small>{c.desc}</small>
-            </button>
-          ))}
-        </div>
       </Caixa>
       <Caixa titulo="QUANTA AJUDA VOCÊ QUER?">
         <p className="sub-claro" style={{ marginTop: 0 }}>Com o TDAH, cada um precisa de um tanto. Dá para mudar depois em Herói › Ajustes.</p>

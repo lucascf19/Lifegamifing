@@ -1,6 +1,7 @@
 export type Energia = 'hp' | 'mp'
 import type { Alvo, NivelAjuda, Peso } from './motor'
 import type { TipoTarefa } from './tipos'
+import type { Perfil } from './classes'
 export type { Alvo, NivelAjuda, Peso }
 export type TipoMissao = 'rotina' | 'jornada'
 
@@ -44,6 +45,8 @@ export interface Config {
   aprendizado?: { n: Record<string, number>; dia: string; hoje: number }
   /** v6 etapa 4: quanto cada rotina fixa recarrega (refeição: cafe/almoco/jantar; higiene: banho…), aprendido. */
   recarga?: Record<string, number>
+  /** v6 etapa 5: resultado do mini teste de classe. */
+  perfil?: Perfil
   /** Máscara visual (só aparência) */
   tema?: 'escuro' | 'claro' | 'alien'
   /** Personagem escolhido para cada tema (id do desenho) */
@@ -90,6 +93,8 @@ export interface Tarefa {
   gasto?: number
   /** v23: tipo da atividade (Autocuidado/Descanso recuperam o valor do gasto) */
   categoria?: TipoTarefa | null
+  /** v24: null = automático (pelo tipo); true = recupera; false = gasta */
+  recupera?: boolean | null
   tolerancia_min: number
   /** v5: quando foi feita, se diferente de concluida_em ("esqueci de marcar") */
   feito_em: string | null
@@ -195,6 +200,8 @@ export interface Missao {
   gasto?: number
   /** v23: tipo da atividade (Autocuidado/Descanso recuperam o valor do gasto) */
   categoria?: TipoTarefa | null
+  /** v24: null = automático (pelo tipo); true = recupera; false = gasta */
+  recupera?: boolean | null
   tolerancia_min: number
   /** Rotina: dias da semana (0 = domingo … 6 = sábado). Vazio = todo dia. */
   dias: number[]
@@ -245,6 +252,8 @@ export interface Compromisso {
   /** v21: o que cansa e quanto (vale para o dono do evento) */
   energia?: Alvo
   gasto?: number
+  /** v24: true = o evento recupera em vez de gastar */
+  recupera?: boolean | null
   created_at: string
 }
 

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Alvo, Peso } from '../lib/motor'
 import { DANO_FALHA, GASTOS_RAPIDOS, PESO_NOME, XP_POR_PESO, dividir } from '../lib/motor'
-import type { Repete } from '../lib/types'
+import type { Config, Repete } from '../lib/types'
+import { gastoSugerido, perfilDe, recuperaDe } from '../lib/classes'
 import { DIAS_CURTOS } from '../lib/dates'
 import { OPCOES_REPETE, textoDuracao } from '../lib/repete'
 import { LISTA_TIPOS, TIPOS, aprenderTipo, detectarTipo, type TipoTarefa } from '../lib/tipos'
@@ -123,13 +124,25 @@ export function SeletorPeso({ peso, tolerancia, temHorario, aoMudar, soToleranci
 }
 
 /** v6: quantos pontos de energia isso gasta. Quem decide é a pessoa (0 = não gasta). */
-export function SeletorGasto({ gasto, alvo, aoMudar, recupera = false }: { gasto: number; alvo: Alvo; aoMudar: (g: number) => void; recupera?: boolean }) {
+export function SeletorGasto({ gasto, alvo, aoMudar, recupera = false, aoRecuperar, sugerido = false }: {
+  gasto: number; alvo: Alvo; aoMudar: (g: number) => void; recupera?: boolean
+  /** v6 etapa 5: escolher se o item gasta ou recupera. */
+  aoRecuperar?: (r: boolean) => void
+  /** O valor veio da sugestão da classe (a pessoa ainda não mexeu). */
+  sugerido?: boolean
+}) {
   const { hp, mp } = dividir(alvo, gasto)
   const s = recupera ? '+' : '−'
   const texto = gasto === 0 ? (recupera ? 'não mexe na energia' : 'não gasta energia') : [hp ? `${s}${hp} HP` : '', mp ? `${s}${mp} MP` : ''].filter(Boolean).join(' · ')
   return (
     <div className="campo">
       <span>{recupera ? 'Quanto recupera?' : 'Quanto gasta?'}</span>
+      {aoRecuperar && (
+        <div className="segmentos">
+          <button type="button" className={!recupera ? 'on' : ''} onClick={() => aoRecuperar(false)}>➖ Gasta</button>
+          <button type="button" className={recupera ? 'on' : ''} onClick={() => aoRecuperar(true)}>➕ Recupera</button>
+        </div>
+      )}
       <div className="pilulas">
         {GASTOS_RAPIDOS.map((g) => (
           <button key={g} type="button" className={`pilula ${gasto === g ? 'on' : ''}`} onClick={() => aoMudar(g)}>{g === 0 ? 'Nada' : g}</button>
@@ -137,7 +150,7 @@ export function SeletorGasto({ gasto, alvo, aoMudar, recupera = false }: { gasto
         <input className="gasto-num" type="number" min={0} max={100} inputMode="numeric" aria-label="Outro valor"
           value={gasto} onChange={(e) => aoMudar(Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))))} />
       </div>
-      <small className="dica">{texto}. Você decide: com o tempo dá para perceber o que realmente {recupera ? 'te recarrega' : 'te cansa'}.</small>
+      <small className="dica">{texto}.{sugerido ? ' Sugestão da sua classe: mude se quiser.' : ` Você decide: com o tempo dá para perceber o que realmente ${recupera ? 'te recarrega' : 'te cansa'}.`}</small>
     </div>
   )
 }
@@ -164,26 +177,44 @@ export function SeletorTipo({ tipo, auto, aoMudar }: { tipo: TipoTarefa | null; 
 
 /**
  * Estado do tipo num formulário: detecta pelo título enquanto a pessoa não escolher, e já ajusta o "Cansa".
+ * Etapa 5: gasta ou recupera (escolha da pessoa; senão pelo tipo e pela preferência social do teste) e,
+ * em item novo, sugere o gasto pela classe até a pessoa mexer no número.
  * `aprender()` devolve as correções novas para guardar (ou null se não houve correção).
  */
-export function useTipo(titulo: string, inicial: TipoTarefa | null | undefined, correcoes: Record<string, TipoTarefa> | undefined,
-  alvo: Alvo, setAlvo: (a: Alvo) => void, alvoInicialManual: boolean) {
-  const [tipo, setTipo] = useState<TipoTarefa | null>(inicial ?? null)
-  const [manual, setManual] = useState(!!inicial)
-  const [alvoManual, setAlvoManual] = useState(alvoInicialManual)
+export function useTipo(o: {
+  titulo: string; inicial: TipoTarefa | null | undefined; recuperaInicial: boolean | null | undefined; config: Config | undefined
+  alvo: Alvo; setAlvo: (a: Alvo) => void; editando: boolean; gasto: number; setGasto: (g: number) => void
+}) {
+  const correcoes = o.config?.tipo_palavras
+  const [tipo, setTipo] = useState<TipoTarefa | null>(o.inicial ?? null)
+  const [manual, setManual] = useState(!!o.inicial)
+  const [alvoManual, setAlvoManual] = useState(o.editando)
+  const [rec, setRec] = useState<boolean | null>(o.recuperaInicial ?? null)
+  const [gastoManual, setGastoManual] = useState(o.editando)
+  const perfil = perfilDe(o.config)
   useEffect(() => {
     if (manual) return
-    const t = detectarTipo(titulo, correcoes)
+    const t = detectarTipo(o.titulo, correcoes)
     setTipo(t)
-    if (t && !alvoManual && TIPOS[t].alvo !== alvo) setAlvo(TIPOS[t].alvo)
-  }, [titulo, manual]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (t && !alvoManual && TIPOS[t].alvo !== o.alvo) o.setAlvo(TIPOS[t].alvo)
+  }, [o.titulo, manual]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sugestao = gastoManual ? null : gastoSugerido(tipo, perfil)
+  useEffect(() => {
+    if (sugestao != null && sugestao !== o.gasto) o.setGasto(sugestao)
+  }, [sugestao]) // eslint-disable-line react-hooks/exhaustive-deps
   return {
     tipo, auto: !manual,
-    escolher: (t: TipoTarefa | null) => { setManual(true); setTipo(t); if (t) setAlvo(TIPOS[t].alvo) },
-    mudarAlvo: (a: Alvo) => { setAlvoManual(true); setAlvo(a) },
+    recupera: recuperaDe(rec, tipo, o.config),
+    /** Valor a gravar: null = automático. */
+    recuperaGravar: rec,
+    sugerido: sugestao != null && sugestao === o.gasto,
+    escolher: (t: TipoTarefa | null) => { setManual(true); setTipo(t); if (t) o.setAlvo(TIPOS[t].alvo) },
+    mudarAlvo: (a: Alvo) => { setAlvoManual(true); o.setAlvo(a) },
+    mudarGasto: (g: number) => { setGastoManual(true); o.setGasto(g) },
+    mudarRecupera: (r: boolean) => setRec(r),
     aprender: (): Record<string, TipoTarefa> | null => {
-      if (!manual || !tipo || detectarTipo(titulo, correcoes) === tipo) return null
-      return aprenderTipo(titulo, tipo, correcoes)
+      if (!manual || !tipo || detectarTipo(o.titulo, correcoes) === tipo) return null
+      return aprenderTipo(o.titulo, tipo, correcoes)
     },
   }
 }
