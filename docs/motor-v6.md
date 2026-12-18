@@ -33,7 +33,7 @@ A curva de XP só é recalibrada depois que o extrato estiver na tela.
 - Cresce com o tempo: até 1 h depois do limite −5, de 1 a 2 h −10, mais de 2 h −15 (máximo).
 - "Não vou comer" informado: dano fixo de **1 ponto**, sem crescer.
 - Comer atrasado devolve metade.
-- O dano tira **XP e HP** (não comer cansa o corpo). Padrão adotado até o usuário dizer o contrário.
+- O dano tira **XP e HP** (decidido pelo usuário: não comer cansa o corpo).
 
 ## 5. Check-in do sono (primeira coisa do dia)
 - Barra deslizante 😫 → 😄 que encaixa em 5 pontos: Péssimo 50 · Ruim 62 · Ok 75 · Bom 88 · Ótimo 100 (HP e MP iniciais).
@@ -61,6 +61,10 @@ Como o tipo é descoberto, sem digitar nada a mais:
 ### Aprendizado (sem IA, por média)
 Depois da tarefa, junto com o humor, dois toques que podem ser pulados:
 "🧠 a cabeça cansou: menos / o esperado / mais" · "💪 o corpo cansou: menos / o esperado / mais".
+**Problema relatado pelo usuário:** um pedido de humor por tarefa é demais; ele fecha a janela sem pensar,
+principalmente quando está bem. Isso também distorce o aprendizado (sobram mais respostas dos dias ruins).
+A pergunta de cansaço não pode ser mais uma janela: ela substitui ou se junta ao pedido de humor, com frequência menor (em aberto).
+
 O valor do tipo anda ~20% em direção à resposta. Em 5–10 respostas reflete a pessoa.
 Limite: não diferencia situações dentro do mesmo tipo e não entende o texto.
 Nota: Leikas & Ilmarinen 2017 viram cansaço ~3 h depois de socializar, independente de ser introvertido ou extrovertido; talvez valha perguntar também mais tarde.
@@ -89,8 +93,9 @@ Proposta com 2 eixos (4 classes; nomes reaproveitam os atuais e podem mudar):
 | Explorador do Caos | E + C | Físico (HP) | Mental (MP) | recupera MP | atividade mental |
 
 Com 3 eixos (8 classes), cada uma se divide em Planejado / Livre (lembretes e alertas mais cedo e rígidos × mais soltos).
-Recomendação: 4 classes, com o Ritmo como ajuste.
-**Em aberto:** 4 ou 8.
+**Decidido: 8 classes** (os 3 eixos). Quem já usa o app faz o mini teste na atualização
+(aviso ao abrir: "As classes mudaram, descubra a sua"), com opção de fazer depois.
+Nomes das 8 ainda a definir.
 
 ## 9. Emoções do personagem (todos os temas)
 O personagem mostra como está a energia, para ficar visual:
@@ -103,10 +108,10 @@ O personagem mostra como está a energia, para ficar visual:
 | Cabeça cansada | MP < 40 | olhos pesados, espiral ou nuvenzinha |
 | Exausto | HP e MP < 25 | sentado/deitado, "Zzz" |
 | Com sono | dívida de sono ≥ 2, de manhã | bocejo |
-| Triste | último humor registrado foi triste | lágrima (vem do humor real, não das barras) |
 
 Duas camadas: efeitos comuns a todos (animação e balãozinho) e rosto redesenhado em cada personagem
-(pixel art do escuro e do alienígena, bichinhos do claro). Substitui o emoji/frase de `humor()` em `game.ts`.
+(pixel art do escuro e do alienígena, bichinhos do claro). As emoções vêm só das barras e do sono,
+não do humor registrado (decisão do usuário: o humor serve para aprender e para métricas). Substitui o emoji/frase de `humor()` em `game.ts`.
 
 ## 10. Health Connect (Android)
 O Google Fit está sendo desativado em 2026; usar o Health Connect.
