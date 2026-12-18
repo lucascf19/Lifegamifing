@@ -4,6 +4,7 @@ import { isoDia } from '../lib/dates'
 import { temaAtual, type Tema } from '../tema/tema'
 import { Sprite } from './Sprite'
 import { Bicho } from './Bichos'
+import { desenhoDaClasse } from '../lib/classes'
 import { EMOCOES, type Emocao } from '../lib/sono'
 
 /** Personagens que dá para escolher em cada tema (só a aparência; a classe continua a mesma). */
@@ -28,14 +29,14 @@ export const PERSONAGENS: Record<Tema, { id: string; nome: string }[]> = {
   ],
 }
 
-/** Escolhido para o tema; sem escolha: no escuro, o desenho da classe; no claro, o cachorrinho;
+/** Escolhido para o tema; sem escolha: no escuro, o desenho da classe (ver CLASSES.desenho); no claro, o cachorrinho;
  *  no alienígena, o alienzinho. */
 export function personagemDe(config: Config | undefined, classe: string, tema: Tema = temaAtual()): string {
   const id = config?.personagem?.[tema]
   if (id && PERSONAGENS[tema].some((p) => p.id === id)) return id
   if (tema === 'claro') return 'cachorrinho'
   if (tema === 'alien') return 'alienzinho'
-  return classe
+  return desenhoDaClasse(classe)
 }
 
 /** Desenha um personagem pelo id (heróis em vetor no escuro e no alienígena, bichinho no claro). */
