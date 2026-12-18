@@ -32,11 +32,11 @@ export function personagemDe(config: Config | undefined, classe: string, tema: T
   return classe
 }
 
-/** Desenha um personagem pelo id (pixel art no escuro e no alienígena, bichinho no claro). */
-export function DesenhoPersonagem({ id, tamanho, pulando }: { id: string; tamanho?: number; pulando?: boolean }) {
+/** Desenha um personagem pelo id (heróis em vetor no escuro e no alienígena, bichinho no claro). */
+export function DesenhoPersonagem({ id, tamanho, pulando, emocao }: { id: string; tamanho?: number; pulando?: boolean; emocao?: Emocao }) {
   return PERSONAGENS.claro.some((p) => p.id === id)
-    ? <Bicho id={id} tamanho={tamanho} pulando={pulando} />
-    : <Sprite classe={id} tamanho={tamanho} pulando={pulando} />
+    ? <Bicho id={id} tamanho={tamanho} pulando={pulando} emocao={emocao} />
+    : <Sprite classe={id} tamanho={tamanho} pulando={pulando} emocao={emocao} />
 }
 
 /** Balãozinho de cada emoção (vale para qualquer personagem, de qualquer tema). */
@@ -47,7 +47,7 @@ const BALAO: Partial<Record<Emocao, string>> = { corpo: '💧', cabeca: '💫', 
 export function Personagem({ config, classe, tamanho, pulando, emocao }: {
   config: Config | undefined; classe: string; tamanho?: number; pulando?: boolean; emocao?: Emocao
 }) {
-  const desenho = <DesenhoPersonagem id={personagemDe(config, classe)} tamanho={tamanho} pulando={emocao ? emocao === 'radiante' : pulando} />
+  const desenho = <DesenhoPersonagem id={personagemDe(config, classe)} tamanho={tamanho} pulando={emocao ? emocao === 'radiante' : pulando} emocao={emocao} />
   if (!emocao) return desenho
   const balao = BALAO[emocao]
   return (

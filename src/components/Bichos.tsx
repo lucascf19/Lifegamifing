@@ -1,29 +1,12 @@
 // Personagens do tema claro: bichinhos fofos, desenhados aqui com formas simples (originais).
 // viewBox 100x100; contorno marrom suave em vez de preto, bochechas rosadas.
 
+import type { Emocao } from '../lib/sono'
+import { Boca, Bochechas, Olhos, Suor } from './Rosto'
+
 const CONTORNO = '#6b4a3a'
 
-function Olhos({ y = 50, dx = 11, r = 5.2 }: { y?: number; dx?: number; r?: number }) {
-  return (
-    <g>
-      <circle cx={50 - dx} cy={y} r={r} fill="#1a1a1a" />
-      <circle cx={50 + dx} cy={y} r={r} fill="#1a1a1a" />
-      <circle cx={50 - dx + 1.8} cy={y - 1.9} r={1.7} fill="#fff" />
-      <circle cx={50 + dx + 1.8} cy={y - 1.9} r={1.7} fill="#fff" />
-    </g>
-  )
-}
-
-function Bochechas({ y = 61, dx = 20 }: { y?: number; dx?: number }) {
-  return (
-    <g fill="#ff9fb8" opacity={0.75}>
-      <ellipse cx={50 - dx} cy={y} rx={5.5} ry={3.4} />
-      <ellipse cx={50 + dx} cy={y} rx={5.5} ry={3.4} />
-    </g>
-  )
-}
-
-export function Cachorrinho() {
+export function Cachorrinho({ emocao = 'bem' }: { emocao?: Emocao }) {
   return (
     <g stroke={CONTORNO} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round">
       {/* corpinho e patas */}
@@ -40,17 +23,22 @@ export function Cachorrinho() {
       {/* coleira */}
       <path d="M31 73 Q50 82 69 73" fill="none" stroke="#ff8fab" strokeWidth={5} />
       <circle cx={50} cy={80} r={4} fill="#ffd25c" />
-      <g stroke="none"><Olhos y={49} /></g>
+      <g stroke="none"><Olhos y={49} emocao={emocao} /></g>
       {/* focinho */}
       <ellipse cx={50} cy={60} rx={5.6} ry={4} fill="#3a2a24" stroke="none" />
-      <path d="M43 64 Q46.5 68 50 64.5 Q53.5 68 57 64" fill="none" strokeWidth={2} />
-      <path d="M48 66.5 Q50 72 52 66.5" fill="#ff8fab" strokeWidth={1.4} />
-      <g stroke="none"><Bochechas y={60} dx={21} /></g>
+      {emocao === 'bem' ? (
+        <>
+          <path d="M43 64 Q46.5 68 50 64.5 Q53.5 68 57 64" fill="none" strokeWidth={2} />
+          <path d="M48 66.5 Q50 72 52 66.5" fill="#ff8fab" strokeWidth={1.4} />
+        </>
+      ) : <Boca y={64} emocao={emocao} />}
+      {emocao !== 'exausto' && emocao !== 'cabeca' && <g stroke="none"><Bochechas y={60} dx={21} /></g>}
+      {emocao === 'corpo' && <Suor x={76} y={28} />}
     </g>
   )
 }
 
-export function Gatinho() {
+export function Gatinho({ emocao = 'bem' }: { emocao?: Emocao }) {
   return (
     <g stroke={CONTORNO} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round">
       {/* rabinho e corpinho */}
@@ -73,27 +61,30 @@ export function Gatinho() {
       {/* lacinho */}
       <path d="M62 22 L70 18 L70 28 Z M62 22 L54 18 L54 28 Z" fill="#ff8fab" strokeWidth={1.6} />
       <circle cx={62} cy={23} r={2.4} fill="#ff6f96" strokeWidth={1.2} />
-      <g stroke="none"><Olhos y={51} dx={12} r={5.6} /></g>
+      <g stroke="none"><Olhos y={51} dx={12} r={5.6} emocao={emocao} /></g>
       {/* narizinho e boquinha "w" */}
       <path d="M47 58 L53 58 L50 61.5 Z" fill="#ff8fab" strokeWidth={1.4} />
-      <path d="M44 63 Q47 67 50 63 Q53 67 56 63" fill="none" strokeWidth={2} />
+      {emocao === 'bem'
+        ? <path d="M44 63 Q47 67 50 63 Q53 67 56 63" fill="none" strokeWidth={2} />
+        : <Boca y={63} emocao={emocao} />}
       {/* bigodes */}
       <g strokeWidth={1.4} opacity={0.7}>
         <path d="M30 58 L16 55" /><path d="M30 62 L16 64" />
         <path d="M70 58 L84 55" /><path d="M70 62 L84 64" />
       </g>
-      <g stroke="none"><Bochechas y={62} dx={20} /></g>
+      {emocao !== 'exausto' && emocao !== 'cabeca' && <g stroke="none"><Bochechas y={62} dx={20} /></g>}
+      {emocao === 'corpo' && <Suor x={80} y={34} />}
     </g>
   )
 }
 
-export const BICHOS: Record<string, () => JSX.Element> = { cachorrinho: Cachorrinho, gatinho: Gatinho }
+export const BICHOS: Record<string, (p: { emocao?: Emocao }) => JSX.Element> = { cachorrinho: Cachorrinho, gatinho: Gatinho }
 
-export function Bicho({ id, tamanho = 96, pulando = false }: { id: string; tamanho?: number; pulando?: boolean }) {
+export function Bicho({ id, tamanho = 96, pulando = false, emocao }: { id: string; tamanho?: number; pulando?: boolean; emocao?: Emocao }) {
   const Desenho = BICHOS[id] ?? Cachorrinho
   return (
     <svg className={pulando ? 'sprite bicho pulando' : 'sprite bicho'} viewBox="0 0 100 100" width={tamanho} height={tamanho} aria-hidden>
-      <Desenho />
+      <Desenho emocao={emocao} />
     </svg>
   )
 }

@@ -1,7 +1,8 @@
 // Ponte entre os dados do app (store) e o motor puro (motor.ts).
 // Monta as ocorrências e os ganhos prontos a partir das tabelas; o motor faz o resto.
 import type { Agua, Compromisso, Conclusao, Config, Dose, Missao, MissaoRegra, Registro, Tarefa } from './types'
-import { cfg, horarioNoDia, rotinaDoDia } from './game'
+import { cfg, horarioNoDia, ligada, rotinaDoDia } from './game'
+import { danosRefeicao, REFEICOES_DESDE } from './refeicoes'
 import { deIsoDia, isoDia, somaDias } from './dates'
 import {
   alertas, avaliar, dividir, estadoDe, limiteDe, escudosAgora, simularDia, REGRA_PADRAO,
@@ -106,7 +107,27 @@ const NOME_REGISTRO: Record<string, string> = { refeicao: '🍽 Refeição', hig
  * água só dá XP, e bater a meta do dia recupera HP_META_AGUA uma vez; refeição e higiene RECUPERAM;
  * remédio e sono só dão XP (o sono vira o começo do dia); evento GASTA o que a pessoa disse nele.
  */
-export function ganhosProntos(d: DadosMotor, de: string): GanhoPronto[] {
+/** v6 etapa 2: dano das refeições não registradas (e devolução ao comer atrasado), de `de` até hoje. */
+export function danosRefeicoes(d: DadosMotor, de: string, agora: Date): GanhoPronto[] {
+  if (!ligada(d.config, 'refeicao')) return []
+  const horas = cfg(d.config).refeicoes as Record<string, string>
+  const escudos = new Set(d.escudos)
+  const hoje = isoDia(agora)
+  const out: GanhoPronto[] = []
+  for (let dia = de < REFEICOES_DESDE ? REFEICOES_DESDE : de; dia <= hoje; dia = isoDia(somaDias(deIsoDia(dia), 1))) {
+    for (const item of ['cafe', 'almoco', 'jantar']) {
+      const r = d.registros.find((x) => x.dia === dia && x.tipo === 'refeicao' && x.item === item)
+      out.push(...danosRefeicao({
+        dia, item, horario: horas[item] ?? '12:00', agora, escudo: escudos.has(dia),
+        comidaEm: r && !r.pulada ? new Date(r.created_at) : null,
+        puladaEm: r?.pulada ? new Date(r.created_at) : null,
+      }))
+    }
+  }
+  return out
+}
+
+export function ganhosProntos(d: DadosMotor, de: string, agora = new Date()): GanhoPronto[] {
   const agua = d.agua.filter((a) => a.dia >= de).sort((a, b) => a.created_at.localeCompare(b.created_at))
   const metaBatida: GanhoPronto[] = []
   if (d.metaAguaMl && d.metaAguaMl > 0) {
@@ -122,7 +143,8 @@ export function ganhosProntos(d: DadosMotor, de: string): GanhoPronto[] {
     ...agua.map((a) => ({ id: `agua:${a.id}`, titulo: '💧 Água', quando: new Date(a.created_at), dia: a.dia, xp: a.xp, hp: 0, mp: 0 })),
     ...metaBatida,
     ...d.doses.filter((x) => x.dia >= de && !x.pulada).map((x) => ({ id: `dose:${x.id}`, titulo: '💊 Remédio', quando: new Date(x.tomado_em), dia: x.dia, xp: x.xp, hp: 0, mp: 0 })),
-    ...d.registros.filter((r) => r.dia >= de).map((r) => ({ id: `reg:${r.id}`, titulo: NOME_REGISTRO[r.tipo] ?? r.tipo, quando: new Date(r.created_at), dia: r.dia, xp: r.xp,
+    ...danosRefeicoes(d, de, agora),
+    ...d.registros.filter((r) => r.dia >= de && !r.pulada).map((r) => ({ id: `reg:${r.id}`, titulo: NOME_REGISTRO[r.tipo] ?? r.tipo, quando: new Date(r.created_at), dia: r.dia, xp: r.xp,
       hp: r.tipo === 'sono' ? 0 : r.hp, mp: r.tipo === 'sono' ? 0 : r.mp })),
     ...d.conclusoes.filter((c) => c.compromisso_id && c.dia >= de).map((c) => {
       const ev = d.compromissos.find((x) => x.id === c.compromisso_id)
@@ -152,7 +174,7 @@ export function motorHoje(d: DadosMotor, agora = new Date(), maxAlertas = 2, ini
   const ns = noites(d)
   const meta = cfg(d.config).meta_sono_h
   const inicio = inicioDoDia(ns, hoje, meta)
-  const { avaliacoes, estado, lancamentos } = estadoDe(hoje, { ocorrencias: ocs, ganhosProntos: ganhosProntos(d, de), escudos, agora, inicio })
+  const { avaliacoes, estado, lancamentos } = estadoDe(hoje, { ocorrencias: ocs, ganhosProntos: ganhosProntos(d, de, agora), escudos, agora, inicio })
 
   // XP: o total do banco (xp_total) traz o XP gravado pelo cálculo antigo nas missões/tarefas.
   // Troca, a partir de `de`, o gravado pelo calculado (com peso, bônus e exaustão).
@@ -160,7 +182,8 @@ export function motorHoje(d: DadosMotor, agora = new Date(), maxAlertas = 2, ini
   const xpPorDia: Record<string, number> = {}
   for (let x = de; x <= hoje; x = isoDia(somaDias(deIsoDia(x), 1))) {
     const e = x === hoje ? estado : simularDia(x, lancamentos, escudos.has(x), undefined, inicioDoDia(ns, x, meta))
-    xpMotor += e.lancamentos.filter((l) => l.ref.startsWith('missao:') || l.ref.startsWith('tarefa:')).reduce((s, l) => s + l.xp, 0)
+    // Refeições: o dano não é gravado no banco, então entra aqui (não está no xp_total).
+    xpMotor += e.lancamentos.filter((l) => l.ref.startsWith('missao:') || l.ref.startsWith('tarefa:') || l.ref.startsWith('refeicao:')).reduce((s, l) => s + l.xp, 0)
     xpPorDia[x] = e.xpRecompensa
     if (inicioSemana && x >= inicioSemana) xpSemana += e.xpRecompensa
   }
