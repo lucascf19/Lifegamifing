@@ -211,8 +211,18 @@ Uso planejado:
 - passos → gasto de HP em dias de muito movimento.
 Guardar no Supabase **só resumos** (horário de dormir/acordar, passos do dia, exercícios e duração), autorizado pelo usuário.
 Ler pelos totais agregados do Health Connect, que já respeitam a ordem de prioridade das fontes e não contam em dobro.
-Plugins candidatos: `@capacitor/health-fitness` (oficial), `@capgo/capacitor-health`, `@capawesome-team/capacitor-health`.
-Teste só no aparelho (o SDK do Android não baixa no container).
+### Feito na etapa 6
+- Plugin `@capgo/capacitor-health` 8.14.1 (o oficial 1.x não lê treinos no Android; os mais novos pedem Capacitor 9).
+  minSdk 26. O app pede só leitura de passos, sono e treinos; as outras permissões que o plugin declara são removidas no manifest.
+- Tabela `saude_dia` (v26): um resumo por dia. Sincroniza os últimos 7 dias ao abrir/voltar ao app (no máximo a cada 15 min)
+  e em Herói › Health Connect › Atualizar agora.
+- **Passos** (decisão do usuário: gasta e dá XP): até 6.000 nada; a cada 2.000 acima, −2 HP (máx. −20); bater a meta
+  (padrão 8.000, ajustável) dá +10 XP.
+- **Treinos** (vira item Físico feito): +25 XP (como Moderado) e −10 HP a cada 30 min; o resumo da noite ajusta esse
+  valor (`config.recarga.treino`). O mesmo treino vindo de dois apps conta uma vez (fica o mais longo).
+- **Sono**: o check-in da manhã vem com dormir/acordar da noite principal (a sessão mais longa que terminou entre 0h e 16h);
+  a qualidade continua sendo da pessoa.
+- Política de privacidade atualizada (seção 2) e ligada à tela de permissões do Health Connect.
 
 ## Etapas
 1. Check-in do sono, dívida de sono e barras que descem; extrato do dia; emoções (camada comum a todos os personagens);

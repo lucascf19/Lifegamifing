@@ -47,6 +47,8 @@ export interface Config {
   recarga?: Record<string, number>
   /** v6 etapa 5: resultado do mini teste de classe. */
   perfil?: Perfil
+  /** v6 etapa 6: Health Connect (só Android). */
+  saude?: { ligado: boolean; meta_passos?: number }
   /** Máscara visual (só aparência) */
   tema?: 'escuro' | 'claro' | 'alien'
   /** Personagem escolhido para cada tema (id do desenho) */

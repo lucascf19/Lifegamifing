@@ -13,6 +13,7 @@ import type { Config, RotinaFixa } from '../lib/types'
 import { Barra, Caixa, Modal, Vazio } from '../components/ui'
 import { OQueTeCansa } from '../components/Aprendizado'
 import { ListaClasses, TesteClasse } from '../components/TesteClasse'
+import { SaudeConfig } from '../components/SaudeConfig'
 import { classeDe } from '../lib/classes'
 import { DesenhoPersonagem, Personagem, PERSONAGENS, personagemDe } from '../components/Personagem'
 import { TEMAS, aplicarTema, temaAtual, type Tema } from '../tema/tema'
@@ -50,6 +51,7 @@ export function Heroi() {
   const [motorCfg, setMotorCfg] = useState(false)
   const [cansaco, setCansaco] = useState(false)
   const [teste, setTeste] = useState(false)
+  const [saudeCfg, setSaudeCfg] = useState(false)
   const [ajudaCfg, setAjudaCfg] = useState(false)
   const [visualCfg, setVisualCfg] = useState(false)
   const [periodo, setPeriodo] = useState(30)
@@ -215,6 +217,7 @@ export function Heroi() {
         <button className="btn" onClick={() => setAjudaCfg(true)}>🧠 Nível de ajuda: {NIVEIS_AJUDA.find((n) => n.id === nivelAjuda(heroi?.config))?.nome}</button>
         <button className="btn" onClick={() => setMotorCfg(true)}>🎲 Modo RPG: {motorLigado(heroi?.config) ? 'ligado' : 'desligado'}</button>
         {motorLigado(heroi?.config) && <button className="btn" onClick={() => setCansaco(true)}>😓 O que te cansa</button>}
+        {motorLigado(heroi?.config) && <button className="btn" onClick={() => setSaudeCfg(true)}>❤ Health Connect: {heroi?.config?.saude?.ligado ? 'ligado' : 'desligado'}</button>}
         <button className="btn" onClick={alternarEscudo}>{escudos.includes(hoje) ? '🛡 Desligar Modo Recuperação' : '🛡 Ativar Modo Recuperação hoje'}</button>
         <small className="sub-claro">Modo Recuperação (escudo): um dia que não conta. Nada tira XP (a energia continua real), o que fizer ainda dá XP, nenhuma notificação toca e a sequência não quebra. Você ganha 1 por semana (toda segunda) e guarda até 2.</small>
         {perm === 'web' ? (
@@ -256,6 +259,7 @@ export function Heroi() {
       {adiarCfg && <ConfigAdiar aoFechar={() => setAdiarCfg(false)} />}
       {cansaco && <OQueTeCansa aoFechar={() => setCansaco(false)} />}
       {teste && <TesteClasse aoFechar={() => setTeste(false)} />}
+      {saudeCfg && <SaudeConfig aoFechar={() => setSaudeCfg(false)} />}
       {motorCfg && <ConfigMotor aoFechar={() => setMotorCfg(false)} />}
       {ajudaCfg && <ConfigAjuda aoFechar={() => setAjudaCfg(false)} />}
       {visualCfg && <ConfigVisual aoFechar={() => setVisualCfg(false)} />}
