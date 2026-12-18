@@ -1,0 +1,104 @@
+# Motor v6: energia que se gasta, sono, perfil de cansaço e classes
+
+Status: **desenho, sem código ainda.** Substitui o motor v5 (`docs/motor-v5.md`), que ficou ligado por dias sem efeito perceptível.
+
+## Princípio
+HP (corpo) e MP (mente) deixam de ser prêmio e passam a ser **energia**:
+- o dia **começa cheio**, conforme o sono;
+- as tarefas **gastam** conforme o esforço e o tipo;
+- comer, beber água, pausas e o que descansa a pessoa **recuperam**;
+- **nada é bloqueado**: o objetivo é autorregulação, perceber o que cansa de verdade.
+
+O XP continua sendo o prêmio e passa a ter **perdas visíveis**.
+
+## 1. Importância × Esforço (campos separados)
+| Campo | Define | Valores |
+|---|---|---|
+| **Importância** (o "peso" do v5) | XP e o que acontece se não fizer | 1 Leve · 2 Moderado · 3 Alto · 4 Crítico |
+| **Esforço** (novo) | quanto gasta de HP/MP | leve · médio · pesado |
+
+Itens já existentes ganham esforço **médio**.
+Exemplo: remédio = importância 4, esforço leve.
+
+## 2. Atraso e falha tiram XP, não energia
+Deixar de fazer não gasta energia. Atraso e falha passam a tirar XP (os valores de dano do v5 viram XP).
+
+## 3. Extrato do dia
+Lista visível de tudo que mudou, por exemplo:
+`+25 XP Lavar louça` · `−10 XP atraso: Ligar banco` · `−15 HP almoço não registrado` · `−15 HP/MP dívida de sono`.
+A curva de XP só é recalibrada depois que o extrato estiver na tela.
+
+## 4. Refeições
+- O dano começa depois do **horário + tolerância**.
+- Cresce com o tempo: até 1 h depois do limite −5, de 1 a 2 h −10, mais de 2 h −15 (máximo).
+- "Não vou comer" informado: dano fixo de **1 ponto**, sem crescer.
+- Comer atrasado devolve metade.
+- **Em aberto:** o dano tira XP e HP, ou só XP.
+
+## 5. Check-in do sono (primeira coisa do dia)
+- Barra deslizante 😫 → 😄 que encaixa em 5 pontos: Péssimo 50 · Ruim 62 · Ok 75 · Bom 88 · Ótimo 100 (HP e MP iniciais).
+- Embaixo: horário em que dormiu e acordou (preenchido pelo Health Connect quando houver dado; editável).
+- Opcional: "acordei com o corpo cansado" / "com a cabeça cansada" → só aquela barra perde mais 15.
+
+### Dívida de sono
+Base: Van Dongen et al. 2003 (Sleep 26:117) — restrição crônica acumula prejuízo e a pessoa mal percebe. Por isso conta também as **horas** e não só a sensação.
+- Noite **ruim**: barra em Ruim/Péssimo **ou** mais de 1 h abaixo de `meta_sono_h`.
+- Noite **boa**: barra em Bom/Ótimo **e** no máximo 30 min abaixo da meta.
+- Ruim soma 1, boa tira 1, ok não muda. Máximo 4.
+- Cada ponto tira **5 de HP e 5 de MP** no começo do dia (até −20). Piso: começar com pelo menos 30.
+- Na tela, explicativo: "🛌 Dívida de sono: 3 noites → −15 hoje. Cada noite boa paga 1."
+
+## 6. Tipos de tarefa e perfil de cansaço
+Cada tarefa tem um **tipo**: Físico · Mental · Social · Autocuidado · Descanso.
+Cada pessoa tem uma **tabela** que diz quanto cada tipo gasta ou recupera de HP e de MP.
+(Ex.: Social gasta muito MP para o usuário; para a Irene gasta pouco ou recupera.)
+
+Como o tipo é descoberto, sem digitar nada a mais:
+1. lista de palavras (offline, sem custo);
+2. o app lembra as correções do usuário (mudou "Ver sogra" para Social → "sogra" fica lembrada);
+3. o Claude, pelo conector MCP, pode mandar o tipo ao criar o item.
+
+### Aprendizado (sem IA, por média)
+Depois da tarefa, junto com o humor, dois toques que podem ser pulados:
+"🧠 a cabeça cansou: menos / o esperado / mais" · "💪 o corpo cansou: menos / o esperado / mais".
+O valor do tipo anda ~20% em direção à resposta. Em 5–10 respostas reflete a pessoa.
+Limite: não diferencia situações dentro do mesmo tipo e não entende o texto.
+Nota: Leikas & Ilmarinen 2017 viram cansaço ~3 h depois de socializar, independente de ser introvertido ou extrovertido; talvez valha perguntar também mais tarde.
+
+## 7. Alerta de excesso
+"Previsão do dia": soma do gasto das tarefas de hoje × barra atual.
+Ex.: "As tarefas de hoje gastam uns 120 de MP e você tem 80. Quer mover alguma?"
+Nas primeiras semanas a previsão é grosseira.
+
+## 8. Classes por eixos e mini teste
+Formato inspirado nos testes de "16 tipos" (perguntas, resultado em letras, classe sugerida e "não me identifico"),
+mas com eixos que mudam o app. Não é apresentado como ciência.
+- **Social**: I recarrega sozinho / E recarrega com gente → se Social gasta ou recupera MP.
+- **Fôlego**: M mente forte / C corpo forte → qual barra gasta menos.
+- (Opcional) **Ritmo**: P planejado / L livre → lembretes e alertas.
+
+Classe = ponto forte + ponto a treinar. Ex. IM (o usuário): mental gasta pouco, Social gasta muito MP,
+físico gasta mais HP no começo, e atividade física diária dá **XP de treino** extra; com o uso o custo do físico cai.
+**Em aberto:** 2 eixos (4 classes) ou 3 eixos (8 classes).
+
+## 9. Health Connect (Android)
+O Google Fit está sendo desativado em 2026; usar o Health Connect.
+No celular do usuário (conferido em 2026-12-18):
+- **Sono**: fontes Haylou Fun (relógio Haylou Solar Plus 3) e Google Fit.
+- **Atividade**: calorias, distância, exercícios, intensidade, passos, velocidade. Fontes: Haylou Fun, o celular, Google Fit, Gym Day, Calisteniapp.
+
+Uso planejado:
+- sono → preenche horários do check-in e a dívida de sono (a sensação continua sendo do usuário);
+- exercícios (Gym Day, Calisteniapp) → marcam a atividade física do dia sozinhos;
+- passos → gasto de HP em dias de muito movimento.
+Ler pelos totais agregados do Health Connect, que já respeitam a ordem de prioridade das fontes e não contam em dobro.
+Plugins candidatos: `@capacitor/health-fitness` (oficial), `@capgo/capacitor-health`, `@capawesome-team/capacitor-health`.
+Teste só no aparelho (o SDK do Android não baixa no container).
+
+## Etapas
+1. Check-in do sono, dívida de sono e barras que descem; extrato do dia.
+2. Importância × esforço; atraso e refeições tirando XP.
+3. Tipos de tarefa com lista de palavras; alerta de excesso.
+4. Aprendizado pelo humor.
+5. Mini teste e classes novas.
+6. Health Connect.
