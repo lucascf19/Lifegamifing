@@ -1,6 +1,6 @@
 export type Energia = 'hp' | 'mp'
-import type { Alvo, NivelAjuda, Peso } from './motor'
-export type { Alvo, NivelAjuda, Peso }
+import type { Alvo, Esforco, NivelAjuda, Peso } from './motor'
+export type { Alvo, Esforco, NivelAjuda, Peso }
 export type TipoMissao = 'rotina' | 'jornada'
 
 export interface Heroi {
@@ -54,6 +54,10 @@ export interface Registro {
   xp: number
   hp: number
   mp: number
+  /** v20 (sono): 0 Péssimo … 4 Ótimo; null = registro sem check-in */
+  qualidade?: number | null
+  corpo_cansado?: boolean
+  cabeca_cansada?: boolean
   created_at: string
 }
 
@@ -71,6 +75,8 @@ export interface Tarefa {
   energia: Alvo
   /** v5: 1 Leve · 2 Moderado · 3 Alto · 4 Crítico */
   peso: Peso
+  /** v20: quanto gasta de energia (1 leve · 2 médio · 3 pesado) */
+  esforco?: Esforco
   tolerancia_min: number
   /** v5: quando foi feita, se diferente de concluida_em ("esqueci de marcar") */
   feito_em: string | null
@@ -172,6 +178,8 @@ export interface Missao {
   dificuldade: 1 | 2 | 3
   /** v5 */
   peso: Peso
+  /** v20: quanto gasta de energia (1 leve · 2 médio · 3 pesado) */
+  esforco?: Esforco
   tolerancia_min: number
   /** Rotina: dias da semana (0 = domingo … 6 = sábado). Vazio = todo dia. */
   dias: number[]

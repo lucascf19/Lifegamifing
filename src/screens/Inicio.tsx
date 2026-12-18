@@ -19,6 +19,9 @@ import { tarefasUrgentes } from '../lib/urgentes'
 import type { Tarefa } from '../lib/types'
 import { motorHoje, motorLigado } from '../lib/motorApp'
 import { contasDoDia } from '../lib/financeiro'
+import { CheckinSono, faltaCheckin } from '../components/CheckinSono'
+import { emocao as emocaoDe, DIVIDA_POR_NOITE, EMOCOES, QUALIDADES } from '../lib/sono'
+import type { Lancamento } from '../lib/motor'
 import { ListaContas, MesConta } from './Financeiro'
 import type { ContaMes } from '../lib/types'
 
@@ -31,13 +34,22 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
   const [aberto, setAberto] = useState<ItemAberto | null>(null)
   const [mudarData, setMudarData] = useState<Tarefa | null>(null)
   const [contaAberta, setContaAberta] = useState<ContaMes | null>(null)
+  const [checkin, setCheckin] = useState(false)
+  const v6 = motorLigado(heroi?.config)
 
-  // Pergunta de humor do dia: uma vez por dia, ao abrir o app (pode pular).
+  // v6: o check-in do sono é a primeira coisa do dia (e substitui a pergunta de humor do dia).
   useEffect(() => {
+    if (v6 && faltaCheckin(store.registros)) setCheckin(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hoje, v6, store.registros.length])
+
+  // Pergunta de humor do dia: uma vez por dia, ao abrir o app (pode pular). No v6, quem faz isso é o check-in do sono.
+  useEffect(() => {
+    if (v6) return
     const jaRespondeu = humores.some((h) => h.dia === hoje && h.origem === 'diario')
     if (!jaRespondeu && localStorage.getItem('humor-diario') !== hoje && !pedidoHumor) pedirHumor('diario')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hoje])
+  }, [hoje, v6])
 
   if (!heroi) return null
   const agora = new Date()
@@ -54,6 +66,8 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
     alternarEscudo()
   }
   const h = humor(hp, mp)
+  const emo = mt ? emocaoDe(hp, mp, mt.inicio.divida, agora.getHours()) : null
+  const frase = emo ? EMOCOES[emo].frase : h.frase
   const streak = sequencia(pontos, agora, escudos)
   const buff = buffAtivo(tarefas)
   const recuperacao = escudos.includes(hoje)
@@ -109,8 +123,8 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
             <Barra rotulo="XP" valor={lv.xpNoNivel} max={lv.xpNecessario} tipo="xp" />
           </div>
           <div className="status-sprite">
-            <Personagem config={heroi.config} classe={heroi.classe} tamanho={84} pulando={!recuperacao} />
-            <span className="humor">{humorHoje ? sentimento(humorHoje.sentimento).emoji : h.emoji}</span>
+            <Personagem config={heroi.config} classe={heroi.classe} tamanho={84} pulando={!recuperacao} emocao={emo ?? undefined} />
+            {!emo && <span className="humor">{humorHoje ? sentimento(humorHoje.sentimento).emoji : h.emoji}</span>}
           </div>
         </div>
         <div className="chips">
@@ -135,12 +149,13 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
       {mt ? (
         <Caixa escura>
           {recuperacao ? (
-            <p className="dialogo">🛡 ESCUDO ATIVO. Hoje é um dia que não conta: nada tira energia (nem o crítico), o que você fizer ainda dá XP e nenhuma notificação toca.</p>
+            <p className="dialogo">🛡 ESCUDO ATIVO. Hoje é um dia que não conta: nada tira XP (nem o crítico), o que você fizer ainda dá XP e nenhuma notificação toca. A energia continua real: descanse.</p>
           ) : mt.alertas.length ? (
             mt.alertas.map((a) => <p key={a.texto} className={`dialogo alerta-${a.tipo}`}>{a.texto}</p>)
           ) : (
-            <p className="dialogo">{heroi.nome.toUpperCase()} {h.frase}</p>
+            <p className="dialogo">{heroi.nome.toUpperCase()} {frase}</p>
           )}
+          {!mt.inicio.checkin && <button className="btn btn-link" onClick={() => setCheckin(true)}>🌙 Fazer o check-in do sono</button>}
           {recuperacao ? <button className="btn btn-link" onClick={usarEscudo}>Desligar escudo (a carga volta)</button>
             : mt.escudo.saldo > 0 && (mt.estado.exausto || hp + mp < 110 || mt.alertas.some((a) => a.tipo === 'escudo'))
               && <button className="btn btn-link" onClick={usarEscudo}>Dia difícil? Usar 🛡 escudo ({mt.escudo.saldo})</button>}
@@ -156,6 +171,9 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
           {hp + mp < 110 && <button className="btn btn-link" onClick={alternarEscudo}>Dia difícil? Ativar 🛡 Modo Recuperação</button>}
         </Caixa>
       )}
+
+      {mt && <Extrato lancamentos={mt.estado.lancamentos} inicio={mt.inicio} qualidade={store.registros.find((r) => r.dia === hoje && r.tipo === 'sono')?.qualidade ?? null} />}
+      {checkin && mt && <CheckinSono divida={mt.inicio.divida} aoFechar={() => setCheckin(false)} />}
 
       <PerdidosEscudo />
       <LembretesDia dia={isoDia()} />
@@ -327,4 +345,51 @@ function textoTempoCurto(min: number): string {
 function Linha({ tarefa, aoDeslizar, className = '', children }: { tarefa: Tarefa | null; aoDeslizar: (t: Tarefa) => void; className?: string; children: ReactNode }) {
   if (!tarefa) return <li className={`item ${className}`}>{children}</li>
   return <LinhaDeslizar className={className} aoDeslizar={() => aoDeslizar(tarefa)}>{children}</LinhaDeslizar>
+}
+
+const sinal = (n: number) => (n > 0 ? `+${n}` : `${n}`)
+const NOME_TIPO: Record<string, string> = { atraso: '⏰ Atraso: ', falha: '✖ Não feito: ' }
+
+/** v6: extrato do dia, para ver o que mexeu no HP, no MP e no XP. */
+function Extrato({ lancamentos, inicio, qualidade }: {
+  lancamentos: Lancamento[]; inicio: { hp: number; mp: number; base: number; divida: number; checkin: boolean }; qualidade: number | null | undefined
+}) {
+  const [aberto, setAberto] = useState(false)
+  const linhas = [...lancamentos].filter((l) => l.xp || l.hp || l.mp).reverse()
+  const tot = lancamentos.reduce((s, l) => ({ xp: s.xp + l.xp, hp: s.hp + l.hp, mp: s.mp + l.mp }), { xp: 0, hp: 0, mp: 0 })
+  const valores = (x: { xp: number; hp: number; mp: number }) => (
+    <span className="ext-valores">
+      {x.xp ? <span className={x.xp < 0 ? 'neg' : 'pos'}>{sinal(x.xp)} XP </span> : null}
+      {x.hp ? <span className={x.hp < 0 ? 'neg' : 'pos'}>{sinal(x.hp)} HP </span> : null}
+      {x.mp ? <span className={x.mp < 0 ? 'neg' : 'pos'}>{sinal(x.mp)} MP</span> : null}
+    </span>
+  )
+  const q = qualidade != null ? QUALIDADES[qualidade] : null
+  return (
+    <Caixa titulo="📜 EXTRATO DE HOJE">
+      <button className="btn btn-link" onClick={() => setAberto((x) => !x)} aria-expanded={aberto}>
+        {aberto ? '▴' : '▾'} Hoje até agora: {valores(tot)}{!tot.xp && !tot.hp && !tot.mp ? 'nada ainda' : ''}
+      </button>
+      {aberto && (
+        <ul className="extrato">
+          {linhas.map((l, i) => (
+            <li key={`${l.ref}-${l.tipo}-${i}`}>
+              <span><span className="ext-hora">{hora(l.quando)}</span>{NOME_TIPO[l.tipo] ?? ''}{l.titulo || '—'}{l.mods.includes('buff') ? ' ★' : ''}</span>
+              {valores(l)}
+            </li>
+          ))}
+          <li>
+            <span>🌙 Começo do dia{q ? ` · sono ${q.nome.toLowerCase()} ${q.emoji}` : ' · sem check-in (valor padrão)'}</span>
+            <span className="ext-valores">{inicio.hp} HP · {inicio.mp} MP</span>
+          </li>
+          {inicio.divida > 0 && (
+            <li>
+              <span>🛌 Dívida de sono: {inicio.divida} {inicio.divida === 1 ? 'noite' : 'noites'} (cada noite boa paga 1)</span>
+              <span className="ext-valores neg">−{inicio.divida * DIVIDA_POR_NOITE} HP/MP</span>
+            </li>
+          )}
+        </ul>
+      )}
+    </Caixa>
+  )
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { Alvo, Peso } from '../lib/motor'
-import { DANO_FALHA, PESO_NOME, XP_POR_PESO } from '../lib/motor'
+import type { Alvo, Esforco, Peso } from '../lib/motor'
+import { DANO_FALHA, ESFORCO_NOME, GASTO_POR_ESFORCO, PESO_NOME, XP_POR_PESO, dividir } from '../lib/motor'
 import type { Repete } from '../lib/types'
 import { DIAS_CURTOS } from '../lib/dates'
 import { OPCOES_REPETE, textoDuracao } from '../lib/repete'
@@ -76,7 +76,7 @@ export const textoTolerancia = (m: number) => (m === 0 ? 'sem tolerância' : m <
 export function SeletorAlvo({ alvo, aoMudar }: { alvo: Alvo; aoMudar: (a: Alvo) => void }) {
   return (
     <div className="campo">
-      <span>Recupera</span>
+      <span>Cansa</span>
       <div className="segmentos">
         <button type="button" className={alvo === 'hp' ? 'on hp' : ''} onClick={() => aoMudar('hp')}>♥ Corpo<br /><small>HP</small></button>
         <button type="button" className={alvo === 'mp' ? 'on mp' : ''} onClick={() => aoMudar('mp')}>✦ Mente<br /><small>MP</small></button>
@@ -94,7 +94,7 @@ export function SeletorPeso({ peso, tolerancia, temHorario, aoMudar, soToleranci
   const [abrir, setAbrir] = useState(false)
   return (
     <div className="campo">
-      <span>{soTolerancia ? 'Tolerância' : 'Peso'}</span>
+      <span>{soTolerancia ? 'Tolerância' : 'Importância'}</span>
       {!soTolerancia && <div className="segmentos peso">
         {([1, 2, 3, 4] as const).map((p) => (
           <button key={p} type="button" className={peso === p ? `on peso-${p}` : ''} onClick={() => aoMudar(p, tolerancia)}>
@@ -103,7 +103,7 @@ export function SeletorPeso({ peso, tolerancia, temHorario, aoMudar, soToleranci
         ))}
       </div>}
       <small className="dica">
-        {soTolerancia ? 'Cada passo que atrasar perde conforme o próprio peso.' : peso === 4 ? '🔒 Crítico: o escudo não protege e "não vou hoje" não livra.' : `Se não fizer: −${DANO_FALHA[peso]} de energia.`}{' '}
+        {soTolerancia ? 'Cada passo que atrasar perde conforme o próprio peso.' : peso === 4 ? '🔒 Crítico: o escudo não protege e "não vou hoje" não livra.' : `Se não fizer: −${DANO_FALHA[peso]} XP.`}{' '}
         <button type="button" className="btn-inline" onClick={() => setAbrir((x) => !x)}>
           ⏳ Tolerância: {textoTolerancia(tolerancia)}{temHorario ? ' depois do horário' : ' depois do fim do dia'} {abrir ? '▴' : '▾'}
         </button>
@@ -117,6 +117,27 @@ export function SeletorPeso({ peso, tolerancia, temHorario, aoMudar, soToleranci
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** v6: quanto a tarefa GASTA de energia (separado da importância). */
+export function SeletorEsforco({ esforco, alvo, aoMudar }: { esforco: Esforco; alvo: Alvo; aoMudar: (e: Esforco) => void }) {
+  const custo = (e: Esforco) => {
+    const { hp, mp } = dividir(alvo, GASTO_POR_ESFORCO[e])
+    return [hp ? `−${hp} HP` : '', mp ? `−${mp} MP` : ''].filter(Boolean).join(' ')
+  }
+  return (
+    <div className="campo">
+      <span>Esforço</span>
+      <div className="segmentos">
+        {([1, 2, 3] as const).map((e) => (
+          <button key={e} type="button" className={esforco === e ? 'on' : ''} onClick={() => aoMudar(e)}>
+            {ESFORCO_NOME[e]}<br /><small>{custo(e)}</small>
+          </button>
+        ))}
+      </div>
+      <small className="dica">Quanto isso cansa você. A importância (acima ou abaixo) diz quanto XP vale.</small>
     </div>
   )
 }

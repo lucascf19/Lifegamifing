@@ -2,6 +2,7 @@ import type { Config } from '../lib/types'
 import { temaAtual, type Tema } from '../tema/tema'
 import { Sprite } from './Sprite'
 import { Bicho } from './Bichos'
+import { EMOCOES, type Emocao } from '../lib/sono'
 
 /** Personagens que dá para escolher em cada tema (só a aparência; a classe continua a mesma). */
 export const PERSONAGENS: Record<Tema, { id: string; nome: string }[]> = {
@@ -38,7 +39,21 @@ export function DesenhoPersonagem({ id, tamanho, pulando }: { id: string; tamanh
     : <Sprite classe={id} tamanho={tamanho} pulando={pulando} />
 }
 
-/** O personagem do herói, conforme o tema ligado e a escolha da pessoa. */
-export function Personagem({ config, classe, tamanho, pulando }: { config: Config | undefined; classe: string; tamanho?: number; pulando?: boolean }) {
-  return <DesenhoPersonagem id={personagemDe(config, classe)} tamanho={tamanho} pulando={pulando} />
+/** Balãozinho de cada emoção (vale para qualquer personagem, de qualquer tema). */
+const BALAO: Partial<Record<Emocao, string>> = { corpo: '💧', cabeca: '💫', exausto: 'Zzz', sono: '🥱', radiante: '✨' }
+
+/** O personagem do herói, conforme o tema ligado e a escolha da pessoa.
+ *  v6: com `emocao`, mostra como está a energia (postura, animação e balãozinho). */
+export function Personagem({ config, classe, tamanho, pulando, emocao }: {
+  config: Config | undefined; classe: string; tamanho?: number; pulando?: boolean; emocao?: Emocao
+}) {
+  const desenho = <DesenhoPersonagem id={personagemDe(config, classe)} tamanho={tamanho} pulando={emocao ? emocao === 'radiante' : pulando} />
+  if (!emocao) return desenho
+  const balao = BALAO[emocao]
+  return (
+    <span className={`personagem-emocao emocao-${emocao}`} title={EMOCOES[emocao].frase} role="img" aria-label={`Personagem ${EMOCOES[emocao].frase}`}>
+      {desenho}
+      {balao && <span className="emocao-balao" aria-hidden>{balao}</span>}
+    </span>
+  )
 }

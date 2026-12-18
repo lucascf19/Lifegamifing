@@ -111,6 +111,8 @@ interface Store extends Dados {
   // v3
   alternarItem: (tipo: 'refeicao' | 'higiene', item: string) => Promise<void>
   registrarSono: (inicio: Date, fim: Date) => Promise<void>
+  /** v6: check-in do sono (qualidade 0–4 e como acordou). */
+  registrarNoite: (inicio: Date, fim: Date, qualidade: number, corpo: boolean, cabeca: boolean) => Promise<void>
   apagarRegistro: (id: string) => Promise<void>
   /** Com `passos`, grava também o passo a passo (lista final, na ordem). Sem `passos`, não mexe neles. */
   salvarTarefa: (t: Partial<Omit<Tarefa, 'passos'>> & { titulo: string; prazo: Tarefa['prazo']; passos?: PassoRascunho[] }) => Promise<void>
@@ -291,7 +293,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         supabase.from('agua').select('id,dia,ml,xp,hp,created_at').gte('dia', desde).order('created_at').limit(5000),
       ])
       const [rg, tf, hm, md, es, lk, ex] = await Promise.all([
-        supabase.from('registros').select('id,dia,tipo,item,minutos,inicio,fim,xp,hp,mp,created_at').gte('dia', desde).order('created_at').limit(5000),
+        supabase.from('registros').select('*').gte('dia', desde).order('created_at').limit(5000),
         supabase.from('tarefas').select('*').order('created_at'),
         supabase.from('humores').select('id,dia,sentimento,origem,referencia,created_at').gte('dia', desde).order('created_at', { ascending: false }).limit(3000),
         supabase.from('medidas').select('*').order('dia', { ascending: false }).limit(500),
@@ -632,6 +634,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     },
     registrarSono: (inicio, fim) =>
       acao(async () => falhou((await supabase.rpc('registrar_sono', { p_inicio: inicio.toISOString(), p_fim: fim.toISOString(), p_dia: isoDia(fim) })).error), '🌙 Sono registrado!'),
+    registrarNoite: (inicio, fim, qualidade, corpo, cabeca) =>
+      acao(async () => falhou((await supabase.rpc('registrar_noite', {
+        p_inicio: inicio.toISOString(), p_fim: fim.toISOString(), p_dia: isoDia(fim),
+        p_qualidade: qualidade, p_corpo: corpo, p_cabeca: cabeca,
+      })).error), '🌙 Bom dia! Noite registrada.'),
     apagarRegistro: (id) =>
       acao(async () => falhou((await supabase.from('registros').delete().eq('id', id)).error), 'Registro apagado.'),
     salvarTarefa: (t) =>

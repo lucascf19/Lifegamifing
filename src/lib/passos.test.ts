@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avaliar, lancamentosDe, DANO_ATRASO, DANO_FALHA, ENERGIA_POR_PESO, XP_POR_PESO, type Ocorrencia, type PassoOcorrencia } from './motor'
+import { avaliar, lancamentosDe, DANO_ATRASO, DANO_FALHA, GASTO_POR_ESFORCO, XP_POR_PESO, type Ocorrencia, type PassoOcorrencia } from './motor'
 import { passosDaOcorrencia } from './motorApp'
 import type { Tarefa } from './types'
 
@@ -20,7 +20,8 @@ describe('passo a passo', () => {
     const l = lanc(tarefa(ps, t('2026-12-10T10:30')), t('2026-12-10T12:00'))
     expect(l).toHaveLength(1)
     expect(l[0].xp).toBe(XP_POR_PESO[1] + XP_POR_PESO[2] + XP_POR_PESO[3])
-    expect(l[0].mp).toBe(ENERGIA_POR_PESO[1] + ENERGIA_POR_PESO[2] + ENERGIA_POR_PESO[3])
+    // A energia vem do esforço da tarefa (médio), não dos passos.
+    expect(l[0].mp).toBe(-GASTO_POR_ESFORCO[2])
   })
 
   it('pendente com passos feitos não ganha nada ainda', () => {
@@ -32,7 +33,7 @@ describe('passo a passo', () => {
     const ps = [passo('a', 1, t('2026-12-10T10:00')), passo('b', 1, t('2026-12-10T11:30')), passo('c', 4, t('2026-12-10T12:00'))]
     const l = lanc(tarefa(ps, t('2026-12-10T12:00')), t('2026-12-10T13:00'))
     const danos = l.filter((x) => x.tipo === 'atraso')
-    expect(danos.map((x) => x.mp)).toEqual([-DANO_ATRASO[1], -DANO_ATRASO[4]])
+    expect(danos.map((x) => x.xp)).toEqual([-DANO_ATRASO[1], -DANO_ATRASO[4]])
     expect(danos[0].ref).toBe('tarefa:x:passo:b')
   })
 
@@ -40,13 +41,13 @@ describe('passo a passo', () => {
     const ps = [passo('a', 3, t('2026-12-10T09:00')), passo('b', 1), passo('c', 4)]
     const l = lanc(tarefa(ps), t('2026-12-10T11:00'))
     expect(l.every((x) => x.tipo === 'falha')).toBe(true)
-    expect(l.map((x) => x.mp)).toEqual([-DANO_FALHA[1], -DANO_FALHA[4]])
+    expect(l.map((x) => x.xp)).toEqual([-DANO_FALHA[1], -DANO_FALHA[4]])
   })
 
   it('escudo zera as perdas dos passos', () => {
     const ps = [passo('a', 4)]
     const l = lancamentosDe([avaliar(tarefa(ps), t('2026-12-11T09:00'))], { escudos: new Set(['2026-12-10']) })
-    expect(l.every((x) => x.mp === 0 && x.hp === 0)).toBe(true)
+    expect(l.every((x) => x.xp === 0 && x.mp === 0 && x.hp === 0)).toBe(true)
   })
 
   it('passos marcados junto com a conclusão usam o horário da tarefa ("fiz antes")', () => {

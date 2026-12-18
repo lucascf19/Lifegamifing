@@ -421,7 +421,7 @@ function ConfigMotor({ aoFechar }: { aoFechar: () => void }) {
   return (
     <Modal aberto aoFechar={aoFechar} titulo="PONTUAÇÃO">
       <div className="form">
-        <label className="linha-check"><input type="checkbox" checked={ligado} onChange={(e) => setLigado(e.target.checked)} /> Motor v5 (teste): peso, tolerância, exaustão e escudo</label>
+        <label className="linha-check"><input type="checkbox" checked={ligado} onChange={(e) => setLigado(e.target.checked)} /> Motor novo (v6): energia que se gasta, check-in do sono, importância e esforço</label>
         <small>Conta a partir de hoje. Antes disso, nada muda. Pode desligar a qualquer momento.</small>
         <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
       </div>

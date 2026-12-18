@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../lib/store'
 import type { Prazo, Tarefa } from '../lib/types'
 import { motorLigado } from '../lib/motorApp'
-import { PESO_NOME, XP_POR_PESO, ganhoDosPassos } from '../lib/motor'
+import { ESFORCO_NOME, GASTO_POR_ESFORCO, PESO_NOME, XP_POR_PESO, dividir, ganhoDosPassos } from '../lib/motor'
 import { deIsoDia, dataBonita, isoDia } from '../lib/dates'
 import { textoDuracao, textoRepete } from '../lib/repete'
 import { Modal } from '../components/ui'
@@ -21,6 +21,11 @@ export function TarefaAberta({ tarefa, aoFechar }: { tarefa: Tarefa; aoFechar: (
   const [editando, setEditando] = useState(false)
   if (editando) return <TarefaForm tarefa={tarefa} prazoInicial={tarefa.prazo} aoFechar={aoFechar} />
   return <ResumoTarefa tarefa={tarefa} aoEditar={() => setEditando(true)} aoFechar={aoFechar} />
+}
+
+function textoGasto(alvo: Tarefa['energia'], e: 1 | 2 | 3) {
+  const { hp, mp } = dividir(alvo, GASTO_POR_ESFORCO[e])
+  return [hp ? `−${hp} HP` : '', mp ? `−${mp} MP` : ''].filter(Boolean).join(' ')
 }
 
 function ResumoTarefa({ tarefa, aoEditar, aoFechar }: { tarefa: Tarefa; aoEditar: () => void; aoFechar: () => void }) {
@@ -55,6 +60,7 @@ function ResumoTarefa({ tarefa, aoEditar, aoFechar }: { tarefa: Tarefa; aoEditar
           {t.duracao_min ? <><dt>⏱ Duração</dt><dd>{textoDuracao(t.duracao_min)}</dd></> : null}
           {t.repete && <><dt>🔁 Repete</dt><dd>{textoRepete(t.repete, t.repete_dias)}</dd></>}
           <dt>★ Vale</dt><dd>+{xp} XP{passos.length ? ` (soma de ${passos.length} passos)` : v5 ? ` · ${PESO_NOME[t.peso ?? 2]}` : ''} · {ALVO[t.energia]}</dd>
+          {v5 && !passos.length && <><dt>⚡ Gasta</dt><dd>{textoGasto(t.energia, t.esforco ?? 2)} · esforço {ESFORCO_NOME[t.esforco ?? 2].toLowerCase()}</dd></>}
           {t.concluida_em && <><dt>✔ Feita</dt><dd>{dataBonita(new Date(t.feito_em ?? t.concluida_em))}</dd></>}
         </dl>
         {passos.length > 0 && (

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
-import type { Alvo, Compromisso, Missao, Peso, Repete, TipoMissao } from '../lib/types'
+import type { Alvo, Compromisso, Esforco, Missao, Peso, Repete, TipoMissao } from '../lib/types'
 import { DIAS_CURTOS, deIsoDia, isoDia, hora, somaDias } from '../lib/dates'
 import { conflitosEm } from '../lib/agenda'
 import { ocorreEm } from '../lib/repete'
-import { SeletorAlvo, SeletorDuracao, SeletorPeso, SeletorRepete } from '../components/Campos'
+import { SeletorAlvo, SeletorDuracao, SeletorEsforco, SeletorPeso, SeletorRepete } from '../components/Campos'
 import { motorLigado } from '../lib/motorApp'
 import { DIFICULDADE_NOME, XP_POR_DIFICULDADE } from '../lib/game'
 import { Modal } from '../components/ui'
@@ -17,6 +17,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
   const [energia, setEnergia] = useState<Alvo>(missao?.energia ?? (v5 ? 'mp' : 'hp'))
   const [dif, setDif] = useState<1 | 2 | 3>(missao?.dificuldade ?? 1)
   const [peso, setPeso] = useState<Peso>(missao?.peso ?? 2)
+  const [esforco, setEsforco] = useState<Esforco>(missao?.esforco ?? 2)
   const [tol, setTol] = useState(missao?.tolerancia_min ?? 60)
   const [dias, setDias] = useState<number[]>(missao?.dias ?? [])
   const [horario, setHorario] = useState(missao?.horario?.slice(0, 5) ?? '')
@@ -35,7 +36,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
         tipo,
         energia,
         // v5 grava peso/tolerância; `dificuldade` segue para o cálculo antigo enquanto ele existir.
-        ...(v5 ? { peso, tolerancia_min: tol, dificuldade: Math.min(peso, 3) as 1 | 2 | 3 } : { dificuldade: dif }),
+        ...(v5 ? { peso, esforco, tolerancia_min: tol, dificuldade: Math.min(peso, 3) as 1 | 2 | 3 } : { dificuldade: dif }),
         dias: tipo === 'rotina' ? dias : [],
         horario: tipo === 'rotina' && horario ? horario : null,
         prazo: tipo === 'jornada' && prazo ? prazo : null,
@@ -63,6 +64,7 @@ export function MissaoForm({ missao, tipoInicial, aoFechar }: { missao: Missao |
         {v5 ? (
           <>
             <SeletorAlvo alvo={energia} aoMudar={setEnergia} />
+            <SeletorEsforco esforco={esforco} alvo={energia} aoMudar={setEsforco} />
             <SeletorPeso peso={peso} tolerancia={tol} temHorario={tipo === 'rotina' && !!horario} aoMudar={(p, t) => { setPeso(p); setTol(t) }} />
           </>
         ) : (<>
