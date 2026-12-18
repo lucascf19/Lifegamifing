@@ -1,5 +1,6 @@
 import { disponivel, pedirPermissao, sincronizar, temHealthConnect } from './healthConnect'
 import type { SaudeDia } from './saude'
+import { gastosAPreencher } from './preencherGasto'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
 import type { AgendaLink, Agua, Compromisso, Conclusao, Config, Dose, Etiqueta, Heroi, Lembrete, Parceria, Humor, Medida, Missao, MissaoExcecao, MissaoRegra, OrigemHumor, Ponto, MetaRecompensa, IdeiaRecompensa, PeriodoRecompensa, Recompensa, Registro, Remedio, Sentimento, Tarefa, TarefaPasso, PassoRascunho, Conta, ContaMes, ContaParte, ContaTipo } from './types'
@@ -157,7 +158,8 @@ interface Store extends Dados {
   pedirHumor: (origem: OrigemHumor, referencia?: string | null) => void
   responderHumor: (s: Sentimento | null) => Promise<void>
   /** v6 etapa 4: responde a janela de resultado. Devolve o texto do que mudou (ou null se nada foi respondido). */
-  responderResultado: (corpo: Resposta | null, cabeca: Resposta | null, s: Sentimento | null) => Promise<string | null>
+  /** `valor`: o gasto escolhido direto (item que estava sem gasto). */
+  responderResultado: (corpo: Resposta | null, cabeca: Resposta | null, s: Sentimento | null, valor?: number | null) => Promise<string | null>
   fecharResultado: () => void
   /** v6 etapa 4 (resumo da noite): "cansou menos/mais" num item já feito. Devolve o texto do que mudou. */
   ajustarItem: (item: ItemResultado, r: Resposta) => Promise<string | null>
@@ -251,6 +253,11 @@ export function useStore(): Store {
 }
 
 const CHAVE_SAUDE = 'saude-sincronizado'
+
+/** Tira o item da lista de "gasto sugerido, falta confirmar". */
+function semSugestao(c: Config, chave: string): Config {
+  return c.gasto_sugerido?.includes(chave) ? { ...c, gasto_sugerido: c.gasto_sugerido.filter((x) => x !== chave) } : c
+}
 
 function falhou(e: { message: string } | null) {
   if (e) throw new Error(e.message)
@@ -416,6 +423,36 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     return () => document.removeEventListener('visibilitychange', talvez)
   }, [saudeLigada, d.carregando, sincronizarSaude])
 
+  // Uma vez por conta (Modo RPG): itens sem gasto recebem a sugestão; a 1ª conclusão de cada um pede confirmação.
+  const preenchendo = useRef(false)
+  useEffect(() => {
+    const h = d.heroi
+    if (d.carregando || d.erro || !h || !motorLigado(h.config) || h.config.gasto_preenchido_em || preenchendo.current) return
+    preenchendo.current = true
+    ;(async () => {
+      try {
+        const lista = gastosAPreencher({ ...d, config: h.config, userId }, new Date())
+        const grupos = new Map<string, string[]>()
+        for (const p of lista) {
+          const k = `${p.tabela}|${p.gasto}`
+          grupos.set(k, [...(grupos.get(k) ?? []), p.id])
+        }
+        for (const [k, ids] of grupos) {
+          const [tabela, gasto] = k.split('|')
+          for (let i = 0; i < ids.length; i += 100)
+            falhou((await supabase.from(tabela).update({ gasto: Number(gasto) }).in('id', ids.slice(i, i + 100))).error)
+        }
+        const chaves = [...new Set([...(h.config.gasto_sugerido ?? []), ...lista.map((p) => p.chave)])]
+        falhou((await supabase.from('heroi').update({ config: { ...h.config, gasto_sugerido: chaves, gasto_preenchido_em: isoDia() } }).eq('user_id', userId)).error)
+        await recarregar()
+        if (lista.length) avisar(`💡 Coloquei um gasto sugerido em ${lista.length} ${lista.length === 1 ? 'item' : 'itens'} que estavam sem. Na 1ª vez que concluir cada um, confirmo com você.`, 6000)
+      } catch (e) {
+        console.warn('preencher gastos', e)
+        preenchendo.current = false
+      }
+    })()
+  }, [d, userId, recarregar, avisar])
+
   // v17: mantém o "print do dia" do link só-leitura em dia. Regrava só quando muda algo (ou virou o dia).
   const fotoEnviada = useRef<FotoDia | null>(null)
   useEffect(() => {
@@ -491,7 +528,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const concluiu = useCallback((origem: OrigemHumor, item: ItemResultado | null, padrao: string, extra = '') => {
     const c = dRef.current.heroi?.config
     if (item && motorLigado(c)) {
-      if (podePerguntar(c?.aprendizado, chaveItem(item), isoDia())) {
+      const k = chaveItem(item)
+      if (c?.gasto_sugerido?.includes(k) || podePerguntar(c?.aprendizado, k, isoDia())) {
         setPedidoHumor({ origem, referencia: item.titulo, item })
         if (extra) avisar(extra)
       } else avisar(textoResultado(item) + (extra ? ` ${extra}` : ''), 4500)
@@ -856,7 +894,13 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       if (!sent || !p) return
       await acao(async () => falhou((await supabase.from('humores').insert({ dia: isoDia(), sentimento: sent, origem: p.origem, referencia: p.referencia })).error), 'Humor anotado. Obrigado por contar!')
     },
-    fecharResultado: () => setPedidoHumor(null),
+    fecharResultado: () => {
+      // Sugestão vista e não corrigida: não pergunta de novo.
+      const h = d.heroi, it = pedidoHumor?.item
+      setPedidoHumor(null)
+      if (h && it && h.config.gasto_sugerido?.includes(chaveItem(it)))
+        supabase.from('heroi').update({ config: semSugestao(h.config, chaveItem(it)) }).eq('user_id', userId).then(({ error }) => { if (!error) recarregar() })
+    },
     ajustarItem: async (item, resp) => {
       const h = d.heroi
       if (!h) return null
@@ -866,7 +910,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         return textoMudanca(item, novo)
       } catch (e) { avisar('⚠ ' + (e as Error).message); return null }
     },
-    responderResultado: async (corpo, cabeca, sent) => {
+    responderResultado: async (corpo, cabeca, sent, valor) => {
       const p = pedidoHumor
       const item = p?.item
       const h = d.heroi
@@ -874,9 +918,15 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const hoje = isoDia()
       try {
         if (sent) falhou((await supabase.from('humores').insert({ dia: hoje, sentimento: sent, origem: p.origem, referencia: p.referencia })).error)
-        if (!corpo && !cabeca) { setPedidoHumor(null); if (sent) avisar('Humor anotado. Obrigado por contar!'); return null }
-        const novo = ajustarGasto(item.gasto, item.alvo, corpo, cabeca)
-        await gravarAjuste(item, novo, { ...h.config, aprendizado: contar(h.config.aprendizado, chaveItem(item), hoje) })
+        const k = chaveItem(item)
+        if (!corpo && !cabeca && valor == null) {
+          setPedidoHumor(null)
+          if (h.config.gasto_sugerido?.includes(k)) await gravarAjuste(item, item.gasto, semSugestao(h.config, k))
+          if (sent) avisar('Humor anotado. Obrigado por contar!')
+          return null
+        }
+        const novo = valor ?? ajustarGasto(item.gasto, item.alvo, corpo, cabeca)
+        await gravarAjuste(item, novo, { ...semSugestao(h.config, k), aprendizado: contar(h.config.aprendizado, k, hoje) })
         return textoMudanca(item, novo)
       } catch (e) { avisar('⚠ ' + (e as Error).message); setPedidoHumor(null); return null }
     },

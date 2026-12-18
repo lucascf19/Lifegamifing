@@ -49,6 +49,10 @@ export interface Config {
   perfil?: Perfil
   /** v6 etapa 6: Health Connect (só Android). */
   saude?: { ligado: boolean; meta_passos?: number }
+  /** Itens cujo gasto foi preenchido pela sugestão do app: na 1ª conclusão, a janela pede confirmação (chaveItem). */
+  gasto_sugerido?: string[]
+  /** Quando o app preencheu os gastos que estavam em 0 (uma vez só). */
+  gasto_preenchido_em?: string
   /** Máscara visual (só aparência) */
   tema?: 'escuro' | 'claro' | 'alien'
   /** Personagem escolhido para cada tema (id do desenho) */

@@ -234,3 +234,14 @@ Ler pelos totais agregados do Health Connect, que já respeitam a ordem de prior
 5. Mini teste e classes novas.
 6. Health Connect.
 (As emoções do personagem entram junto com a etapa 1, porque dependem das barras novas.)
+
+## Ver o gasto (depois da etapa 6)
+O usuário notou que sem ver o número não dá para dizer se cansou mais ou menos. E todos os itens antigos estavam com gasto 0.
+- Ao lado de cada tarefa, hábito e evento (Início, Tarefas, Agenda): "· −10 MP" (ou "+8 HP" se recupera, "sem gasto").
+- Janela FEITO!: cada pergunta mostra o previsto ("O corpo cansou (previsto: −5 HP)"). Item sem gasto pergunta
+  "Quanto isso te cansou?" com nada / 5 / 10 / 15 / 20, que fica anotado.
+- Uma vez por conta, itens sem gasto (tarefas abertas, hábitos, meus eventos de hoje em diante ou que repetem) recebem a
+  sugestão (tipo + classe; sem tipo, 10). Na 1ª conclusão de cada um a janela aparece mesmo acima do limite diário e
+  diz "Eu sugeri −10 MP para isto. Foi mais ou menos isso?" (`config.gasto_sugerido`, `config.gasto_preenchido_em`).
+  O XP de dias passados não muda (a exaustão só gera aviso).
+- O extrato de hoje no Início já vem aberto.
