@@ -891,3 +891,12 @@ body:has(.item.arrastando) { user-select: none; -webkit-user-select: none; }
 @media (prefers-reduced-motion: reduce) {
   .efeito-dano, .efeito-cura { animation: none; }
 }
+
+/* ===== v6 etapa 4: janela de resultado ===== */
+.resultado-titulo { font-size: 17px; font-weight: 800; text-align: center; }
+.humores-mini .humor-btn { transform: scale(.82); opacity: .75; }
+.humores-mini .humor-btn.on { opacity: 1; outline: 3px solid var(--tela-destaque, #ffd400); }
+.resumo-botoes { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.item small.mudou { color: var(--texto-suave2); font-weight: 600; }
+.item strong.gasto { color: #ff7a7a; white-space: nowrap; }
+.item strong.cura { color: #4fd88a; white-space: nowrap; }

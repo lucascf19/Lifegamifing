@@ -40,6 +40,10 @@ export interface Config {
   xp_marco?: { dia: string; xp: number }
   /** v6 etapa 3: palavras que a pessoa corrigiu (palavra sem acento → tipo). */
   tipo_palavras?: Record<string, TipoTarefa>
+  /** v6 etapa 4: quantas vezes cada item já foi perguntado e quantas perguntas hoje. */
+  aprendizado?: { n: Record<string, number>; dia: string; hoje: number }
+  /** v6 etapa 4: quanto cada rotina fixa recarrega (refeição: cafe/almoco/jantar; higiene: banho…), aprendido. */
+  recarga?: Record<string, number>
   /** Máscara visual (só aparência) */
   tema?: 'escuro' | 'claro' | 'alien'
   /** Personagem escolhido para cada tema (id do desenho) */

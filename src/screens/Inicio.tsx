@@ -8,6 +8,7 @@ import { buffAtivo, energiaHoje, horarioNoDia, humor, nivelDe, rotinaDoDia, sent
 import { px, hora, inicioSemana, isoDia, minutosAte, textoTempo, dataBonita } from '../lib/dates'
 import { Barra, Caixa, Check, Vazio } from '../components/ui'
 import { Personagem } from '../components/Personagem'
+import { ResumoNoite } from '../components/Aprendizado'
 import type { Aba } from '../components/Nav'
 import { PainelRotinas } from './Rotinas'
 import { useCristais } from './Heroi'
@@ -147,6 +148,7 @@ export function Inicio({ irPara }: { irPara: (a: Aba) => void }) {
         </div>
       </Caixa>
 
+      {mt && !recuperacao && <ResumoNoite />}
       {store.parceria?.status === 'pendente' && !store.parceria.eu_convidei && (
         <Caixa escura>
           <p className="dialogo">💌 {store.parceria.outro_nome.toUpperCase()} quer compartilhar a agenda com você. Vocês vão ver os eventos um do outro (tarefas e hábitos continuam só seus).</p>
