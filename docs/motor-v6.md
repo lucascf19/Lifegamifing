@@ -1,6 +1,6 @@
 # Modo RPG (motor v6): energia que se gasta, sono, perfil de cansaço e classes
 
-Status: **etapas 1, 2 e 3 em código** (migrações v21, v22 e v23). Vale para quem liga o **Modo RPG** (Herói › Modo RPG; antes chamado "motor v5").
+Status: **etapas 1 a 4 em código** (migrações v21, v22 e v23; a etapa 4 não tem migração). Vale para quem liga o **Modo RPG** (Herói › Modo RPG; antes chamado "motor v5").
 Substitui o motor v5 (`docs/motor-v5.md`), que ficou ligado por dias sem efeito perceptível.
 
 ## Princípio
@@ -91,7 +91,21 @@ Decidido:
 - **A resposta tem de mudar algo visível na hora**: "Anotado: Social te cansa mais do que eu achava. Da próxima vez: −18 MP em vez de −15."
 - Tela "O que te cansa" (Herói): quanto cada tipo gasta ou recupera de você, mudando com o tempo.
 
-O valor do tipo anda ~20% em direção à resposta. Em 5–10 respostas reflete a pessoa.
+**Feito na etapa 4** (`src/lib/aprendizado.ts`, `components/HumorModal.tsx`, `components/Aprendizado.tsx`):
+- Decisão do usuário: a resposta ajusta **só aquele item** (o gasto dele), não um fator do tipo.
+  "mais" = +20%, "menos" = −20% (arredondado; valores pequenos mudam ao menos 1; sem gasto e "mais" começa em 5).
+  Vale já para hoje e daqui para a frente ("A partir de agora: −18 MP em vez de −15 MP").
+- Pergunta só os lados que o item usa (Corpo, Mente ou os dois; com os dois, cada lado pesa metade).
+  Itens que recuperam perguntam "recarregou menos/o esperado/mais".
+- Janela enquanto aprende o item (até 6 respostas por item; tarefa que repete conta pelo título) e no máximo 5 por dia;
+  fora disso, só um aviso curto com o resultado. Fechar não conta. Humor continua opcional na mesma janela.
+- Rotinas: refeições e higiene aprendem quanto recarregam (`config.recarga`). Remédio e sono não perguntam
+  (remédio não mexe na energia; o sono já tem o check-in). Água não pergunta.
+- Resumo da noite: depois das 20h, na tela inicial, lista o que foi feito hoje com "menos"/"mais" em cada item.
+- Herói › "O que te cansa": o que mais gasta e o que mais recarrega, com quantas respostas cada um já teve.
+- Sem o Modo RPG, a pergunta de humor de antes continua igual.
+
+(Plano original, antes da decisão:) O valor do tipo anda ~20% em direção à resposta. Em 5–10 respostas reflete a pessoa.
 Limite: não diferencia situações dentro do mesmo tipo e não entende o texto.
 Nota: Leikas & Ilmarinen 2017 viram cansaço ~3 h depois de socializar, independente de ser introvertido ou extrovertido; talvez valha perguntar também mais tarde.
 

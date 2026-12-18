@@ -147,8 +147,9 @@ export function ganhosProntos(d: DadosMotor, de: string, agora = new Date()): Ga
     ...metaBatida,
     ...d.doses.filter((x) => x.dia >= de && !x.pulada).map((x) => ({ id: `dose:${x.id}`, titulo: '💊 Remédio', quando: new Date(x.tomado_em), dia: x.dia, xp: x.xp, hp: 0, mp: 0 })),
     ...danosRefeicoes(d, de, agora),
+    // Etapa 4: a recarga de cada refeição/higiene pode ter sido ajustada pelas respostas (config.recarga).
     ...d.registros.filter((r) => r.dia >= de && !r.pulada).map((r) => ({ id: `reg:${r.id}`, titulo: NOME_REGISTRO[r.tipo] ?? r.tipo, quando: new Date(r.created_at), dia: r.dia, xp: r.xp,
-      hp: r.tipo === 'sono' ? 0 : r.hp, mp: r.tipo === 'sono' ? 0 : r.mp })),
+      hp: r.tipo === 'sono' ? 0 : (r.item ? d.config?.recarga?.[r.item] : undefined) ?? r.hp, mp: r.tipo === 'sono' ? 0 : r.mp })),
     ...d.conclusoes.filter((c) => c.compromisso_id && c.dia >= de).map((c) => {
       const ev = d.compromissos.find((x) => x.id === c.compromisso_id)
       const { hp, mp } = dividir(ev?.energia ?? 'mp', Math.max(0, ev?.gasto ?? 0))

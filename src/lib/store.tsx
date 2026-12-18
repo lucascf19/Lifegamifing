@@ -10,7 +10,10 @@ import { pedirAcao } from './ponte'
 import { soltarConfete } from '../components/Confete'
 import { cancelarCronometro } from './cronometro'
 import { soltarFesta } from '../components/Festa'
-import { limiteMissao, limiteTarefa, sugestaoFeito } from './motorApp'
+import { limiteMissao, limiteTarefa, motorLigado, sugestaoFeito } from './motorApp'
+import { RECARGA_PADRAO, ajustarGasto, chaveItem, contar, podePerguntar, textoMudanca, textoResultado, xpDoPeso, type ItemResultado, type Resposta } from './aprendizado'
+import { recuperaTipo } from './tipos'
+import { HIGIENE, REFEICOES } from './game'
 import { horarioNoDia } from './game'
 import { escudosAgora } from './motor'
 import { perdidosNoEscudo, type Perdido } from './escudoAvisos'
@@ -63,7 +66,11 @@ interface Dados {
   casalFinanceiro: boolean
 }
 
-export interface PedidoHumor { origem: OrigemHumor; referencia: string | null }
+export interface PedidoHumor {
+  origem: OrigemHumor; referencia: string | null
+  /** v6 etapa 4: janela única de resultado + pergunta de cansaço (Modo RPG). */
+  item?: ItemResultado
+}
 
 interface Store extends Dados {
   userId: string
@@ -142,6 +149,11 @@ interface Store extends Dados {
   pedidoHumor: PedidoHumor | null
   pedirHumor: (origem: OrigemHumor, referencia?: string | null) => void
   responderHumor: (s: Sentimento | null) => Promise<void>
+  /** v6 etapa 4: responde a janela de resultado. Devolve o texto do que mudou (ou null se nada foi respondido). */
+  responderResultado: (corpo: Resposta | null, cabeca: Resposta | null, s: Sentimento | null) => Promise<string | null>
+  fecharResultado: () => void
+  /** v6 etapa 4 (resumo da noite): "cansou menos/mais" num item já feito. Devolve o texto do que mudou. */
+  ajustarItem: (item: ItemResultado, r: Resposta) => Promise<string | null>
   registrarMedidas: (m: { peso: number | null; gordura: number | null; massa_magra: number | null; cintura: number | null }) => Promise<void>
   salvarHeroi: (c: Partial<Pick<Heroi, 'nome' | 'classe' | 'altura_cm'>>) => Promise<void>
   salvarConfig: (c: Config, silencioso?: boolean) => Promise<void>
@@ -394,8 +406,10 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   /** Depois que uma tarefa é concluída (pelo check dela ou pelo último passo). */
   const depoisDeConcluir = (t: Tarefa) => {
     cancelarCronometro(t.id)
-    avisar(t.prazo === 'longo' ? '★ Tarefa de longo prazo! +25% XP por 24h' : t.repete ? '✔ Concluída! A próxima já está marcada 🔁' : '✔ Tarefa concluída!')
-    pedirHumor('tarefa', t.titulo)
+    const xp = t.passos?.length ? t.passos.reduce((n, p) => n + xpDoPeso(p.peso), 0) : xpDoPeso(t.peso)
+    concluiu('tarefa', { tipo: 'tarefa', id: t.id, titulo: t.titulo, alvo: t.energia, gasto: t.gasto ?? 0, recupera: recuperaTipo(t.categoria), xp },
+      '✔ Tarefa concluída!',
+      t.prazo === 'longo' ? '★ Longo prazo: +25% XP por 24h' : t.repete ? 'A próxima já está marcada 🔁' : '')
     const lim = limiteTarefa(t)
     if (lim && new Date() > lim)
       oferecerFeitoAntes({ tipo: 'tarefa', id: t.id, dia: t.data_limite!, titulo: t.titulo, sugestao: sugestaoFeito(t.data_limite!, t.hora) })
@@ -413,6 +427,38 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const pedirHumor = useCallback((origem: OrigemHumor, referencia: string | null = null) => {
     setPedidoHumor({ origem, referencia })
   }, [])
+
+  /** v6 etapa 4: grava o novo gasto do item (ou a recarga da rotina) junto com a config, e recarrega. */
+  const gravarAjuste = useCallback(async (item: ItemResultado, novo: number, config: Config) => {
+    const rotina = item.tipo === 'refeicao' || item.tipo === 'higiene'
+    if (novo !== item.gasto && !rotina) {
+      const tabela = item.tipo === 'tarefa' ? 'tarefas' : item.tipo === 'missao' ? 'missoes' : 'compromissos'
+      const q = supabase.from(tabela).update({ gasto: novo })
+      // Tarefa que repete: a próxima (já criada) também muda.
+      falhou((await (item.tipo === 'tarefa' ? q.or(`id.eq.${item.id},anterior.eq.${item.id}`) : q.eq('id', item.id))).error)
+    }
+    const c = rotina && novo !== item.gasto ? { ...config, recarga: { ...config.recarga, [item.id]: novo } } : config
+    if (c !== dRef.current.heroi?.config) falhou((await supabase.from('heroi').update({ config: c }).eq('user_id', userId)).error)
+    await recarregar()
+  }, [userId, recarregar])
+
+  /**
+   * v6 etapa 4: depois de concluir algo. Com o Modo RPG, mostra o resultado: numa janela com a pergunta
+   * de cansaço enquanto o app aprende aquele item (no máximo 5 por dia), senão num aviso curto.
+   * Sem o Modo RPG, segue a pergunta de humor de antes.
+   */
+  const concluiu = useCallback((origem: OrigemHumor, item: ItemResultado | null, padrao: string, extra = '') => {
+    const c = dRef.current.heroi?.config
+    if (item && motorLigado(c)) {
+      if (podePerguntar(c?.aprendizado, chaveItem(item), isoDia())) {
+        setPedidoHumor({ origem, referencia: item.titulo, item })
+        if (extra) avisar(extra)
+      } else avisar(textoResultado(item) + (extra ? ` ${extra}` : ''), 4500)
+      return
+    }
+    avisar(extra || padrao)
+    if (origem !== 'diario') setPedidoHumor({ origem, referencia: item?.titulo ?? null })
+  }, [avisar])
 
   const alternarDose = useCallback(async (remedio: string, dia: string, horario: string, forcar = false) => {
     try {
@@ -550,7 +596,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         falhou(r.error)
         await recarregar()
         if (r.data) {
-          avisar('✔ Hábito cumprido!'); pedirHumor('habito', missao?.titulo ?? null)
+          concluiu('habito', missao ? { tipo: 'missao', id: missao.id, titulo: missao.titulo, alvo: missao.energia, gasto: missao.gasto ?? 0,
+            recupera: recuperaTipo(missao.categoria), xp: xpDoPeso(missao.peso) } : null, '✔ Hábito cumprido!')
           if (missao && new Date() > limiteMissao(missao, dia))
             oferecerFeitoAntes({ tipo: 'missao', id, dia, titulo: missao.titulo, sugestao: sugestaoFeito(dia, horarioNoDia(missao, dia)) })
         }
@@ -601,9 +648,11 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         falhou(r.error)
         await recarregar()
         if (r.data) {
-          avisar('🛡 Compromisso cumprido! +10 XP')
           const comp = d.compromissos.find((c) => c.id === id)
-          pedirHumor('compromisso', comp?.titulo ?? null)
+          // Só o dono do evento tem gasto nele (o do parceiro segue a pergunta de humor).
+          concluiu('compromisso', comp && comp.user_id === userId
+            ? { tipo: 'compromisso', id: comp.id, titulo: comp.titulo, alvo: comp.energia ?? 'mp', gasto: comp.gasto ?? 0, recupera: false, xp: 10 }
+            : null, '🛡 Compromisso cumprido! +10 XP')
           // Atrasado = passou 1 h do fim do evento naquele dia sem marcar.
           if (comp) {
             const h = new Date(comp.inicio)
@@ -631,7 +680,14 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         const r = await supabase.rpc('alternar_item', { p_tipo: tipo, p_item: item, p_dia: isoDia() })
         falhou(r.error)
         await recarregar()
-        if (r.data) avisar(tipo === 'refeicao' ? '🍽 Refeição registrada! +8 HP' : '🪥 Feito! +4 HP')
+        if (r.data) {
+          const rec = dRef.current.heroi?.config?.recarga?.[item] ?? RECARGA_PADRAO[tipo]
+          const nome = [...REFEICOES, ...HIGIENE].find((x) => x.id === item)?.nome ?? item
+          const c = dRef.current.heroi?.config
+          if (motorLigado(c))
+            concluiu(tipo === 'refeicao' ? 'tarefa' : 'habito', { tipo, id: item, titulo: nome, alvo: 'hp', gasto: rec, recupera: true, xp: tipo === 'refeicao' ? 5 : 3 }, '')
+          else avisar(tipo === 'refeicao' ? '🍽 Refeição registrada! +8 HP' : '🪥 Feito! +4 HP')
+        }
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
     },
     pularRefeicao: async (item) => {
@@ -693,7 +749,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         await recarregar()
         if (r.data) {
           if (t) depoisDeConcluir(t)
-          else { avisar('✔ Tarefa concluída!'); pedirHumor('tarefa', null) }
+          else concluiu('tarefa', null, '✔ Tarefa concluída!')
         }
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
     },
@@ -744,6 +800,30 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       if (p?.origem === 'diario') localStorage.setItem('humor-diario', isoDia())
       if (!sent || !p) return
       await acao(async () => falhou((await supabase.from('humores').insert({ dia: isoDia(), sentimento: sent, origem: p.origem, referencia: p.referencia })).error), 'Humor anotado. Obrigado por contar!')
+    },
+    fecharResultado: () => setPedidoHumor(null),
+    ajustarItem: async (item, resp) => {
+      const h = d.heroi
+      if (!h) return null
+      try {
+        const novo = ajustarGasto(item.gasto, item.alvo, resp, resp)
+        await gravarAjuste(item, novo, h.config)
+        return textoMudanca(item, novo)
+      } catch (e) { avisar('⚠ ' + (e as Error).message); return null }
+    },
+    responderResultado: async (corpo, cabeca, sent) => {
+      const p = pedidoHumor
+      const item = p?.item
+      const h = d.heroi
+      if (!p || !item || !h) { setPedidoHumor(null); return null }
+      const hoje = isoDia()
+      try {
+        if (sent) falhou((await supabase.from('humores').insert({ dia: hoje, sentimento: sent, origem: p.origem, referencia: p.referencia })).error)
+        if (!corpo && !cabeca) { setPedidoHumor(null); if (sent) avisar('Humor anotado. Obrigado por contar!'); return null }
+        const novo = ajustarGasto(item.gasto, item.alvo, corpo, cabeca)
+        await gravarAjuste(item, novo, { ...h.config, aprendizado: contar(h.config.aprendizado, chaveItem(item), hoje) })
+        return textoMudanca(item, novo)
+      } catch (e) { avisar('⚠ ' + (e as Error).message); setPedidoHumor(null); return null }
     },
     registrarMedidas: async (m) => {
       try {
@@ -894,7 +974,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       acao(async () => falhou((await supabase.from('recompensa_ideias').insert({ titulo: titulo.trim() })).error), '💡 Ideia guardada!'),
     apagarIdeia: (id) =>
       acao(async () => falhou((await supabase.from('recompensa_ideias').delete().eq('id', id)).error)),
-  }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pularDose, doseAberta, pedidoHumor, pedirHumor, feitoAtrasado, oferecerFeitoAntes])
+  }), [d, userId, aviso, avisar, recarregar, acao, pontos, alternarDose, pularDose, doseAberta, pedidoHumor, pedirHumor, concluiu, gravarAjuste, feitoAtrasado, oferecerFeitoAntes])
   itensRef.current = store
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
