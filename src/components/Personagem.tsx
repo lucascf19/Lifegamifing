@@ -1,4 +1,6 @@
+import { useEffect, useRef, useState } from 'react'
 import type { Config } from '../lib/types'
+import { isoDia } from '../lib/dates'
 import { temaAtual, type Tema } from '../tema/tema'
 import { Sprite } from './Sprite'
 import { Bicho } from './Bichos'
@@ -42,18 +44,56 @@ export function DesenhoPersonagem({ id, tamanho, pulando, emocao }: { id: string
 /** Balãozinho de cada emoção (vale para qualquer personagem, de qualquer tema). */
 const BALAO: Partial<Record<Emocao, string>> = { corpo: '💧', cabeca: '💫', exausto: 'Zzz', sono: '🥱', radiante: '✨' }
 
+type Efeito = { tipo: 'dano' | 'cura'; texto: string; n: number }
+const CHAVE_VISTA = 'energia-vista'
+
+/**
+ * v6 etapa 3: o personagem "sente" quando a energia muda — treme e pisca vermelho quando cai,
+ * brilha quando sobe, com o número flutuando. Também ao abrir o app, se caiu desde a última vez (mesmo dia).
+ */
+function useEfeitoEnergia(energia?: { hp: number; mp: number }): Efeito | null {
+  const [ef, setEf] = useState<Efeito | null>(null)
+  const ant = useRef<{ hp: number; mp: number } | null>(null)
+  const hp = energia?.hp, mp = energia?.mp
+  useEffect(() => {
+    if (hp === undefined || mp === undefined) return
+    let antes = ant.current
+    if (!antes) {
+      try {
+        const v = JSON.parse(localStorage.getItem(CHAVE_VISTA) ?? 'null') as { dia: string; hp: number; mp: number } | null
+        if (v && v.dia === isoDia()) antes = v
+      } catch { /* sem histórico */ }
+    }
+    ant.current = { hp, mp }
+    try { localStorage.setItem(CHAVE_VISTA, JSON.stringify({ dia: isoDia(), hp, mp })) } catch { /* ignora */ }
+    if (!antes) return
+    const dHp = hp - antes.hp, dMp = mp - antes.mp
+    if (!dHp && !dMp) return
+    const partes = [dHp ? `${dHp > 0 ? '+' : '−'}${Math.abs(dHp)} HP` : '', dMp ? `${dMp > 0 ? '+' : '−'}${Math.abs(dMp)} MP` : ''].filter(Boolean)
+    setEf((e) => ({ tipo: dHp + dMp < 0 ? 'dano' : 'cura', texto: partes.join(' '), n: (e?.n ?? 0) + 1 }))
+    const t = window.setTimeout(() => setEf(null), 1600)
+    return () => window.clearTimeout(t)
+  }, [hp, mp])
+  return ef
+}
+
 /** O personagem do herói, conforme o tema ligado e a escolha da pessoa.
  *  v6: com `emocao`, mostra como está a energia (postura, animação e balãozinho). */
-export function Personagem({ config, classe, tamanho, pulando, emocao }: {
+export function Personagem({ config, classe, tamanho, pulando, emocao, energia }: {
   config: Config | undefined; classe: string; tamanho?: number; pulando?: boolean; emocao?: Emocao
+  /** HP/MP atuais: quando mudam, o personagem treme (dano) ou brilha (recuperou). */
+  energia?: { hp: number; mp: number }
 }) {
+  const ef = useEfeitoEnergia(energia)
   const desenho = <DesenhoPersonagem id={personagemDe(config, classe)} tamanho={tamanho} pulando={emocao ? emocao === 'radiante' : pulando} emocao={emocao} />
-  if (!emocao) return desenho
-  const balao = BALAO[emocao]
+  if (!emocao && !energia) return desenho
+  const balao = emocao && BALAO[emocao]
   return (
-    <span className={`personagem-emocao emocao-${emocao}`} title={EMOCOES[emocao].frase} role="img" aria-label={`Personagem ${EMOCOES[emocao].frase}`}>
+    <span className={`personagem-emocao ${emocao ? `emocao-${emocao}` : ''} ${ef ? `efeito-${ef.tipo}` : ''}`} key={ef ? `ef${ef.n}` : undefined}
+      title={emocao && EMOCOES[emocao].frase} role="img" aria-label={emocao ? `Personagem ${EMOCOES[emocao].frase}` : 'Personagem'}>
       {desenho}
       {balao && <span className="emocao-balao" aria-hidden>{balao}</span>}
+      {ef && <span className={`efeito-num ${ef.tipo}`} aria-live="polite">{ef.texto}</span>}
     </span>
   )
 }

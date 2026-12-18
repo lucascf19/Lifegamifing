@@ -3,10 +3,12 @@
 import type { Agua, Compromisso, Conclusao, Config, Dose, Missao, MissaoRegra, Registro, Tarefa } from './types'
 import { cfg, horarioNoDia, ligada, rotinaDoDia } from './game'
 import { danosRefeicao, REFEICOES_DESDE } from './refeicoes'
+import { recuperaTipo } from './tipos'
+import { ocorreEm } from './repete'
 import { deIsoDia, isoDia, somaDias } from './dates'
 import {
   alertas, avaliar, dividir, estadoDe, limiteDe, escudosAgora, simularDia, REGRA_PADRAO,
-  type GanhoPronto, type NivelAjuda, type Ocorrencia, type PassoOcorrencia, type Peso, type Regra,
+  type Alvo, type GanhoPronto, type NivelAjuda, type Ocorrencia, type PassoOcorrencia, type Peso, type Regra,
 } from './motor'
 import { inicioDoDia, type Noite, type Qualidade } from './sono'
 
@@ -39,8 +41,9 @@ export function regraNoDia(m: Missao, dia: string): Regra {
     peso: base.peso ?? REGRA_PADRAO.peso,
     horario: horarioNoDia({ ...m, horario: base.horario }, dia),
     tolerancia_min: base.tolerancia_min ?? REGRA_PADRAO.tolerancia_min,
-    // O gasto não tem histórico por dia: vale o atual da missão.
+    // O gasto (e o tipo) não têm histórico por dia: vale o atual da missão.
     gasto: m.gasto ?? 0,
+    recupera: recuperaTipo(m.categoria),
   }
 }
 
@@ -93,8 +96,8 @@ export function ocorrencias(d: DadosMotor, de: string, ate: string): Ocorrencia[
       id: `tarefa:${t.id}`, titulo: t.titulo, dia, pulada: false, feitaEm, ligaBuff: t.prazo === 'longo',
       passos: passosDaOcorrencia(t, feitaEm),
       regra: t.data_limite
-        ? { alvo: t.energia, peso: t.peso ?? 2, horario: t.hora, tolerancia_min: t.tolerancia_min ?? 60, gasto: t.gasto ?? 0 }
-        : { alvo: t.energia, peso: t.peso ?? 2, horario: null, tolerancia_min: 1440, gasto: t.gasto ?? 0 },
+        ? { alvo: t.energia, peso: t.peso ?? 2, horario: t.hora, tolerancia_min: t.tolerancia_min ?? 60, gasto: t.gasto ?? 0, recupera: recuperaTipo(t.categoria) }
+        : { alvo: t.energia, peso: t.peso ?? 2, horario: null, tolerancia_min: 1440, gasto: t.gasto ?? 0, recupera: recuperaTipo(t.categoria) },
     })
   }
   return out
@@ -152,6 +155,55 @@ export function ganhosProntos(d: DadosMotor, de: string, agora = new Date()): Ga
       return { id: `comp:${c.id}`, titulo: `📅 ${ev?.titulo ?? 'Compromisso'}`, quando: new Date(c.created_at), dia: c.dia, xp: c.xp, hp: -hp || 0, mp: -mp || 0 }
     }),
   ]
+}
+
+export interface Previsao {
+  /** O que ainda falta hoje gasta (líquido: o que recupera desconta). */
+  hp: number
+  mp: number
+  /** Quantos itens entram na conta. */
+  itens: number
+}
+
+/**
+ * v6 etapa 3 (alerta de excesso): soma o gasto do que ainda falta fazer hoje — hábitos e tarefas de hoje
+ * não feitos (e atrasados ainda pendentes) e eventos seus de hoje sem conclusão. Autocuidado/Descanso descontam.
+ * `extra` = um item que está sendo criado/editado agora (ex.: a tarefa do formulário).
+ */
+export function previsaoHoje(d: DadosMotor, pendentes: readonly { ocorrencia: Ocorrencia }[], agora = new Date(),
+  extra?: { alvo: Alvo; gasto: number; recupera?: boolean; ignorar?: string }): Previsao {
+  const hoje = isoDia(agora)
+  let hp = 0, mp = 0, itens = 0
+  const somar = (alvo: Alvo, gasto: number, recupera?: boolean) => {
+    if (!gasto) return
+    const x = dividir(alvo, Math.max(0, gasto))
+    const s = recupera ? -1 : 1
+    hp += s * x.hp; mp += s * x.mp; itens++
+  }
+  for (const a of pendentes) {
+    if (a.ocorrencia.dia > hoje || (extra?.ignorar && a.ocorrencia.id === extra.ignorar)) continue
+    somar(a.ocorrencia.regra.alvo, a.ocorrencia.regra.gasto ?? 0, a.ocorrencia.regra.recupera)
+  }
+  const feitos = new Set(d.conclusoes.filter((c) => c.compromisso_id && c.dia === hoje).map((c) => c.compromisso_id))
+  for (const c of d.compromissos) {
+    if (!c.gasto || feitos.has(c.id)) continue
+    const ini = new Date(c.inicio)
+    if (!ocorreEm(c.repete, c.repete_dias ?? [], isoDia(ini), hoje)) continue
+    const fim = new Date(agora); fim.setHours(ini.getHours(), ini.getMinutes() + c.duracao_min, 0, 0)
+    if (fim <= agora) continue  // já passou: não é mais previsão
+    somar(c.energia ?? 'mp', c.gasto)
+  }
+  if (extra) somar(extra.alvo, extra.gasto, extra.recupera)
+  return { hp: Math.max(0, hp), mp: Math.max(0, mp), itens }
+}
+
+/** Texto do alerta de excesso, ou null se a energia dá conta. */
+export function textoExcesso(p: Previsao, atual: { hp: number; mp: number }): string | null {
+  const falta: string[] = []
+  if (p.hp > atual.hp) falta.push(`${p.hp} de HP e você tem ${atual.hp}`)
+  if (p.mp > atual.mp) falta.push(`${p.mp} de MP e você tem ${atual.mp}`)
+  if (!falta.length) return null
+  return `⚖ O que falta hoje gasta uns ${falta.join('; e ')}. Quer mover alguma coisa?`
 }
 
 /** Noites registradas (rotina Sono), para o check-in e a dívida de sono. */

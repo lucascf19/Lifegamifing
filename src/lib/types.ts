@@ -1,5 +1,6 @@
 export type Energia = 'hp' | 'mp'
 import type { Alvo, NivelAjuda, Peso } from './motor'
+import type { TipoTarefa } from './tipos'
 export type { Alvo, NivelAjuda, Peso }
 export type TipoMissao = 'rotina' | 'jornada'
 
@@ -37,6 +38,8 @@ export interface Config {
   motor_v5_desde?: string
   /** Marco interno (não aparece na tela): XP no dia em que o motor v6 começou, para comparar quando houver níveis. */
   xp_marco?: { dia: string; xp: number }
+  /** v6 etapa 3: palavras que a pessoa corrigiu (palavra sem acento → tipo). */
+  tipo_palavras?: Record<string, TipoTarefa>
   /** Máscara visual (só aparência) */
   tema?: 'escuro' | 'claro' | 'alien'
   /** Personagem escolhido para cada tema (id do desenho) */
@@ -81,6 +84,8 @@ export interface Tarefa {
   peso: Peso
   /** v21: pontos de energia que a pessoa diz que isso gasta (0 = não gasta) */
   gasto?: number
+  /** v23: tipo da atividade (Autocuidado/Descanso recuperam o valor do gasto) */
+  categoria?: TipoTarefa | null
   tolerancia_min: number
   /** v5: quando foi feita, se diferente de concluida_em ("esqueci de marcar") */
   feito_em: string | null
@@ -184,6 +189,8 @@ export interface Missao {
   peso: Peso
   /** v21: pontos de energia que a pessoa diz que isso gasta (0 = não gasta) */
   gasto?: number
+  /** v23: tipo da atividade (Autocuidado/Descanso recuperam o valor do gasto) */
+  categoria?: TipoTarefa | null
   tolerancia_min: number
   /** Rotina: dias da semana (0 = domingo … 6 = sábado). Vazio = todo dia. */
   dias: number[]

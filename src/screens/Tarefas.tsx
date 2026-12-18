@@ -4,7 +4,9 @@ import { useStore } from '../lib/store'
 import type { Alvo, Etiqueta, Missao, PassoRascunho, Peso, Prazo, Repete, Tarefa } from '../lib/types'
 import { PESO_NOME, XP_POR_PESO, ganhoDosPassos } from '../lib/motor'
 import { conflitosEm } from '../lib/agenda'
-import { SeletorAlvo, SeletorDuracao, SeletorGasto, SeletorPeso, SeletorRepete } from '../components/Campos'
+import { SeletorAlvo, SeletorDuracao, SeletorGasto, SeletorPeso, SeletorRepete, SeletorTipo, useTipo } from '../components/Campos'
+import { useAlertaExcesso } from '../lib/useMotor'
+import { TIPOS } from '../lib/tipos'
 import { motorLigado } from '../lib/motorApp'
 import { DIAS_CURTOS, deIsoDia, hora as hora2, isoDia, somaDias } from '../lib/dates'
 import { textoDuracao, textoRepete } from '../lib/repete'
@@ -399,6 +401,10 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
   const [peso, setPeso] = useState<Peso>(tarefa?.peso ?? 2)
   const [gasto, setGasto] = useState<number>(tarefa?.gasto ?? 0)
   const [tol, setTol] = useState(tarefa?.tolerancia_min ?? 60)
+  // v6 etapa 3: tipo pelo título (ajusta o "Cansa"; Autocuidado/Descanso recuperam).
+  const tp = useTipo(titulo, tarefa?.categoria, store.heroi?.config?.tipo_palavras, energia, setEnergia, !!tarefa)
+  const recupera = !!tp.tipo && TIPOS[tp.tipo].recupera
+  const excesso = useAlertaExcesso({ dia: data || (repete ? isoDia() : null), alvo: energia, gasto, recupera, ignorar: tarefa ? `tarefa:${tarefa.id}` : undefined })
   const [notas, setNotas] = useState(tarefa?.notas ?? '')
   const [cron, setCron] = useState(tarefa?.cronometro ?? false)
   const notasAtivas = useNotas().ativo
@@ -426,7 +432,7 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
         hora: dataFinal && hora ? hora : null, duracao_min: dur || null, repete, repete_dias: repete === 'dias' ? dias : [],
         // Com passo a passo, o peso da tarefa é o maior entre os passos (avisos e "dia consistente" usam ele).
         ...(v5 || usaPassos ? { peso: pesoFinal, tolerancia_min: tol } : {}),
-        ...(v5 ? { gasto } : {}),
+        ...(v5 ? { gasto, categoria: tp.tipo } : {}),
         ...(store.temPassos && (comPassos || tinhaPassos) ? { passos: comPassos ? passosValidos : [] } : {}),
         // v16: a coluna vem na mesma migração dos passos.
         ...(store.temPassos ? { cronometro: cron && dur > 0 } : {}),
@@ -435,6 +441,9 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
         // v18: só manda a nota se o banco já tem as Notas.
         ...(notasAtivas ? { nota_id: notaId } : {}),
       })
+      // Corrigiu o tipo: guarda as palavras do título para a próxima vez.
+      const aprendidas = v5 ? tp.aprender() : null
+      if (aprendidas && store.heroi) await store.salvarConfig({ ...store.heroi.config, tipo_palavras: aprendidas }, true)
       if (dataFinal && hora) {
         const [hh, mm] = hora.split(':').map(Number)
         const b = deIsoDia(dataFinal)
@@ -490,8 +499,10 @@ export function TarefaForm({ tarefa, prazoInicial, etiquetaInicial = null, aoFec
         {repete && <small className="dica">🔁 Ao concluir, você ganha o XP e a próxima já aparece{repete === 'quinzenal' ? ' (a cada 2 semanas, mesmo dia da semana)' : ''}.{!data ? ' Começa hoje.' : ''}</small>}
         {v5 ? (
           <>
-            <SeletorAlvo alvo={energia} aoMudar={setEnergia} />
-            <SeletorGasto gasto={gasto} alvo={energia} aoMudar={setGasto} />
+            <SeletorTipo tipo={tp.tipo} auto={tp.auto} aoMudar={tp.escolher} />
+            <SeletorAlvo alvo={energia} aoMudar={tp.mudarAlvo} recupera={recupera} />
+            <SeletorGasto gasto={gasto} alvo={energia} aoMudar={setGasto} recupera={recupera} />
+            {excesso && <p className="dialogo alerta-excesso">{excesso}</p>}
             {(data || repete) && <SeletorPeso peso={peso} tolerancia={tol} temHorario={!!hora} soTolerancia={usaPassos} aoMudar={(p, t) => { setPeso(p); setTol(t) }} />}
           </>
         ) : (
