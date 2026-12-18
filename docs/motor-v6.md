@@ -33,7 +33,7 @@ A curva de XP só é recalibrada depois que o extrato estiver na tela.
 - Cresce com o tempo: até 1 h depois do limite −5, de 1 a 2 h −10, mais de 2 h −15 (máximo).
 - "Não vou comer" informado: dano fixo de **1 ponto**, sem crescer.
 - Comer atrasado devolve metade.
-- **Em aberto:** o dano tira XP e HP, ou só XP.
+- O dano tira **XP e HP** (não comer cansa o corpo). Padrão adotado até o usuário dizer o contrário.
 
 ## 5. Check-in do sono (primeira coisa do dia)
 - Barra deslizante 😫 → 😄 que encaixa em 5 pontos: Péssimo 50 · Ruim 62 · Ok 75 · Bom 88 · Ótimo 100 (HP e MP iniciais).
@@ -79,9 +79,36 @@ mas com eixos que mudam o app. Não é apresentado como ciência.
 
 Classe = ponto forte + ponto a treinar. Ex. IM (o usuário): mental gasta pouco, Social gasta muito MP,
 físico gasta mais HP no começo, e atividade física diária dá **XP de treino** extra; com o uso o custo do físico cai.
-**Em aberto:** 2 eixos (4 classes) ou 3 eixos (8 classes).
+Proposta com 2 eixos (4 classes; nomes reaproveitam os atuais e podem mudar):
 
-## 9. Health Connect (Android)
+| Classe | Eixos | Gasta pouco | Gasta mais | Social | Treino (XP extra) |
+|---|---|---|---|---|---|
+| O Hiperfocado | I + M | Mental (MP) | Físico (HP) | gasta muito MP | atividade física |
+| Sentinela da Ordem | I + C | Físico (HP) | Mental (MP) | gasta muito MP | atividade mental |
+| O Arquiteto de Fluxos | E + M | Mental (MP) | Físico (HP) | recupera MP | atividade física |
+| Explorador do Caos | E + C | Físico (HP) | Mental (MP) | recupera MP | atividade mental |
+
+Com 3 eixos (8 classes), cada uma se divide em Planejado / Livre (lembretes e alertas mais cedo e rígidos × mais soltos).
+Recomendação: 4 classes, com o Ritmo como ajuste.
+**Em aberto:** 4 ou 8.
+
+## 9. Emoções do personagem (todos os temas)
+O personagem mostra como está a energia, para ficar visual:
+
+| Estado | Quando | Como aparece |
+|---|---|---|
+| Radiante | HP e MP ≥ 70 | pulando, sorrindo |
+| Bem | os dois ≥ 40 | parado, sorriso leve |
+| Corpo cansado | HP < 40 | curvado, gota de suor, se mexe devagar |
+| Cabeça cansada | MP < 40 | olhos pesados, espiral ou nuvenzinha |
+| Exausto | HP e MP < 25 | sentado/deitado, "Zzz" |
+| Com sono | dívida de sono ≥ 2, de manhã | bocejo |
+| Triste | último humor registrado foi triste | lágrima (vem do humor real, não das barras) |
+
+Duas camadas: efeitos comuns a todos (animação e balãozinho) e rosto redesenhado em cada personagem
+(pixel art do escuro e do alienígena, bichinhos do claro). Substitui o emoji/frase de `humor()` em `game.ts`.
+
+## 10. Health Connect (Android)
 O Google Fit está sendo desativado em 2026; usar o Health Connect.
 No celular do usuário (conferido em 2026-12-18):
 - **Sono**: fontes Haylou Fun (relógio Haylou Solar Plus 3) e Google Fit.
@@ -91,6 +118,7 @@ Uso planejado:
 - sono → preenche horários do check-in e a dívida de sono (a sensação continua sendo do usuário);
 - exercícios (Gym Day, Calisteniapp) → marcam a atividade física do dia sozinhos;
 - passos → gasto de HP em dias de muito movimento.
+Guardar no Supabase **só resumos** (horário de dormir/acordar, passos do dia, exercícios e duração), autorizado pelo usuário.
 Ler pelos totais agregados do Health Connect, que já respeitam a ordem de prioridade das fontes e não contam em dobro.
 Plugins candidatos: `@capacitor/health-fitness` (oficial), `@capgo/capacitor-health`, `@capawesome-team/capacitor-health`.
 Teste só no aparelho (o SDK do Android não baixa no container).
@@ -102,3 +130,4 @@ Teste só no aparelho (o SDK do Android não baixa no container).
 4. Aprendizado pelo humor.
 5. Mini teste e classes novas.
 6. Health Connect.
+(As emoções do personagem entram junto com a etapa 1, porque dependem das barras novas.)
