@@ -18,7 +18,7 @@ alter table public.compromissos add column if not exists gasto smallint not null
 -- Registra a noite com a qualidade. Substitui o registro de sono do dia (igual a registrar_sono).
 create or replace function public.registrar_noite(
   p_inicio timestamptz, p_fim timestamptz, p_dia date,
-  p_qualidade smallint, p_corpo boolean default false, p_cabeca boolean default false)
+  p_qualidade integer, p_corpo boolean default false, p_cabeca boolean default false)
 returns integer
 language plpgsql
 security invoker
@@ -37,5 +37,5 @@ begin
   return v_min;
 end $$;
 
-revoke all on function public.registrar_noite(timestamptz, timestamptz, date, smallint, boolean, boolean) from public, anon;
-grant execute on function public.registrar_noite(timestamptz, timestamptz, date, smallint, boolean, boolean) to authenticated;
+revoke all on function public.registrar_noite(timestamptz, timestamptz, date, integer, boolean, boolean) from public, anon;
+grant execute on function public.registrar_noite(timestamptz, timestamptz, date, integer, boolean, boolean) to authenticated;
