@@ -110,6 +110,8 @@ interface Store extends Dados {
   avisar: (t: string, ms?: number) => void
   // v3
   alternarItem: (tipo: 'refeicao' | 'higiene', item: string) => Promise<void>
+  /** v22: liga/desliga "não vou comer" numa refeição de hoje. */
+  pularRefeicao: (item: string) => Promise<void>
   registrarSono: (inicio: Date, fim: Date) => Promise<void>
   /** v6: check-in do sono (qualidade 0–4 e como acordou). */
   registrarNoite: (inicio: Date, fim: Date, qualidade: number, corpo: boolean, cabeca: boolean) => Promise<void>
@@ -453,7 +455,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     } else if (ac === 'feito') {
       if (tipo === 'missao' && !x.conclusoes.some((c) => c.missao_id === ref && c.dia === dia)) f.alternarMissao?.(ref, dia)
       if (tipo === 'compromisso' && !x.conclusoes.some((c) => c.compromisso_id === ref && c.dia === dia)) f.alternarCompromisso?.(ref, dia)
-      if (tipo === 'refeicao' && !x.registros.some((r) => r.dia === isoDia() && r.tipo === 'refeicao' && r.item === ref)) f.alternarItem?.('refeicao', ref)
+      if (tipo === 'refeicao' && !x.registros.some((r) => r.dia === isoDia() && r.tipo === 'refeicao' && r.item === ref && !r.pulada)) f.alternarItem?.('refeicao', ref)
     }
   }), [])
 
@@ -630,6 +632,14 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
         falhou(r.error)
         await recarregar()
         if (r.data) avisar(tipo === 'refeicao' ? '🍽 Refeição registrada! +8 HP' : '🪥 Feito! +4 HP')
+      } catch (e) { avisar('⚠ ' + (e as Error).message) }
+    },
+    pularRefeicao: async (item) => {
+      try {
+        const r = await supabase.rpc('pular_refeicao', { p_item: item, p_dia: isoDia() })
+        falhou(r.error)
+        await recarregar()
+        avisar(r.data ? '🙅 Anotado: não vai comer. Só o dano mínimo.' : 'Aviso desfeito.')
       } catch (e) { avisar('⚠ ' + (e as Error).message) }
     },
     registrarSono: (inicio, fim) =>

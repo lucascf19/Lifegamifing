@@ -1,6 +1,6 @@
 # Modo RPG (motor v6): energia que se gasta, sono, perfil de cansaço e classes
 
-Status: **etapa 1 em código** (migração v21). Vale para quem liga o **Modo RPG** (Herói › Modo RPG; antes chamado "motor v5").
+Status: **etapas 1 e 2 em código** (migrações v21 e v22). Vale para quem liga o **Modo RPG** (Herói › Modo RPG; antes chamado "motor v5").
 Substitui o motor v5 (`docs/motor-v5.md`), que ficou ligado por dias sem efeito perceptível.
 
 ## Princípio
@@ -33,9 +33,13 @@ A curva de XP só é recalibrada depois que o extrato estiver na tela.
 ## 4. Refeições
 - O dano começa depois do **horário + tolerância**.
 - Cresce com o tempo: até 1 h depois do limite −5, de 1 a 2 h −10, mais de 2 h −15 (máximo).
-- "Não vou comer" informado: dano fixo de **1 ponto**, sem crescer.
-- Comer atrasado devolve metade.
-- O dano tira **XP e HP** (decidido pelo usuário: não comer cansa o corpo).
+- "Não vou comer" informado: **um dano só**, o menor (−5), sem crescer. Se já tinha tomado mais antes de avisar,
+  o que já foi fica (senão avisar tarde viraria atalho). Interpretação de "muda pra 1 dano só": a confirmar com o usuário.
+- Comer atrasado devolve metade (arredondada para cima) do dano já tomado.
+- O dano tira **XP e HP** (decidido pelo usuário: não comer cansa o corpo). Em dia de escudo, só HP.
+- Tolerância fixa de 60 min sobre o horário de cada refeição (aba Herói › Rotinas). Rotina Refeições desligada = sem dano.
+- Nada disso é gravado: sai dos registros (`registros.pulada`, migração v22) + horário + agora (`src/lib/refeicoes.ts`).
+  Começa a valer em 2026-12-19 (dias antes não são cobrados).
 
 ## 5. Check-in do sono (primeira coisa do dia)
 - Barra deslizante 😫 → 😄 que encaixa em 5 pontos: Péssimo 50 · Ruim 62 · Ok 75 · Bom 88 · Ótimo 100 (HP e MP iniciais).
@@ -152,7 +156,8 @@ O personagem mostra como está a energia, para ficar visual:
 | Com sono | dívida de sono ≥ 2, de manhã | bocejo |
 
 Duas camadas: efeitos comuns a todos (animação e balãozinho) e rosto redesenhado em cada personagem
-(pixel art do escuro e do alienígena, bichinhos do claro). As emoções vêm só das barras e do sono,
+(bichinhos do claro e, desde a etapa 2, heróis em vetor no escuro e no alienígena — os de pixel art 16x16 eram pequenos
+demais para ler a expressão; o usuário liberou sair do retrô, mantendo a cara de RPG). Rosto comum em `components/Rosto.tsx`. As emoções vêm só das barras e do sono,
 não do humor registrado (decisão do usuário: o humor serve para aprender e para métricas). Substitui o emoji/frase de `humor()` em `game.ts`.
 
 ## 10. Health Connect (Android)

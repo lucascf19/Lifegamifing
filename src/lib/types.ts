@@ -60,6 +60,8 @@ export interface Registro {
   qualidade?: number | null
   corpo_cansado?: boolean
   cabeca_cansada?: boolean
+  /** v22: "não vou comer" (refeição). Não dá XP nem HP. */
+  pulada?: boolean
   created_at: string
 }
 

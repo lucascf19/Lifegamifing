@@ -63,7 +63,7 @@ describe('água e eventos no Modo RPG', () => {
   const copo = (id: string, h: string, ml = 500) => ({ id, dia: '2026-12-10', ml, xp: 2, hp: 5, created_at: `2026-12-10T${h}:00Z` })
 
   it('água não mexe na energia; bater a meta recupera HP uma vez, no copo que bateu', () => {
-    const g = ganhosProntos({ ...base, agua: [copo('a', '10:00'), copo('b', '11:00'), copo('c', '12:00'), copo('d', '13:00'), copo('e', '14:00')] }, '2026-12-01')
+    const g = ganhosProntos({ ...base, agua: [copo('a', '10:00'), copo('b', '11:00'), copo('c', '12:00'), copo('d', '13:00'), copo('e', '14:00')] }, '2026-12-01', new Date(2026, 11, 1, 23))
     expect(g.filter((x) => x.id.startsWith('agua:')).every((x) => x.hp === 0)).toBe(true)
     const meta = g.filter((x) => x.id.startsWith('agua-meta'))
     expect(meta).toHaveLength(1)
@@ -73,7 +73,7 @@ describe('água e eventos no Modo RPG', () => {
   it('evento gasta o que a pessoa disse nele (sem valor = nada)', () => {
     const comp = (id: string, extra = {}) => ({ id, user_id: 'u', titulo: id, inicio: '', duracao_min: 60, lembrete_min: 0, local: null, notas: null, repete: null, repete_dias: [], created_at: '', ...extra })
     const conc = (id: string, cid: string) => ({ id, user_id: 'u', missao_id: null, compromisso_id: cid, dia: '2026-12-10', xp: 10, hp: 0, mp: 5, created_at: '2026-12-10T10:00:00Z', feito_em: null })
-    const g = ganhosProntos({ ...base, compromissos: [comp('festa', { energia: 'mp', gasto: 25 }), comp('consulta')], conclusoes: [conc('1', 'festa'), conc('2', 'consulta')] } as unknown as DadosMotor, '2026-12-01')
+    const g = ganhosProntos({ ...base, compromissos: [comp('festa', { energia: 'mp', gasto: 25 }), comp('consulta')], conclusoes: [conc('1', 'festa'), conc('2', 'consulta')] } as unknown as DadosMotor, '2026-12-01', new Date(2026, 11, 1, 23))
     expect(g.find((x) => x.id === 'comp:1')).toMatchObject({ mp: -25, hp: 0, xp: 10 })
     expect(g.find((x) => x.id === 'comp:2')).toMatchObject({ mp: 0, hp: 0 })
   })

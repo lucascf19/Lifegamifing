@@ -4,6 +4,7 @@ import { useStore } from '../lib/store'
 import { cfg, ligada, HIGIENE, REFEICOES, ROTINAS } from '../lib/game'
 import { hora, isoDia, somaDias } from '../lib/dates'
 import type { RotinaFixa } from '../lib/types'
+import { motorLigado } from '../lib/motorApp'
 import { Barra, Check, Modal, Vazio } from '../components/ui'
 import { CartaoAgua, GerenciarRemedios, RemediosHoje, dosesDoDia } from './Alquimia'
 
@@ -28,14 +29,16 @@ export function diaCompleto(d: DadosDia, dia: string) {
 export function progressoDia({ heroi, agua, registros, remedios, doses }: DadosDia, hoje: string) {
   const c = cfg(heroi?.config)
   const regHoje = registros.filter((r) => r.dia === hoje)
+  // Refeição com "não vou comer" conta como resolvida (não fica pendente), mas não como comida.
   const itens = (t: string) => new Set(regHoje.filter((r) => r.tipo === t).map((r) => r.item))
+  const comidas = regHoje.filter((r) => r.tipo === 'refeicao' && !r.pulada).length
   const ml = agua.filter((a) => a.dia === hoje).reduce((s, a) => s + a.ml, 0)
   const ds = dosesDoDia(remedios, doses, hoje)
   const sono = regHoje.find((r) => r.tipo === 'sono')
 
   const p: Record<RotinaFixa, { valor: number; max: number; texto: string }> = {
     agua: { valor: ml, max: heroi?.meta_agua_ml ?? 2000, texto: `${(ml / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} L` },
-    refeicao: { valor: itens('refeicao').size, max: 3, texto: `${itens('refeicao').size}/3` },
+    refeicao: { valor: itens('refeicao').size, max: 3, texto: `${comidas}/3` },
     remedios: { valor: ds.filter((x) => x.tomada || x.pulada).length, max: ds.length, texto: ds.length ? `${ds.filter((x) => x.tomada).length}/${ds.length}` : '—' },
     sono: { valor: sono?.minutos ?? 0, max: c.meta_sono_h * 60, texto: sono ? horasMin(sono.minutos ?? 0) : '—' },
     higiene: { valor: itens('higiene').size, max: 3, texto: `${itens('higiene').size}/3` },
@@ -106,22 +109,38 @@ function PainelRotina({ rotina, aoFechar }: { rotina: RotinaFixa; aoFechar: () =
 }
 
 function Itens({ tipo }: { tipo: 'refeicao' | 'higiene' }) {
-  const { heroi, registros, alternarItem } = useStore()
+  const { heroi, registros, alternarItem, pularRefeicao } = useStore()
   const hoje = isoDia()
-  const feitos = new Set(registros.filter((r) => r.dia === hoje && r.tipo === tipo).map((r) => r.item))
+  const regs = registros.filter((r) => r.dia === hoje && r.tipo === tipo)
+  const feitos = new Set(regs.filter((r) => !r.pulada).map((r) => r.item))
+  const puladas = new Set(regs.filter((r) => r.pulada).map((r) => r.item))
   const horas = cfg(heroi?.config).refeicoes as Record<string, string>
+  const rpg = motorLigado(heroi?.config)
   const lista = tipo === 'refeicao' ? REFEICOES : HIGIENE
   return (
     <>
       <ul className="lista">
         {lista.map((i) => (
-          <li key={i.id} className={`item ${feitos.has(i.id) ? 'feito' : ''}`}>
-            <span className="item-titulo">{i.nome}{tipo === 'refeicao' && <small> · {horas[i.id]}</small>}</span>
+          <li key={i.id} className={`item ${feitos.has(i.id) ? 'feito' : ''} ${puladas.has(i.id) ? 'pulada' : ''}`}>
+            <span className="item-titulo">
+              {i.nome}{tipo === 'refeicao' && <small> · {horas[i.id]}</small>}
+              {puladas.has(i.id) && <small> · não vai comer</small>}
+            </span>
+            {tipo === 'refeicao' && rpg && !feitos.has(i.id) && (
+              <button className={`pular-refeicao ${puladas.has(i.id) ? 'ativo' : ''}`} onClick={() => pularRefeicao(i.id)}
+                aria-pressed={puladas.has(i.id)} title="Avisar que não vai comer: só o dano mínimo">
+                {puladas.has(i.id) ? '↩ desfazer' : '🙅 não vou'}
+              </button>
+            )}
             <Check marcado={feitos.has(i.id)} rotulo={i.nome} aoClicar={() => alternarItem(tipo, i.id)} />
           </li>
         ))}
       </ul>
-      <p className="sub-claro">{tipo === 'refeicao' ? 'Cada refeição: +8 HP e +5 XP. Horários dos lembretes: aba Herói › Rotinas.' : 'Cada item: +4 HP e +3 XP.'}</p>
+      <p className="sub-claro">{tipo === 'refeicao'
+        ? (rpg
+          ? 'Cada refeição: +8 HP e +5 XP. Sem registro 1h depois do horário: −5 XP e −5 HP, até −15 depois de 2h. Avisou que não vai comer: só −5. Comeu atrasado: metade volta. Horários: aba Herói › Rotinas.'
+          : 'Cada refeição: +8 HP e +5 XP. Horários dos lembretes: aba Herói › Rotinas.')
+        : 'Cada item: +4 HP e +3 XP.'}</p>
     </>
   )
 }
