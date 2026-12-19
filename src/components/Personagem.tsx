@@ -18,6 +18,7 @@ export const PERSONAGENS: Record<Tema, { id: string; nome: string }[]> = {
     { id: 'estrategista', nome: 'Organizador de óculos' },
     { id: 'bardo', nome: 'Bardo com alaúde' },
     { id: 'capitao', nome: 'Capitão' },
+    { id: 'barbudo', nome: 'Barbudo de camiseta amarela' },
   ],
   claro: [
     { id: 'cachorrinho', nome: 'Cachorrinho' },
@@ -39,8 +40,17 @@ export function personagemDe(config: Config | undefined, classe: string, tema: T
   return desenhoDaClasse(classe)
 }
 
-/** Desenha um personagem pelo id (heróis em vetor no escuro e no alienígena, bichinho no claro). */
-export function DesenhoPersonagem({ id, tamanho, pulando, emocao }: { id: string; tamanho?: number; pulando?: boolean; emocao?: Emocao }) {
+/** Personagens desenhados como imagem (uma por emoção), em vez de vetor. */
+const IMAGENS: Record<string, Record<string, string>> = {
+  barbudo: Object.fromEntries(Object.entries(import.meta.glob('../assets/barbudo/*.webp', { eager: true, import: 'default' }) as Record<string, string>)
+    .map(([caminho, url]) => [caminho.replace(/^.*\/|\.webp$/g, ''), url])),
+}
+
+/** Desenha um personagem pelo id (heróis em vetor no escuro e no alienígena, bichinho no claro, ou imagem por emoção). */
+export function DesenhoPersonagem({ id, tamanho = 96, pulando, emocao = 'bem' }: { id: string; tamanho?: number; pulando?: boolean; emocao?: Emocao }) {
+  const img = IMAGENS[id]
+  if (img) return <img className={pulando ? 'sprite heroi imagem pulando' : 'sprite heroi imagem'} src={img[emocao] ?? img.bem}
+    width={tamanho} height={tamanho} alt="" aria-hidden draggable={false} />
   return PERSONAGENS.claro.some((p) => p.id === id)
     ? <Bicho id={id} tamanho={tamanho} pulando={pulando} emocao={emocao} />
     : <Sprite classe={id} tamanho={tamanho} pulando={pulando} emocao={emocao} />
