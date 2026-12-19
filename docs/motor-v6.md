@@ -35,7 +35,7 @@ A curva de XP só é recalibrada depois que o extrato estiver na tela.
 - Cresce com o tempo: até 1 h depois do limite −5, de 1 a 2 h −10, mais de 2 h −15 (máximo).
 - "Não vou comer" informado: **um dano só**, o menor (−5), sem crescer. Se já tinha tomado mais antes de avisar,
   o que já foi fica (senão avisar tarde viraria atalho). Confirmado pelo usuário: "1 dano só" = um dano, não 1 ponto.
-- Comer atrasado devolve metade (arredondada para cima) do dano já tomado.
+- Ao marcar depois do limite (horário + 1h), o app pergunta quando a pessoa comeu (`registros.inicio`). No horário (só marcou depois): sem dano nenhum. Atrasado de verdade: o dano some, a recarga é normal e o XP da refeição cai 10% por hora começada depois do limite (até zerar). Vale a partir de 19/12/2026.
 - O dano tira **XP e HP** (decidido pelo usuário: não comer cansa o corpo). Em dia de escudo, só HP.
 - Tolerância fixa de 60 min sobre o horário de cada refeição (aba Herói › Rotinas). Rotina Refeições desligada = sem dano.
 - Nada disso é gravado: sai dos registros (`registros.pulada`, migração v22) + horário + agora (`src/lib/refeicoes.ts`).

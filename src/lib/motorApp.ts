@@ -2,7 +2,7 @@
 // Monta as ocorrências e os ganhos prontos a partir das tabelas; o motor faz o resto.
 import type { Agua, Compromisso, Conclusao, Config, Dose, Missao, MissaoRegra, Registro, Tarefa } from './types'
 import { cfg, horarioNoDia, ligada, rotinaDoDia } from './game'
-import { danosRefeicao, REFEICOES_DESDE } from './refeicoes'
+import { danosRefeicao, NOMES_REFEICAO, REFEICOES_DESDE } from './refeicoes'
 import { recuperaDe } from './classes'
 import { ocorreEm } from './repete'
 import { deIsoDia, isoDia, somaDias } from './dates'
@@ -125,7 +125,7 @@ export function danosRefeicoes(d: DadosMotor, de: string, agora: Date): GanhoPro
       const r = d.registros.find((x) => x.dia === dia && x.tipo === 'refeicao' && x.item === item)
       out.push(...danosRefeicao({
         dia, item, horario: horas[item] ?? '12:00', agora, escudo: escudos.has(dia),
-        comidaEm: r && !r.pulada ? new Date(r.created_at) : null,
+        comidaEm: r && !r.pulada ? new Date(r.inicio ?? r.created_at) : null, xpBase: r && !r.pulada ? r.xp : undefined,
         puladaEm: r?.pulada ? new Date(r.created_at) : null,
       }))
     }
@@ -152,7 +152,7 @@ export function ganhosProntos(d: DadosMotor, de: string, agora = new Date()): Ga
     ...danosRefeicoes(d, de, agora),
     ...ganhosSaude(d.saude ?? [], de, d.config, agora),
     // Etapa 4: a recarga de cada refeição/higiene pode ter sido ajustada pelas respostas (config.recarga).
-    ...d.registros.filter((r) => r.dia >= de && !r.pulada).map((r) => ({ id: `reg:${r.id}`, titulo: NOME_REGISTRO[r.tipo] ?? r.tipo, quando: new Date(r.created_at), dia: r.dia, xp: r.xp,
+    ...d.registros.filter((r) => r.dia >= de && !r.pulada).map((r) => ({ id: `reg:${r.id}`, titulo: r.tipo === 'refeicao' && r.item ? `🍽 ${NOMES_REFEICAO[r.item] ?? 'Refeição'}` : NOME_REGISTRO[r.tipo] ?? r.tipo, quando: new Date(r.tipo === 'refeicao' && r.inicio ? r.inicio : r.created_at), dia: r.dia, xp: r.xp,
       hp: r.tipo === 'sono' ? 0 : (r.item ? d.config?.recarga?.[r.item] : undefined) ?? r.hp, mp: r.tipo === 'sono' ? 0 : r.mp })),
     ...d.conclusoes.filter((c) => c.compromisso_id && c.dia >= de).map((c) => {
       const ev = d.compromissos.find((x) => x.id === c.compromisso_id)

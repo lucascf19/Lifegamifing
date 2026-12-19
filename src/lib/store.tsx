@@ -120,7 +120,8 @@ interface Store extends Dados {
   aviso: string | null
   avisar: (t: string, ms?: number) => void
   // v3
-  alternarItem: (tipo: 'refeicao' | 'higiene', item: string) => Promise<void>
+  /** `comidoEm`: refeição marcada depois do horário, com a hora em que a pessoa disse que comeu. */
+  alternarItem: (tipo: 'refeicao' | 'higiene', item: string, comidoEm?: Date) => Promise<void>
   /** v22: liga/desliga "não vou comer" numa refeição de hoje. */
   pularRefeicao: (item: string) => Promise<void>
   registrarSono: (inicio: Date, fim: Date) => Promise<void>
@@ -753,10 +754,13 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
           ? await supabase.from('tarefas').update({ feito_em: q }).eq('id', f.id)
           : await supabase.from('conclusoes').update({ feito_em: q }).eq(f.tipo === 'missao' ? 'missao_id' : 'compromisso_id', f.id).eq('dia', f.dia)).error)
       }, f.tipo === 'compromisso' ? '🕘 Anotado: feito antes.' : '🕘 Anotado: feito antes. O atraso foi recalculado.'),
-    alternarItem: async (tipo, item) => {
+    alternarItem: async (tipo, item, comidoEm) => {
       try {
         const r = await supabase.rpc('alternar_item', { p_tipo: tipo, p_item: item, p_dia: isoDia() })
         falhou(r.error)
+        if (r.data && comidoEm)
+          falhou((await supabase.from('registros').update({ inicio: comidoEm.toISOString() })
+            .eq('dia', isoDia()).eq('tipo', tipo).eq('item', item).eq('pulada', false)).error)
         await recarregar()
         if (r.data) {
           const rec = dRef.current.heroi?.config?.recarga?.[item] ?? RECARGA_PADRAO[tipo]
