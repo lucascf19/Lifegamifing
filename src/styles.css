@@ -58,6 +58,7 @@ body::before {
 .status-sprite::after { content: ''; position: absolute; bottom: 2px; width: 70%; height: 10px; background: var(--sombra-chao); border-radius: 50%; z-index: 0; }
 .humor { position: absolute; top: -6px; right: -6px; font-size: 22px; }
 .sprite { image-rendering: pixelated; position: relative; z-index: 1; }
+.sprite.imagem { image-rendering: auto; object-fit: contain; display: block; }
 .pulando { animation: pula 1.6s steps(2) infinite; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .chip { font-size: 12px; font-weight: 800; background: var(--escuro-fundo); color: var(--escuro-texto); border-radius: 999px; padding: 4px 10px; }
