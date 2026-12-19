@@ -15,7 +15,8 @@ import { OQueTeCansa } from '../components/Aprendizado'
 import { ListaClasses, TesteClasse } from '../components/TesteClasse'
 import { SaudeConfig } from '../components/SaudeConfig'
 import { classeDe } from '../lib/classes'
-import { DesenhoPersonagem, Personagem, PERSONAGENS, personagemDe } from '../components/Personagem'
+import { COLORIVEIS, CORES_ORIGINAIS, DesenhoPersonagem, Personagem, PERSONAGENS, personagemDe } from '../components/Personagem'
+import { PARTES, type Cores } from '../lib/pintura'
 import { TEMAS, aplicarTema, temaAtual, type Tema } from '../tema/tema'
 import { diaCompleto } from './Rotinas'
 import { ConfigAgua, GerenciarRemedios, RemediosHoje } from './Alquimia'
@@ -377,10 +378,12 @@ function ConfigVisual({ aoFechar }: { aoFechar: () => void }) {
     claro: personagemDe(heroi?.config, heroi?.classe ?? 'explorador', 'claro'),
     alien: personagemDe(heroi?.config, heroi?.classe ?? 'explorador', 'alien'),
   }))
+  const [cores, setCores] = useState<Record<string, Cores>>(() => ({ ...(heroi?.config?.cores_personagem ?? {}) }))
+  const atual = escolha[tema]
   const trocarTema = (t: Tema) => { setTema(t); aplicarTema(t) } // prévia na hora
   const cancelar = () => { aplicarTema(original); aoFechar() }
   async function salvar() {
-    await salvarConfig({ ...(heroi?.config ?? {}), tema, personagem: { ...(heroi?.config?.personagem ?? {}), ...escolha } })
+    await salvarConfig({ ...(heroi?.config ?? {}), tema, personagem: { ...(heroi?.config?.personagem ?? {}), ...escolha }, cores_personagem: cores })
     aoFechar()
   }
   return (
@@ -400,11 +403,27 @@ function ConfigVisual({ aoFechar }: { aoFechar: () => void }) {
         <div className="personagens">
           {PERSONAGENS[tema].map((p) => (
             <button key={p.id} type="button" className={`personagem ${escolha[tema] === p.id ? 'on' : ''}`} onClick={() => setEscolha((e) => ({ ...e, [tema]: p.id }))} aria-pressed={escolha[tema] === p.id}>
-              <DesenhoPersonagem id={p.id} tamanho={64} pulando={escolha[tema] === p.id} />
+              <DesenhoPersonagem id={p.id} tamanho={64} pulando={escolha[tema] === p.id} cores={cores[p.id]} />
               <small>{p.nome}</small>
             </button>
           ))}
         </div>
+        {COLORIVEIS.has(atual) && (
+          <div className="skin">
+            <DesenhoPersonagem id={atual} tamanho={120} cores={cores[atual]} />
+            <div className="skin-cores">
+              <span className="campo"><span>Cores</span></span>
+              {PARTES.map((p) => (
+                <label key={p.id} className="skin-cor">
+                  <input type="color" value={cores[atual]?.[p.id] ?? CORES_ORIGINAIS[atual][p.id]}
+                    onChange={(e) => { const v = e.target.value; setCores((c) => ({ ...c, [atual]: { ...c[atual], [p.id]: v } })) }} />
+                  {p.nome}
+                </label>
+              ))}
+              <button type="button" className="btn" onClick={() => setCores((c) => { const n = { ...c }; delete n[atual]; return n })}>↺ Cores originais</button>
+            </div>
+          </div>
+        )}
         <button className="btn btn-principal" onClick={salvar}>▶ SALVAR</button>
         <button className="btn" onClick={cancelar}>Cancelar</button>
       </div>
