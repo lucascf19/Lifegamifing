@@ -396,6 +396,8 @@ export interface Conta {
   notas: string | null
   /** v13: compartilhada com a parceria (os dois veem e editam; só o dono apaga) */
   compartilhada: boolean
+  /** v27: quem paga de costume (null = quem cadastrou). Só a parceria, e só em conta compartilhada. */
+  responsavel?: string | null
   created_at: string
 }
 

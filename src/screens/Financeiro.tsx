@@ -10,12 +10,12 @@ import {
 
 /** Nomes das pessoas (você e a parceria) para "quem pagou". */
 function usePessoas() {
-  const { userId, heroi, parceria, casalFinanceiro } = useStore()
+  const { userId, heroi, parceria, casalFinanceiro, contaResponsavel } = useStore()
   const casal = casalFinanceiro && parceria?.status === 'aceita' ? parceria : null
   const nome = (p: string | null) =>
     p === userId ? (heroi?.nome ?? 'Você') : p && p === parceria?.outro_id ? parceria.outro_nome : 'Outra pessoa'
   const pessoas = casal ? [userId, casal.outro_id] : [userId]
-  return { userId, casal, nome, pessoas }
+  return { userId, casal, nome, pessoas, contaResponsavel }
 }
 
 /** Aba Financeiro: contas fixas do mês, em três blocos (atrasadas, próximas, pagas). */
@@ -151,7 +151,9 @@ export function LinhaConta({ mes: m, conta: c, partes = [], hoje, aoAbrir, aoPag
   const val = valorDe(m, c, partes)
   const partesTxt = partes.map((p) => `${nome(p.pessoa)} ${p.valor != null ? reais(p.valor) : '—'}${p.pago_em ? ' ✔' : ''}`).join(' + ')
   const quemPagou = s === 'paga' && !partes.length && m.pago_por && casal && c.compartilhada ? ` por ${nome(m.pago_por)}` : ''
+  const quemPaga = s !== 'paga' && !partes.length && casal && c.compartilhada && c.responsavel ? `👤 ${nome(c.responsavel)} paga` : null
   const detalhes = [
+    quemPaga,
     partesTxt || null,
     mudou ? `${dataCurta(m.vencimento_original)}${m.vencimento_manual ? ' (mudada à mão)' : ` (${motivoAjuste(m.vencimento_original)})`} → ${dataCurta(venc)}` : null,
     mostrarMes !== undefined && m.competencia !== mostrarMes ? `de ${nomeMesCurto(m.competencia)}` : null,
@@ -187,7 +189,7 @@ export function MesConta({ mes, aoFechar, aoHistorico, aoEditar }: { mes: ContaM
   const [valor, setValor] = useState(m.valor != null ? String(m.valor).replace('.', ',') : '')
   const [pago, setPago] = useState(!!m.pago_em)
   const [pagoEm, setPagoEm] = useState(m.pago_em ?? hoje)
-  const [pagoPor, setPagoPor] = useState(m.pago_por ?? userId)
+  const [pagoPor, setPagoPor] = useState(m.pago_por ?? (c?.compartilhada ? c.responsavel : null) ?? userId)
   const [dataManual, setDataManual] = useState(m.vencimento_manual ?? '')
   const [dividir, setDividir] = useState(partesAntes.length > 0)
   const [linhas, setLinhas] = useState<LinhaParte[]>(() => pessoas.map((pessoa) => {
@@ -314,8 +316,12 @@ const deMesInput = (v: string) => (v ? `${v}-01` : null)
 
 function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => void }) {
   const { contaTipos: todosTipos, salvarConta, apagarConta, salvarTipoConta } = useStore()
-  const { userId, casal } = usePessoas()
+  const { userId, casal, nome: nomePessoa, contaResponsavel } = usePessoas()
   const doOutro = !!conta && conta.user_id !== userId
+  // Quem paga: o dono da conta (responsavel = null) ou a outra pessoa da parceria.
+  const dono = conta?.user_id ?? userId
+  const outra = casal ? (dono === userId ? casal.outro_id : userId) : null
+  const [responsavel, setResponsavel] = useState<string | null>(conta?.responsavel ?? null)
   const contaTipos = todosTipos.filter((t) => t.user_id === userId)
   const [compartilhada, setCompartilhada] = useState(conta?.compartilhada ?? false)
   const [nome, setNome] = useState(conta?.nome ?? '')
@@ -343,6 +349,7 @@ function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => v
       if (novoTipo?.trim()) tipoId = await salvarTipoConta(novoTipo)
       await salvarConta({
         id: conta?.id, nome, tipo_id: tipoId, dia_vencimento: diaN, ...(doOutro ? {} : { compartilhada }), valor_padrao: valorLido, ativa, notas,
+        ...(contaResponsavel ? { responsavel: (doOutro || compartilhada) ? responsavel : null } : {}),
         mes_inicio: deMesInput(inicio)!, mes_fim: temFim ? deMesInput(fim) : null,
       })
       aoFechar()
@@ -355,9 +362,23 @@ function ContaForm({ conta, aoFechar }: { conta: Conta | null; aoFechar: () => v
         {doOutro && <small className="aviso-casal">👥 Conta de {casal?.outro_nome ?? 'parceria'}, compartilhada com você. Você pode ajustar; só quem criou pode apagar ou deixar de compartilhar.</small>}
         {!doOutro && casal && (
           <label className="check-linha">
-            <input type="checkbox" checked={compartilhada} onChange={(e) => setCompartilhada(e.target.checked)} />
+            <input type="checkbox" checked={compartilhada} onChange={(e) => { setCompartilhada(e.target.checked); if (!e.target.checked) setResponsavel(null) }} />
             👥 Compartilhar com {casal.outro_nome} (os dois veem, editam e marcam quem pagou)
           </label>
+        )}
+        {casal && contaResponsavel && outra && (
+          <div className="campo">
+            <span>Quem paga</span>
+            <div className="pilulas">
+              {[dono, outra].map((p) => (
+                <button key={p} type="button" className={`pilula ${(responsavel ?? dono) === p ? 'on' : ''}`}
+                  onClick={() => { setResponsavel(p === dono ? null : p); if (p !== dono && !doOutro) setCompartilhada(true) }}>
+                  {nomePessoa(p)}
+                </button>
+              ))}
+            </div>
+            {responsavel && <small>Fica compartilhada para {nomePessoa(responsavel)} ver. Ao marcar como paga, já vem com {nomePessoa(responsavel)}; dá para trocar ou dividir naquele mês.</small>}
+          </div>
         )}
         <label>Nome<input autoFocus={!conta} maxLength={60} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Água" /></label>
         {doOutro ? (
@@ -496,7 +517,7 @@ function Resumo({ comp, aoFechar }: { comp: string; aoFechar: () => void }) {
             <div className="fin-total pago">
               <small>TOTAL PAGO</small>
               <strong>{reais(r.total)}</strong>
-              <small>{r.pagamentos.length} {r.pagamentos.length === 1 ? 'pagamento' : 'pagamentos'}{r.pagasComAtraso ? ` · ${r.pagasComAtraso} com atraso` : ''}</small>
+              <small>{r.contasPagas.length} {r.contasPagas.length === 1 ? 'conta paga' : 'contas pagas'}{r.pagasComAtraso ? ` · ${r.pagasComAtraso} com atraso` : ''}</small>
             </div>
           </div>
           <h3 className="fin-sub">Quem pagou</h3>
@@ -512,12 +533,16 @@ function Resumo({ comp, aoFechar }: { comp: string; aoFechar: () => void }) {
           </ul>
           <h3 className="fin-sub">Pagamentos</h3>
           <ul className="lista">
-            {r.pagamentos.map((p, i) => (
-              <li key={p.mes.id + i} className="item">
+            {r.contasPagas.map((p) => (
+              <li key={p.mes.id} className="item">
                 <span className="hora-item">{dataCurta(p.pago_em)}</span>
                 <span className="item-corpo">
                   <span className="item-titulo">{porId.get(p.mes.conta_id)?.nome}</span>
-                  <small>{nome(p.pessoa)}</small>
+                  <small>
+                    {p.pessoas.length > 1 ? 'pago por ' : ''}{p.pessoas.map(nome).join(' + ')}
+                    {p.partes.length > 1 ? ' · ' + p.partes.map((x) => `${nome(x.pessoa)} ${x.valor == null ? '—' : reais(x.valor)}`).join(' · ') : ''}
+                    {p.parcial ? ' · falta parte' : ''}
+                  </small>
                 </span>
                 <span className="conta-valor">{p.valor == null ? '— anotar' : reais(p.valor)}</span>
               </li>

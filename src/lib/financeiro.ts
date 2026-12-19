@@ -221,9 +221,26 @@ export interface Pagamento {
   pago_em: string
 }
 
+/** Uma conta paga no mês, numa linha só: dividida mostra "Lucas + Irene" e quanto cada um pagou. */
+export interface ContaPaga {
+  mes: ContaMes
+  /** quem pagou, na ordem dos pagamentos (sem repetir) */
+  pessoas: (string | null)[]
+  /** só quando o mês é dividido: a parte paga de cada pessoa */
+  partes: { pessoa: string | null; valor: number | null }[]
+  /** soma do que foi pago; null se nada tem valor */
+  valor: number | null
+  /** data do último pagamento */
+  pago_em: string
+  /** dividida e ainda falta alguma parte */
+  parcial: boolean
+}
+
 export interface ResumoMes {
   /** cada pagamento do mês: um por mês pago inteiro, ou um por parte paga */
   pagamentos: Pagamento[]
+  /** os mesmos pagamentos agrupados por conta (uma linha por conta) */
+  contasPagas: ContaPaga[]
   total: number
   /** quanto cada pessoa pagou no mês, e quanto disso por tipo de conta */
   porPessoa: { pessoa: string | null; total: number; qtd: number; porTipo: { tipo: string | null; total: number }[] }[]
@@ -261,8 +278,19 @@ export function resumoDoMes(meses: ContaMes[], competencia: string, contas: Cont
     x.tipos.set(t, (x.tipos.get(t) ?? 0) + (p.valor ?? 0))
     pessoas.set(p.pessoa, x)
   }
+  const porMes = new Map<string, ContaPaga>()
+  for (const p of pagamentos) {
+    const ps = partesDo(partes, p.mes.id)
+    const x = porMes.get(p.mes.id) ?? { mes: p.mes, pessoas: [], partes: [], valor: null, pago_em: p.pago_em, parcial: ps.some((y) => !y.pago_em) }
+    if (!x.pessoas.includes(p.pessoa)) x.pessoas.push(p.pessoa)
+    if (ps.length) x.partes.push({ pessoa: p.pessoa, valor: p.valor })
+    if (p.valor != null) x.valor = arred((x.valor ?? 0) + p.valor)
+    if (p.pago_em > x.pago_em) x.pago_em = p.pago_em
+    porMes.set(p.mes.id, x)
+  }
+  const contasPagas = [...porMes.values()].sort((a, b) => a.pago_em.localeCompare(b.pago_em))
   return {
-    pagamentos, total: arred(total), pagasComAtraso, semValor,
+    pagamentos, contasPagas, total: arred(total), pagasComAtraso, semValor,
     porPessoa: [...pessoas].map(([pessoa, x]) => ({
       pessoa, total: arred(x.total), qtd: x.qtd,
       porTipo: [...x.tipos].map(([tipo, v]) => ({ tipo, total: arred(v) })).sort((a, b) => b.total - a.total),

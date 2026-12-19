@@ -244,3 +244,26 @@ describe('restanteDaDivisao', () => {
     expect(restanteDaDivisao(100, 120)).toBe(0)
   })
 })
+
+describe('resumo: conta dividida numa linha só', () => {
+  const P = (mes: string, pessoa: string, valor: number | null, pago_em: string | null = null): ContaParte =>
+    ({ id: mes + pessoa, conta_mes_id: mes, pessoa, valor, pago_em })
+  const mp = M('mp', '2026-12-01', '2026-12-07', { pago_em: '2026-12-08' })
+  const agua = M('agua', '2026-12-01', '2026-12-10', { valor: 83.43, pago_em: '2026-12-09', pago_por: 'lucas' })
+  it('Mercado Pago pago pelos dois vira 1 linha "Lucas + Irene" com a soma', () => {
+    const ps = [P(mp.id, 'lucas', 1500, '2026-12-07'), P(mp.id, 'irene', 1047.69, '2026-12-08')]
+    const r = resumoDoMes([mp, agua], '2026-12-01', [], ps)
+    expect(r.pagamentos).toHaveLength(3)
+    expect(r.contasPagas).toHaveLength(2)
+    const linha = r.contasPagas.find((x) => x.mes.id === mp.id)!
+    expect(linha).toMatchObject({ pessoas: ['lucas', 'irene'], valor: 2547.69, pago_em: '2026-12-08', parcial: false })
+    expect(linha.partes).toEqual([{ pessoa: 'lucas', valor: 1500 }, { pessoa: 'irene', valor: 1047.69 }])
+    expect(r.contasPagas.find((x) => x.mes.id === agua.id)).toMatchObject({ pessoas: ['lucas'], partes: [], valor: 83.43 })
+    expect(r.total).toBe(2631.12)
+  })
+  it('só uma parte paga: linha parcial', () => {
+    const aberto = { ...mp, pago_em: null }
+    const r = resumoDoMes([aberto], '2026-12-01', [], [P(mp.id, 'lucas', 1500, '2026-12-07'), P(mp.id, 'irene', 1047.69)])
+    expect(r.contasPagas).toEqual([expect.objectContaining({ pessoas: ['lucas'], valor: 1500, parcial: true })])
+  })
+})
