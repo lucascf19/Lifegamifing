@@ -57,6 +57,8 @@ export interface Config {
   tema?: 'escuro' | 'claro' | 'alien'
   /** Personagem escolhido para cada tema (id do desenho) */
   personagem?: { escuro?: string; claro?: string; alien?: string }
+  /** Cores trocadas de cada personagem que aceita (skin), por id: { camiseta, calca, pele, cabelo } em #rrggbb */
+  cores_personagem?: Record<string, Partial<Record<'camiseta' | 'calca' | 'pele' | 'cabelo', string>>>
 }
 
 export type TipoRegistro = 'refeicao' | 'higiene' | 'sono'

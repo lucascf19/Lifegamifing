@@ -6,6 +6,7 @@ import { Sprite } from './Sprite'
 import { Bicho } from './Bichos'
 import { desenhoDaClasse } from '../lib/classes'
 import { EMOCOES, type Emocao } from '../lib/sono'
+import { pintar, temCor, type Cores } from '../lib/pintura'
 
 /** Personagens que dá para escolher em cada tema (só a aparência; a classe continua a mesma). */
 export const PERSONAGENS: Record<Tema, { id: string; nome: string }[]> = {
@@ -40,17 +41,42 @@ export function personagemDe(config: Config | undefined, classe: string, tema: T
   return desenhoDaClasse(classe)
 }
 
-/** Personagens desenhados como imagem (uma por emoção), em vez de vetor. */
+/** Personagens desenhados como imagem (uma por emoção), em vez de vetor. Com `-partes.png`, dá para trocar as cores. */
 const IMAGENS: Record<string, Record<string, string>> = {
   barbudo: Object.fromEntries(Object.entries(import.meta.glob('../assets/barbudo/*.webp', { eager: true, import: 'default' }) as Record<string, string>)
     .map(([caminho, url]) => [caminho.replace(/^.*\/|\.webp$/g, ''), url])),
 }
+const MAPAS: Record<string, Record<string, string>> = {
+  barbudo: Object.fromEntries(Object.entries(import.meta.glob('../assets/barbudo/*-partes.png', { eager: true, import: 'default' }) as Record<string, string>)
+    .map(([caminho, url]) => [caminho.replace(/^.*\/|-partes\.png$/g, ''), url])),
+}
+
+/** Personagens que aceitam troca de cor. */
+export const COLORIVEIS = new Set(Object.keys(MAPAS))
+/** Cores originais (para o seletor começar delas). */
+export const CORES_ORIGINAIS: Record<string, Required<Cores>> = {
+  barbudo: { camiseta: '#f6d21e', calca: '#3a3a3c', pele: '#f3c8a2', cabelo: '#2e2e30' },
+}
+
+function ImagemPersonagem({ id, tamanho, pulando, emocao, cores }: { id: string; tamanho: number; pulando?: boolean; emocao: Emocao; cores?: Cores }) {
+  const base = IMAGENS[id][emocao] ?? IMAGENS[id].bem
+  const mapa = MAPAS[id]?.[emocao] ?? MAPAS[id]?.bem
+  const [pintada, setPintada] = useState<{ de: string; url: string } | null>(null)
+  const chave = temCor(cores) && mapa ? `${base}|${JSON.stringify(cores)}` : ''
+  useEffect(() => {
+    if (!chave || !mapa || !cores) return
+    let vivo = true
+    pintar(base, mapa, cores).then((url) => { if (vivo) setPintada({ de: chave, url }) }).catch(() => { /* fica a original */ })
+    return () => { vivo = false }
+  }, [chave]) // eslint-disable-line react-hooks/exhaustive-deps
+  const src = chave && pintada?.de === chave ? pintada.url : base
+  return <img className={pulando ? 'sprite heroi imagem pulando' : 'sprite heroi imagem'} src={src}
+    width={tamanho} height={tamanho} alt="" aria-hidden draggable={false} />
+}
 
 /** Desenha um personagem pelo id (heróis em vetor no escuro e no alienígena, bichinho no claro, ou imagem por emoção). */
-export function DesenhoPersonagem({ id, tamanho = 96, pulando, emocao = 'bem' }: { id: string; tamanho?: number; pulando?: boolean; emocao?: Emocao }) {
-  const img = IMAGENS[id]
-  if (img) return <img className={pulando ? 'sprite heroi imagem pulando' : 'sprite heroi imagem'} src={img[emocao] ?? img.bem}
-    width={tamanho} height={tamanho} alt="" aria-hidden draggable={false} />
+export function DesenhoPersonagem({ id, tamanho = 96, pulando, emocao = 'bem', cores }: { id: string; tamanho?: number; pulando?: boolean; emocao?: Emocao; cores?: Cores }) {
+  if (IMAGENS[id]) return <ImagemPersonagem id={id} tamanho={tamanho} pulando={pulando} emocao={emocao} cores={cores} />
   return PERSONAGENS.claro.some((p) => p.id === id)
     ? <Bicho id={id} tamanho={tamanho} pulando={pulando} emocao={emocao} />
     : <Sprite classe={id} tamanho={tamanho} pulando={pulando} emocao={emocao} />
@@ -100,7 +126,8 @@ export function Personagem({ config, classe, tamanho, pulando, emocao, energia }
   energia?: { hp: number; mp: number }
 }) {
   const ef = useEfeitoEnergia(energia)
-  const desenho = <DesenhoPersonagem id={personagemDe(config, classe)} tamanho={tamanho} pulando={emocao ? emocao === 'radiante' : pulando} emocao={emocao} />
+  const id = personagemDe(config, classe)
+  const desenho = <DesenhoPersonagem id={id} cores={config?.cores_personagem?.[id]} tamanho={tamanho} pulando={emocao ? emocao === 'radiante' : pulando} emocao={emocao} />
   if (!emocao && !energia) return desenho
   const balao = emocao && BALAO[emocao]
   return (
