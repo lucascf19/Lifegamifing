@@ -66,6 +66,8 @@ interface Dados {
   /** v13: partes dos meses (quem paga quanto). `casalFinanceiro` = a v13 está no banco. */
   contaPartes: ContaParte[]
   casalFinanceiro: boolean
+  /** v27: a coluna contas.responsavel ("quem paga") já está no banco. */
+  contaResponsavel: boolean
   /** v6 etapa 6: resumos do Health Connect (vazio sem a migração v26). */
   saude: SaudeDia[]
 }
@@ -209,11 +211,12 @@ const TIPOS_PADRAO = ['Casa', 'Cartão', 'Outros']
  * A conta do que falta é feita aqui no aparelho, com o que já veio do banco: na maioria das
  * aberturas não falta nada e não há escrita nenhuma. Sem a migração v12, devolve vazio.
  */
-type DadosFin = Pick<Dados, 'financeiroAtivo' | 'contaTipos' | 'contas' | 'contaMeses' | 'contaPartes' | 'casalFinanceiro'>
+type DadosFin = Pick<Dados, 'financeiroAtivo' | 'contaTipos' | 'contas' | 'contaMeses' | 'contaPartes' | 'casalFinanceiro' | 'contaResponsavel'>
 async function carregarFinanceiro(hoje: string, userId: string): Promise<DadosFin> {
-  const vazio: DadosFin = { financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [], contaPartes: [], casalFinanceiro: false }
+  const vazio: DadosFin = { financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [], contaPartes: [], casalFinanceiro: false, contaResponsavel: false }
   // Com parceria (v13), vêm também as contas compartilhadas do outro, seus meses e os tipos delas.
   const partesP = supabase.from('conta_partes').select('id,conta_mes_id,pessoa,valor,pago_em')
+  const respP = supabase.from('contas').select('responsavel').limit(1)
   const [t, c, m] = await Promise.all([
     supabase.from('conta_tipos').select('id,user_id,nome,ordem').order('ordem').order('nome'),
     supabase.from('contas').select('*').order('dia_vencimento').order('nome'),
@@ -236,6 +239,7 @@ async function carregarFinanceiro(hoje: string, userId: string): Promise<DadosFi
     if (!r.error) meses = [...meses, ...((r.data ?? []) as ContaMes[])]
   }
   const pt = await partesP
+  const resp = await respP
   // números chegam como string do Postgres (numeric)
   const num = (v: unknown) => (v == null ? null : Number(v))
   return {
@@ -243,6 +247,7 @@ async function carregarFinanceiro(hoje: string, userId: string): Promise<DadosFi
     contas: contas.map((x) => ({ ...x, compartilhada: !!x.compartilhada, valor_padrao: num(x.valor_padrao) })),
     contaMeses: meses.map((x) => ({ ...x, valor: num(x.valor) })),
     casalFinanceiro: !pt.error,
+    contaResponsavel: !resp.error,
     contaPartes: ((pt.error ? [] : pt.data ?? []) as ContaParte[]).map((x) => ({ ...x, valor: num(x.valor) })),
   }
 }
@@ -270,7 +275,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
     conclusoes: [], remedios: [], doses: [], agua: [], xpTotal: 0, metas: [], ideias: [],
     registros: [], tarefas: [], temPassos: false, humores: [], medidas: [], escudos: [], agendaLink: null,
     etiquetas: [], parceria: null, compromissosParceiro: [], lembretes: [],
-    financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [], contaPartes: [], casalFinanceiro: false, saude: [],
+    financeiroAtivo: false, contaTipos: [], contas: [], contaMeses: [], contaPartes: [], casalFinanceiro: false, contaResponsavel: false, saude: [],
   })
   const [pedidoHumor, setPedidoHumor] = useState<PedidoHumor | null>(null)
   const [doseAberta, setDoseAberta] = useState<{ remedioId: string; dia: string; horario: string } | null>(null)
@@ -1029,6 +1034,8 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
           ...(c.mes_inicio ? { mes_inicio: c.mes_inicio } : {}), mes_fim: c.mes_fim ?? null,
           // compartilhar: só o dono decide (o banco recusa se o parceiro tentar)
           ...(c.compartilhada !== undefined && (!c.id || d.contas.find((x) => x.id === c.id)?.user_id === userId) ? { compartilhada: c.compartilhada } : {}),
+          // v27: quem paga (null = quem cadastrou). Sem a migração, não manda o campo.
+          ...(d.contaResponsavel && c.responsavel !== undefined ? { responsavel: c.responsavel } : {}),
         }
         if (!c.id) { falhou((await supabase.from('contas').insert(campos)).error); return }
         falhou((await supabase.from('contas').update(campos).eq('id', c.id)).error)
@@ -1049,11 +1056,14 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       const m = d.contaMeses.find((x) => x.id === mesId)
       if (!m) return
       const pagar = !m.pago_em
+      // Quem paga de costume (v27) fica como quem pagou; sem ele, quem tocou.
+      const conta = d.contas.find((c) => c.id === m.conta_id)
+      const quem = (conta?.compartilhada && conta.responsavel) || userId
       // Otimista: o toque responde na hora.
-      setD((x) => ({ ...x, contaMeses: x.contaMeses.map((y) => (y.id === mesId ? { ...y, pago_em: pagar ? isoDia() : null, pago_por: pagar ? userId : null } : y)) }))
+      setD((x) => ({ ...x, contaMeses: x.contaMeses.map((y) => (y.id === mesId ? { ...y, pago_em: pagar ? isoDia() : null, pago_por: pagar ? quem : null } : y)) }))
       if (pagar) soltarConfete()
       try {
-        falhou((await supabase.from('conta_meses').update({ pago_em: pagar ? isoDia() : null }).eq('id', mesId)).error)
+        falhou((await supabase.from('conta_meses').update(pagar ? { pago_em: isoDia(), pago_por: quem } : { pago_em: null }).eq('id', mesId)).error)
         avisar(pagar ? (m.valor == null ? '✔ Paga! Toque na conta para anotar o valor.' : '✔ Conta paga!') : 'Marcada como não paga.')
       } catch (e) {
         setD((x) => ({ ...x, contaMeses: x.contaMeses.map((y) => (y.id === mesId ? m : y)) }))
