@@ -5,6 +5,7 @@ import { cfg, ligada, HIGIENE, REFEICOES, ROTINAS } from '../lib/game'
 import { hora, isoDia, somaDias } from '../lib/dates'
 import type { RotinaFixa } from '../lib/types'
 import { motorLigado } from '../lib/motorApp'
+import { limiteRefeicao, NOMES_REFEICAO } from '../lib/refeicoes'
 import { Barra, Check, Modal, Vazio } from '../components/ui'
 import { CartaoAgua, GerenciarRemedios, RemediosHoje, dosesDoDia } from './Alquimia'
 
@@ -117,8 +118,11 @@ function Itens({ tipo }: { tipo: 'refeicao' | 'higiene' }) {
   const horas = cfg(heroi?.config).refeicoes as Record<string, string>
   const rpg = motorLigado(heroi?.config)
   const lista = tipo === 'refeicao' ? REFEICOES : HIGIENE
+  const [quando, setQuando] = useState<string | null>(null)
   return (
     <>
+      {quando && <QuandoComeu item={quando} horario={horas[quando] ?? '12:00'} aoFechar={() => setQuando(null)}
+        aoEscolher={(d) => { setQuando(null); alternarItem('refeicao', quando, d) }} />}
       <ul className="lista">
         {lista.map((i) => (
           <li key={i.id} className={`item ${feitos.has(i.id) ? 'feito' : ''} ${puladas.has(i.id) ? 'pulada' : ''}`}>
@@ -132,13 +136,17 @@ function Itens({ tipo }: { tipo: 'refeicao' | 'higiene' }) {
                 {puladas.has(i.id) ? '↩ desfazer' : '🙅 não vou'}
               </button>
             )}
-            <Check marcado={feitos.has(i.id)} rotulo={i.nome} aoClicar={() => alternarItem(tipo, i.id)} />
+            <Check marcado={feitos.has(i.id)} rotulo={i.nome} aoClicar={() => {
+              // Marcando depois do limite (Modo RPG): pergunta quando comeu.
+              if (tipo === 'refeicao' && rpg && !feitos.has(i.id) && new Date() > limiteRefeicao(hoje, horas[i.id] ?? '12:00')) setQuando(i.id)
+              else alternarItem(tipo, i.id)
+            }} />
           </li>
         ))}
       </ul>
       <p className="sub-claro">{tipo === 'refeicao'
         ? (rpg
-          ? 'Cada refeição: +8 HP e +5 XP. Sem registro 1h depois do horário: −5 XP e −5 HP, até −15 depois de 2h. Avisou que não vai comer: só −5. Comeu atrasado: metade volta. Horários: aba Herói › Rotinas.'
+          ? 'Cada refeição: +8 HP e +5 XP. Sem registro 1h depois do horário: −5 XP e −5 HP, até −15 depois de 2h. Avisou que não vai comer: só −5. Ao marcar depois, você diz quando comeu: no horário, sem perda; atrasado, o dano some e o XP cai 10% por hora. Horários: aba Herói › Rotinas.'
           : 'Cada refeição: +8 HP e +5 XP. Horários dos lembretes: aba Herói › Rotinas.')
         : 'Cada item: +4 HP e +3 XP.'}</p>
     </>
@@ -200,5 +208,25 @@ function Sono() {
       <p className="sub-claro">7h ou mais: +25 HP · 6h: +15 HP · 5h: +5 HP. Lembrete 30 min antes das {c.dormir}.</p>
       {!reg && !dormiu && <Vazio>Nenhuma noite registrada hoje.</Vazio>}
     </div>
+  )
+}
+
+/** Refeição marcada depois do horário: comeu na hora e só marcou agora, ou comeu atrasado? */
+function QuandoComeu({ item, horario, aoFechar, aoEscolher }: { item: string; horario: string; aoFechar: () => void; aoEscolher: (d: Date) => void }) {
+  const nome = (NOMES_REFEICAO[item] ?? 'refeição').toLowerCase()
+  const agora = new Date()
+  const [outro, setOutro] = useState(`${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`)
+  const naHora = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), h, m || 0) }
+  return (
+    <Modal aberto aoFechar={aoFechar} titulo="QUANDO VOCÊ COMEU?">
+      <div className="form">
+        <p className="dialogo-claro">Já passou do horário do {nome} ({horario.slice(0, 5)}). Quando você comeu?</p>
+        <button className="btn btn-principal" onClick={() => aoEscolher(naHora(horario))}>🕐 No horário, só marquei agora</button>
+        <button className="btn" onClick={() => aoEscolher(new Date())}>⏰ Agora há pouco (atrasado)</button>
+        <label>Outro horário<input type="time" value={outro} onChange={(e) => setOutro(e.target.value)} /></label>
+        <button className="btn" onClick={() => { const d = naHora(outro); aoEscolher(d > agora ? agora : d) }}>✔ Comi nesse horário</button>
+        <small className="sub-claro">No horário: sem perda nenhuma. Atrasado: a comida recarrega normal, e o XP dela cai 10% a cada hora depois do limite.</small>
+      </div>
+    </Modal>
   )
 }

@@ -20,9 +20,13 @@ describe('refeição não registrada (v6 etapa 2)', () => {
   it('comeu no horário: sem dano', () => {
     expect(danosRefeicao({ ...base, comidaEm: h(12, 40), agora: h(22) })).toEqual([])
   })
-  it('comeu atrasado: metade do dano volta', () => {
-    expect(soma(danosRefeicao({ ...base, comidaEm: h(14, 45), agora: h(22) }))).toEqual({ xp: -5, hp: -5 })
-    expect(soma(danosRefeicao({ ...base, comidaEm: h(13, 45), agora: h(22) }))).toEqual({ xp: -2, hp: -2 })
+  it('comeu atrasado de verdade: sem dano, só o XP cai 10% a cada hora depois do limite (13:30)', () => {
+    // 14:45 → 2ª hora de atraso: −20% de 5 XP = −1
+    expect(soma(danosRefeicao({ ...base, comidaEm: h(14, 45), agora: h(22), xpBase: 5 }))).toEqual({ xp: -1, hp: 0 })
+    // 22:48 → 10 horas: −100% (a recarga de HP continua, vem do registro)
+    expect(soma(danosRefeicao({ ...base, comidaEm: h(22, 48), agora: h(23), xpBase: 5 }))).toEqual({ xp: -5, hp: 0 })
+    // marcou às 22:48, mas comeu no horário: nada
+    expect(danosRefeicao({ ...base, comidaEm: h(12, 30), agora: h(23), xpBase: 5 })).toEqual([])
   })
   it('"não vou comer": só o dano mínimo, e para de crescer', () => {
     expect(soma(danosRefeicao({ ...base, puladaEm: h(11), agora: h(22) }))).toEqual({ xp: -5, hp: -5 })
